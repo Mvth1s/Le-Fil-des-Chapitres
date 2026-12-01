@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import WebtoonForm from '~/components/WebtoonForm.vue'
-import AppCover from '~/components/AppCover.vue'
 import type { Genre } from '~/types/webtoon'
 
 const GENRES: Genre[] = [
@@ -29,7 +28,8 @@ function coverInput(wrapper: VueWrapper) {
 }
 
 function previewSrc(wrapper: VueWrapper) {
-  return wrapper.findComponent(AppCover).props('src') as unknown
+  const image = wrapper.find('.app-cover__img')
+  return image.exists() ? image.attributes('src') : null
 }
 
 // Saisie puis attente du debounce (300 ms).
