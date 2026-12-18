@@ -9,6 +9,14 @@ export const TITLE_LANGUAGES = ['fr', 'en', 'ko', 'ja', 'other'] as const
 
 export type TitleLanguage = (typeof TITLE_LANGUAGES)[number]
 
+// Rythme de parution (roadmap etape 17). Dupliquent PUBLICATION_STATUSES et
+// RELEASE_FREQUENCIES du backend (app/models/webtoon.ts).
+export const PUBLICATION_STATUSES = ['ongoing', 'hiatus', 'finished', 'cancelled'] as const
+export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number]
+
+export const RELEASE_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'irregular'] as const
+export type ReleaseFrequency = (typeof RELEASE_FREQUENCIES)[number]
+
 export interface AlternativeTitle {
   id: string
   webtoonId: string
@@ -34,6 +42,10 @@ export interface Webtoon {
   coverUrl: string | null
   chaptersTotal: number | null
   link: string | null
+  publicationStatus: PublicationStatus
+  // Jour de parution habituel : 0 = lundi ... 6 = dimanche. null = inconnu.
+  releaseDay: number | null
+  releaseFrequency: ReleaseFrequency | null
   createdAt: string
   updatedAt: string
   genres: Genre[]
@@ -53,6 +65,10 @@ export interface WebtoonFormPayload {
   coverUrl?: string
   chaptersTotal?: number
   link?: string
+  // Toujours envoyes : null efface le jour ou la frequence.
+  publicationStatus: PublicationStatus
+  releaseDay: number | null
+  releaseFrequency: ReleaseFrequency | null
   genreIds: string[]
   // Toujours envoye : remplace la liste complete cote backend.
   alternativeTitles: Array<{ title: string; language: TitleLanguage }>

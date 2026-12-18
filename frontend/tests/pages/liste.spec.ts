@@ -18,6 +18,7 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon: {
       id: `webtoon-${String(n)}`,
       title: `Titre ${String(n)}`,
@@ -26,6 +27,9 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
       coverUrl: null,
       chaptersTotal: 13,
       link: null,
+      publicationStatus: 'ongoing',
+      releaseDay: null,
+      releaseFrequency: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
       genres: [],

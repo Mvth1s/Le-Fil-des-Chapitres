@@ -72,19 +72,14 @@ async function refreshAndFocusLink() {
 
 // Progression et "+1 chapitre" (meme logique que WebtoonCard).
 const { increment, pendingIds } = useChapterIncrement(listEntries)
-const progress = computed(() => {
-  const total = webtoon.value?.chaptersTotal
-  return listEntry.value && total
-    ? Math.min(100, Math.round((listEntry.value.chaptersRead / total) * 100))
+const progress = computed(() =>
+  listEntry.value && webtoon.value
+    ? progressPercent(listEntry.value.chaptersRead, webtoon.value.chaptersTotal)
     : null
-})
-const canIncrement = computed(() => {
-  const total = webtoon.value?.chaptersTotal ?? null
-  return (
-    listEntry.value?.status === 'reading' &&
-    (total === null || listEntry.value.chaptersRead < total)
-  )
-})
+)
+const canIncrement = computed(
+  () => !!listEntry.value && !!webtoon.value && canIncrementEntry(listEntry.value, webtoon.value)
+)
 
 async function handleIncrement() {
   if (!listEntry.value) return
@@ -175,9 +170,18 @@ async function handleAddToList() {
           </ul>
         </section>
 
-        <div v-if="webtoon.chaptersTotal || webtoon.link" class="detail__meta">
+        <div class="detail__meta">
+          <!-- Rythme de parution (roadmap etape 17). -->
+          <p class="text-secondary detail__publication">
+            {{ PUBLICATION_STATUS_LABELS[webtoon.publicationStatus] }}
+            <template v-if="releaseScheduleLabel(webtoon)">
+              <br>{{ releaseScheduleLabel(webtoon) }}
+            </template>
+          </p>
+          <!-- Serie non terminee : le total = chapitres parus a ce jour. -->
           <p v-if="webtoon.chaptersTotal" class="text-secondary">
-            {{ webtoon.chaptersTotal }} chapitres au total
+            {{ webtoon.chaptersTotal }}
+            {{ webtoon.publicationStatus === 'finished' ? 'chapitres au total' : 'chapitres parus' }}
           </p>
           <AppButton v-if="webtoon.link" :href="webtoon.link" variant="outline" size="sm">
             Lire ce webtoon
@@ -200,8 +204,7 @@ async function handleAddToList() {
             <div class="my-list__summary" aria-live="polite">
               <AppStatusChip :status="listEntry.status" />
               <span class="my-list__chapters">
-                Ch. {{ listEntry.chaptersRead
-                }}<template v-if="webtoon.chaptersTotal"> / {{ webtoon.chaptersTotal }}</template>
+                Ch. {{ chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal) }}
               </span>
             </div>
             <div v-if="progress !== null" class="my-list__progress" aria-hidden="true">

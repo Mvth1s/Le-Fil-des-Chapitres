@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import type { Webtoon } from '~/types/webtoon'
 import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
-import { DEFAULT_INCREMENT_STATUSES, canIncrementEntry } from '~/utils/chapter-increment'
+import {
+  DEFAULT_INCREMENT_STATUSES,
+  canIncrementEntry,
+  chapterProgressLabel,
+  progressPercent,
+} from '~/utils/chapter-increment'
 
 /*
  * Carte webtoon du UI kit (webtoon-card.jsx). `item` est soit un webtoon du
@@ -32,13 +37,13 @@ const entry = computed(() => ('webtoon' in props.item ? props.item : null))
 const webtoon = computed(() => ('webtoon' in props.item ? props.item.webtoon : props.item))
 
 const total = computed(() => webtoon.value.chaptersTotal)
+const newChapterLikely = computed(() => !!entry.value?.newChapterLikely)
+const isHiatus = computed(() => webtoon.value.publicationStatus === 'hiatus')
 const progress = computed(() =>
-  entry.value && total.value
-    ? Math.min(100, Math.round((entry.value.chaptersRead / total.value) * 100))
-    : null
+  entry.value ? progressPercent(entry.value.chaptersRead, total.value) : null
 )
 const canIncrement = computed(
-  () => !!entry.value && canIncrementEntry(entry.value, total.value, props.incrementStatuses)
+  () => !!entry.value && canIncrementEntry(entry.value, webtoon.value, props.incrementStatuses)
 )
 </script>
 
@@ -71,6 +76,13 @@ const canIncrement = computed(
       </h3>
       <p class="wt-card__author">{{ webtoon.author }}</p>
 
+      <!-- Rythme de parution (roadmap etape 17). "Serie en pause" plutot que
+           "En pause", deja pris par le statut de lecture on_hold. -->
+      <div v-if="newChapterLikely || isHiatus" class="wt-card__flags">
+        <AppBadge v-if="newChapterLikely" variant="new_chapter">Nouveau chapitre probable</AppBadge>
+        <AppBadge v-if="isHiatus" variant="hiatus">Série en pause</AppBadge>
+      </div>
+
       <div v-if="webtoon.genres.length > 0" class="wt-card__genres">
         <AppGenreTag v-for="genre in webtoon.genres.slice(0, 2)" :key="genre.id" :name="genre.name" />
       </div>
@@ -81,7 +93,7 @@ const canIncrement = computed(
 
       <div class="wt-card__foot">
         <span v-if="entry" class="wt-card__chapters" aria-live="polite">
-          Ch. {{ entry.chaptersRead }}<template v-if="total"> / {{ total }}</template>
+          Ch. {{ chapterProgressLabel(entry.chaptersRead, total) }}
         </span>
         <span v-else-if="total" class="wt-card__chapters">{{ total }} chapitres</span>
         <ChapterIncrementButton
@@ -152,6 +164,12 @@ const canIncrement = computed(
   font-size: 17px;
   line-height: var(--lh-snug);
   overflow-wrap: anywhere;
+}
+
+.wt-card__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .wt-card__open {

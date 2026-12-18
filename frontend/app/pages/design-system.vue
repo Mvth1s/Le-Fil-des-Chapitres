@@ -57,6 +57,9 @@ function demoWebtoonOf(id: string, title: string, author: string, chaptersTotal:
     description: null,
     coverUrl: null,
     link: null,
+    publicationStatus: 'ongoing',
+    releaseDay: null,
+    releaseFrequency: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     genres: genres.map((name) => ({ id: name, name, slug: name })),
@@ -76,6 +79,7 @@ function demoEntryOf(webtoon: Webtoon, status: UserWebtoonStatus, chaptersRead: 
     finishedAt: null,
     createdAt: webtoon.createdAt,
     updatedAt: webtoon.updatedAt,
+    newChapterLikely: false,
     webtoon,
   }
 }

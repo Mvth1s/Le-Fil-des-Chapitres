@@ -107,6 +107,7 @@ test.group('User list API - lecture et creation', (group) => {
       title: 'Liste POST total',
       author: 'Test',
       chaptersTotal: 20,
+      publicationStatus: 'finished',
     })
 
     const response = await client
@@ -160,7 +161,7 @@ test.group('User list API - lecture et creation', (group) => {
     response.assertStatus(404)
   })
 
-  test('POST /api/user/list refuse chaptersRead au-dela de chaptersTotal (422)', async ({
+  test('POST /api/user/list refuse chaptersRead au-dela de chaptersTotal d une serie terminee (422)', async ({
     client,
     assert,
   }) => {
@@ -168,6 +169,7 @@ test.group('User list API - lecture et creation', (group) => {
       title: 'Liste POST depassement',
       author: 'Test',
       chaptersTotal: 10,
+      publicationStatus: 'finished',
     })
 
     const response = await client
@@ -302,6 +304,7 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       title: 'Liste PUT total',
       author: 'Test',
       chaptersTotal: 30,
+      publicationStatus: 'finished',
     })
     const entry = await createEntry(webtoon, 'reading', 10)
 
@@ -367,6 +370,7 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       title: 'Liste PUT ordre des regles',
       author: 'Test',
       chaptersTotal: 30,
+      publicationStatus: 'finished',
     })
     const entry = await createEntry(webtoon, 'reading', 10)
 
@@ -391,7 +395,7 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     assert.equal(entry.chaptersRead, 0)
   })
 
-  test('PUT /api/user/list/:id refuse chaptersRead au-dela de chaptersTotal (422)', async ({
+  test('PUT /api/user/list/:id refuse chaptersRead au-dela de chaptersTotal d une serie terminee (422)', async ({
     client,
     assert,
   }) => {
@@ -399,6 +403,7 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       title: 'Liste PUT depassement',
       author: 'Test',
       chaptersTotal: 30,
+      publicationStatus: 'finished',
     })
     const entry = await createEntry(webtoon, 'reading', 10)
 
@@ -602,6 +607,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
       title: 'Liste PATCH total',
       author: 'Test',
       chaptersTotal: 50,
+      publicationStatus: 'finished',
     })
     const entry = await createEntry(webtoon, 'reading', 49)
 
@@ -617,7 +623,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
     assert.equal(entry.finishedAt?.toISODate(), today())
   })
 
-  test('PATCH /api/user/list/:id/progress refuse le depassement de chaptersTotal (422)', async ({
+  test('PATCH /api/user/list/:id/progress refuse le depassement de chaptersTotal d une serie terminee (422)', async ({
     client,
     assert,
   }) => {
@@ -625,6 +631,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
       title: 'Liste PATCH depassement',
       author: 'Test',
       chaptersTotal: 50,
+      publicationStatus: 'finished',
     })
     const entry = await createEntry(webtoon, 'reading', 49)
 

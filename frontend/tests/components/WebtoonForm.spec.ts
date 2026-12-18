@@ -124,6 +124,9 @@ describe('WebtoonForm : soumission', () => {
           coverUrl: undefined,
           chaptersTotal: undefined,
           link: undefined,
+          publicationStatus: 'ongoing',
+          releaseDay: null,
+          releaseFrequency: null,
           genreIds: ['genre-romance'],
           alternativeTitles: [],
         },
@@ -148,8 +151,87 @@ describe('WebtoonForm : soumission', () => {
       coverUrl: 'https://exemple.test/c.jpg',
       chaptersTotal: 120,
       link: 'https://exemple.test/lire',
+      publicationStatus: 'ongoing',
+      releaseDay: null,
+      releaseFrequency: null,
       genreIds: [],
       alternativeTitles: [],
+    })
+  })
+})
+
+// Rythme de parution (roadmap etape 17).
+describe('WebtoonForm : parution', () => {
+  function select(wrapper: VueWrapper, label: string) {
+    const field = wrapper
+      .findAll('.app-select')
+      .find((item) => item.get('label').text() === label)
+    if (!field) throw new Error(`select ${label} introuvable`)
+    return field.get('select')
+  }
+
+  it('propose les statuts, frequences et jours en francais', () => {
+    const wrapper = mountForm()
+    const texts = (label: string) =>
+      select(wrapper, label)
+        .findAll('option')
+        .map((option) => option.text())
+    expect(texts('Statut de publication')).toEqual([
+      'En cours de parution',
+      'En pause',
+      'Terminée',
+      'Annulée',
+    ])
+    expect(texts('Fréquence de parution')[0]).toBe('Non renseignée')
+    expect(texts('Jour de parution')).toEqual([
+      'Non renseigné',
+      'Lundi',
+      'Mardi',
+      'Mercredi',
+      'Jeudi',
+      'Vendredi',
+      'Samedi',
+      'Dimanche',
+    ])
+  })
+
+  it('envoie le statut, la frequence et le jour (0 = lundi)', async () => {
+    const wrapper = mountForm()
+    await inputs(wrapper)[0]!.setValue('Titre')
+    await inputs(wrapper)[1]!.setValue('Auteur')
+    await select(wrapper, 'Statut de publication').setValue('finished')
+    await select(wrapper, 'Fréquence de parution').setValue('weekly')
+    await select(wrapper, 'Jour de parution').setValue('1')
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
+      publicationStatus: 'finished',
+      releaseDay: 1,
+      releaseFrequency: 'weekly',
+    })
+  })
+
+  it('pre-remplit depuis le webtoon et renvoie null quand le champ est vide', async () => {
+    const wrapper = mountForm({
+      initialValue: {
+        ...EXISTING,
+        publicationStatus: 'hiatus',
+        releaseDay: 6,
+        releaseFrequency: 'monthly',
+      },
+    })
+    expect((select(wrapper, 'Statut de publication').element as HTMLSelectElement).value).toBe(
+      'hiatus'
+    )
+    expect((select(wrapper, 'Jour de parution').element as HTMLSelectElement).value).toBe('6')
+
+    await select(wrapper, 'Jour de parution').setValue('')
+    await select(wrapper, 'Fréquence de parution').setValue('')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
+      publicationStatus: 'hiatus',
+      releaseDay: null,
+      releaseFrequency: null,
     })
   })
 })
@@ -181,6 +263,9 @@ const EXISTING: Webtoon = {
   coverUrl: null,
   chaptersTotal: null,
   link: null,
+  publicationStatus: 'ongoing',
+  releaseDay: null,
+  releaseFrequency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   genres: [],

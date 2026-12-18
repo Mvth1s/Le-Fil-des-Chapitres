@@ -46,6 +46,7 @@ router
 
     router.get('/user/list', [UserListController, 'index'])
     router.post('/user/list', [UserListController, 'store'])
+    router.get('/user/list/to-read-this-week', [UserListController, 'toReadThisWeek'])
     router.put('/user/list/:id', [UserListController, 'update'])
     router.patch('/user/list/:id/progress', [UserListController, 'updateProgress'])
     router.get('/user/list/:id/history', [UserListController, 'history'])

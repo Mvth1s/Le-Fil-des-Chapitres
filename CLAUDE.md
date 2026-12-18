@@ -79,7 +79,7 @@ Sept tables, clés primaires en UUID, colonnes en `snake_case`.
 | Table | Rôle | Points clés |
 |---|---|---|
 | `users` | Comptes | Un seul enregistrement en phase 1. Mot de passe hashé bcrypt. |
-| `webtoons` | Catalogue global | `title` UNIQUE NOT NULL, `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). |
+| `webtoons` | Catalogue global | `title` UNIQUE NOT NULL, `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
@@ -89,9 +89,20 @@ Sept tables, clés primaires en UUID, colonnes en `snake_case`.
 Statuts autorisés (`user_webtoons.status`) :
 `reading`, `completed`, `on_hold`, `dropped`, `plan_to_read`.
 
-Règle métier : si `chapters_read` atteint `chapters_total`, le statut passe automatiquement
-à `completed`. `chapters_read` ne doit jamais dépasser `chapters_total` quand ce dernier
-n'est pas NULL.
+Règle métier : si `chapters_read` atteint `chapters_total` **et** que le webtoon est
+`finished`, le statut passe automatiquement à `completed`. Pour une série `ongoing`, `hiatus`
+ou `cancelled`, être à jour ne change pas le statut. La règle ne joue que quand
+`chapters_read` change (pas de complétion rétroactive quand un webtoon passe à `finished`).
+Pour une série non terminée, `chapters_total` = chapitres parus connus (mis à jour à la
+main, purement informatif) ou NULL. Seule une série `finished` borne la progression :
+`chapters_read` ne dépasse jamais `chapters_total` (422 au-delà). Une série `ongoing`,
+`hiatus` ou `cancelled` peut être dépassée. La progression (+1 compris) n'écrit jamais dans
+le catalogue.
+
+"Nouveau chapitre probable" (`newChapterLikely`, calculé par
+`backend/app/services/new_chapter_likely.ts`) : entrée `reading`, série `ongoing`, lecteur à
+jour, jour et fréquence connus, et un jour de parution (heure de Paris) passé depuis la
+dernière progression (dernier `reading_logs`, sinon `updated_at` de l'entrée).
 
 Anti-doublon : `normalized_title` = titre sans casse, accents, apostrophes ni ponctuation
 (`backend/app/services/title_normalizer.ts`, seule implémentation). Un titre principal ou
@@ -134,6 +145,7 @@ DELETE /api/webtoons/:id
 GET    /api/genres
 
 GET    /api/user/list
+GET    /api/user/list/to-read-this-week
 POST   /api/user/list
 PUT    /api/user/list/:id
 PATCH  /api/user/list/:id/progress

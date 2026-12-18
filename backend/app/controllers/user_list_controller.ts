@@ -6,6 +6,7 @@ import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
 import { getCurrentUser } from '#services/current_user'
+import { isNewChapterLikely } from '#services/new_chapter_likely'
 import { createUserWebtoonValidator } from '#validators/create_user_webtoon'
 import { updateUserWebtoonValidator } from '#validators/update_user_webtoon'
 import { updateProgressValidator } from '#validators/update_progress'
@@ -23,7 +24,31 @@ export default class UserListController {
       .where('userId', user.id)
       .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
       .orderBy('updatedAt', 'desc')
-    return response.ok(entries)
+    return response.ok(await withNewChapterLikely(entries))
+  }
+
+  /**
+   * GET /api/user/list/to-read-this-week (roadmap etape 17) : les entrees
+   * dont un nouveau chapitre est probablement paru (newChapterLikely),
+   * triees par jour de parution (lundi d'abord) puis par titre. Route
+   * dediee plutot qu'un parametre de filtre sur GET /api/user/list : pas de
+   * validator de query a ajouter, et la liste complete garde une seule
+   * forme de reponse.
+   */
+  async toReadThisWeek({ response }: HttpContext) {
+    const user = await getCurrentUser()
+    const entries = await UserWebtoon.query()
+      .where('userId', user.id)
+      .where('status', 'reading')
+      .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
+    const serialized = await withNewChapterLikely(entries)
+    const likely = serialized.filter((entry) => entry.newChapterLikely)
+    likely.sort(
+      (a, b) =>
+        (a.webtoon.releaseDay ?? 7) - (b.webtoon.releaseDay ?? 7) ||
+        a.webtoon.title.localeCompare(b.webtoon.title, 'fr')
+    )
+    return response.ok(likely)
   }
 
   async store({ request, response }: HttpContext) {
@@ -41,7 +66,7 @@ export default class UserListController {
     }
 
     const chaptersRead = payload.chaptersRead ?? 0
-    assertChaptersWithinTotal(chaptersRead, webtoon.chaptersTotal)
+    assertChaptersWithinTotal(chaptersRead, webtoon)
 
     const entry = await createWithReadingLog({
       userId: user.id,
@@ -55,16 +80,20 @@ export default class UserListController {
     })
 
     await entry.load('webtoon')
-    return response.created(entry)
+    return response.created(await withNewChapterLikelyOne(entry))
   }
 
   async update({ params, request, response }: HttpContext) {
     const entry = await findOwnEntryOrFail(params.id)
     const payload = await request.validateUsing(updateUserWebtoonValidator)
 
-    if (payload.chaptersRead !== undefined) {
+    // Borne verifiee seulement si chaptersRead change reellement : une
+    // entree deja au-dela du total (serie passee a "finished" apres coup)
+    // reste modifiable (note, commentaire...) meme si le formulaire renvoie
+    // la valeur inchangee.
+    if (payload.chaptersRead !== undefined && payload.chaptersRead !== entry.chaptersRead) {
       const webtoon = await Webtoon.findOrFail(entry.webtoonId)
-      assertChaptersWithinTotal(payload.chaptersRead, webtoon.chaptersTotal)
+      assertChaptersWithinTotal(payload.chaptersRead, webtoon)
     }
 
     // Tous les champs sont optionnels dans le validator : seuls ceux
@@ -81,20 +110,23 @@ export default class UserListController {
     })
 
     await updated.load('webtoon')
-    return response.ok(updated)
+    return response.ok(await withNewChapterLikelyOne(updated))
   }
 
   async updateProgress({ params, request, response }: HttpContext) {
     const entry = await findOwnEntryOrFail(params.id)
     const payload = await request.validateUsing(updateProgressValidator)
 
-    const webtoon = await Webtoon.findOrFail(entry.webtoonId)
-    assertChaptersWithinTotal(payload.chaptersRead, webtoon.chaptersTotal)
+    // Meme regle que update : valeur inchangee = pas de verification.
+    if (payload.chaptersRead !== entry.chaptersRead) {
+      const webtoon = await Webtoon.findOrFail(entry.webtoonId)
+      assertChaptersWithinTotal(payload.chaptersRead, webtoon)
+    }
 
     const updated = await updateWithReadingLog(entry.id, { chaptersRead: payload.chaptersRead })
 
     await updated.load('webtoon')
-    return response.ok(updated)
+    return response.ok(await withNewChapterLikelyOne(updated))
   }
 
   /**
@@ -135,6 +167,57 @@ export default class UserListController {
 async function findOwnEntryOrFail(id: string) {
   const user = await getCurrentUser()
   return UserWebtoon.query().where('id', id).where('userId', user.id).firstOrFail()
+}
+
+/**
+ * Serialise les entrees (webtoon precharge) en ajoutant newChapterLikely
+ * (services/new_chapter_likely.ts). Derniere progression = dernier
+ * reading_logs de l'entree, sinon updated_at de l'entree (entree jamais
+ * avancee depuis l'etape 14). Une seule requete groupee pour toute la liste.
+ */
+async function withNewChapterLikely(entries: UserWebtoon[]) {
+  const lastLogs = new Map<string, DateTime>()
+  if (entries.length > 0) {
+    const rows: { user_webtoon_id: string; last_at: Date | string }[] = await db
+      .from('reading_logs')
+      .whereIn(
+        'user_webtoon_id',
+        entries.map((entry) => entry.id)
+      )
+      .groupBy('user_webtoon_id')
+      .select('user_webtoon_id')
+      .max('created_at as last_at')
+    for (const row of rows) {
+      const lastAt =
+        row.last_at instanceof Date
+          ? DateTime.fromJSDate(row.last_at)
+          : DateTime.fromSQL(String(row.last_at))
+      lastLogs.set(row.user_webtoon_id, lastAt)
+    }
+  }
+
+  const now = DateTime.now()
+  return entries.map((entry) => ({
+    ...entry.serialize(),
+    webtoon: entry.webtoon,
+    newChapterLikely: isNewChapterLikely(
+      {
+        status: entry.status,
+        chaptersRead: entry.chaptersRead,
+        chaptersTotal: entry.webtoon.chaptersTotal,
+        publicationStatus: entry.webtoon.publicationStatus,
+        releaseDay: entry.webtoon.releaseDay,
+        releaseFrequency: entry.webtoon.releaseFrequency,
+        lastProgressAt: lastLogs.get(entry.id) ?? entry.updatedAt,
+      },
+      now
+    ),
+  }))
+}
+
+async function withNewChapterLikelyOne(entry: UserWebtoon) {
+  const [serialized] = await withNewChapterLikely([entry])
+  return serialized
 }
 
 type UserWebtoonChanges = Partial<ModelAttributes<UserWebtoon>>
@@ -190,8 +273,26 @@ async function updateWithReadingLog(id: string, changes: UserWebtoonChanges) {
   })
 }
 
-function assertChaptersWithinTotal(chaptersRead: number, chaptersTotal: number | null) {
-  if (chaptersTotal !== null && chaptersRead > chaptersTotal) {
+/**
+ * Borne chapters_read <= chapters_total, pour une serie terminee seulement
+ * (decision de l'etape 17). Pour une serie ongoing, hiatus ou cancelled,
+ * chapters_total = chapitres parus connus, purement informatif : le lecteur
+ * peut le depasser (+1 sur un chapitre sorti avant la mise a jour du
+ * catalogue). Le +1 n'ecrit jamais dans le catalogue (Phase 3 : le
+ * catalogue est partage, la progression est personnelle).
+ * Une serie qui passe ensuite a "finished" ne corrige pas les entrees deja
+ * au-dela : leur prochaine modification de chapitres sera bornee.
+ */
+function assertChaptersWithinTotal(
+  chaptersRead: number,
+  webtoon: Pick<Webtoon, 'chaptersTotal' | 'publicationStatus'>
+) {
+  const { chaptersTotal } = webtoon
+  if (
+    webtoon.publicationStatus === 'finished' &&
+    chaptersTotal !== null &&
+    chaptersRead > chaptersTotal
+  ) {
     throw new ChaptersExceedTotalException(chaptersRead, chaptersTotal)
   }
 }

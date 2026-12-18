@@ -13,6 +13,14 @@ import Genre from '#models/genre'
 import WebtoonTitle from '#models/webtoon_title'
 import { normalizeTitle } from '#services/title_normalizer'
 
+// Rythme de parution (roadmap etape 17). Listes dupliquees dans la migration
+// add_release_schedule_to_webtoons_table et reutilisees par les validators.
+export const PUBLICATION_STATUSES = ['ongoing', 'hiatus', 'finished', 'cancelled'] as const
+export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number]
+
+export const RELEASE_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'irregular'] as const
+export type ReleaseFrequency = (typeof RELEASE_FREQUENCIES)[number]
+
 export default class Webtoon extends BaseModel {
   @column({ isPrimary: true })
   declare id: string
@@ -41,6 +49,18 @@ export default class Webtoon extends BaseModel {
   @column()
   declare link: string | null
 
+  // Etat de la serie chez l'editeur. Seul "finished" autorise le passage
+  // automatique d'une entree de liste en "completed" (models/user_webtoon.ts).
+  @column()
+  declare publicationStatus: PublicationStatus
+
+  // Jour de parution habituel : 0 = lundi ... 6 = dimanche. NULL = inconnu.
+  @column()
+  declare releaseDay: number | null
+
+  @column()
+  declare releaseFrequency: ReleaseFrequency | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 
@@ -50,6 +70,8 @@ export default class Webtoon extends BaseModel {
   @beforeCreate()
   static assignUuid(webtoon: Webtoon) {
     webtoon.id = randomUUID()
+    // Meme defaut que la base : l'instance creee le porte aussi (reponse JSON).
+    webtoon.publicationStatus ??= 'ongoing'
   }
 
   @beforeSave()

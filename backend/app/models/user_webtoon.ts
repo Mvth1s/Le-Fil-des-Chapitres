@@ -79,7 +79,13 @@ export default class UserWebtoon extends BaseModel {
    * Regles metier CLAUDE.md section 5, centralisees ici plutot que dupliquees
    * dans chaque controller qui modifie une entree (store/update/progress) :
    * - le statut passe automatiquement a "completed" quand chapters_read
-   *   atteint chapters_total (si ce dernier est defini) ;
+   *   atteint chapters_total (si ce dernier est defini), uniquement si la
+   *   serie est terminee (publication_status = "finished", roadmap etape
+   *   17) : pour une serie en cours, en pause ou annulee, etre a jour ne
+   *   veut pas dire avoir fini. La regle ne joue que quand chapters_read
+   *   change : un webtoon qui passe ensuite de "ongoing" a "finished" ne
+   *   termine pas retroactivement les lecteurs deja a jour (ils passent
+   *   le statut a la main, ou au prochain changement de chapitres) ;
    * - started_at/finished_at se renseignent automatiquement au passage dans
    *   le statut correspondant, si pas deja fournis explicitement. Seul un
    *   changement de statut dans cette sauvegarde les declenche : une date
@@ -92,6 +98,7 @@ export default class UserWebtoon extends BaseModel {
       const webtoon = await Webtoon.find(userWebtoon.webtoonId)
       if (
         webtoon &&
+        webtoon.publicationStatus === 'finished' &&
         webtoon.chaptersTotal !== null &&
         userWebtoon.chaptersRead >= webtoon.chaptersTotal
       ) {

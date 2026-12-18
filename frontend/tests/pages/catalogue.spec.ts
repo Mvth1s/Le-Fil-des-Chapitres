@@ -14,6 +14,9 @@ const WEBTOON: Webtoon = {
   coverUrl: null,
   chaptersTotal: 200,
   link: null,
+  publicationStatus: 'ongoing',
+  releaseDay: null,
+  releaseFrequency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   genres: [],
@@ -242,6 +245,7 @@ describe('page catalogue : filtres et affichage', () => {
         finishedAt: null,
         createdAt: '2026-01-02T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
+        newChapterLikely: false,
         webtoon: WEBTOON_1_ACTION,
       },
     ]
@@ -275,6 +279,7 @@ function makeEntry(
     finishedAt: null,
     createdAt: '2026-01-02T00:00:00.000Z',
     updatedAt: '2026-01-02T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon,
     ...overrides,
   }
