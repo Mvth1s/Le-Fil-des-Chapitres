@@ -6,6 +6,20 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Tests de bout en bout Playwright et job CI `e2e` : stack complète en conditions de production (#88).
+- Catalogue : bouton +1 chapitre sur les titres « à lire » et « en cours », en vue grille et en vue liste, avec la progression `X / Y` (#76).
+
+### Modifié
+
+- Roadmap : Phases 2 et 3 détaillées étape par étape (#86).
+- Nuxt 4.7.1 (#94).
+
+### Sécurité
+
+- Dépendances vulnérables corrigées dans les deux apps, override `tar ^8.1.9` côté frontend (#87).
+
 ## [0.1.3] - 2026-11-21
 
 ### Corrigé

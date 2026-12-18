@@ -48,9 +48,14 @@ mockNuxtImport('useFetch', () => (url: string) =>
   })
 )
 
+// $fetch (PATCH du +1) : auto-import Nuxt remplace, aucune requete reseau.
+const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }))
+mockNuxtImport('$fetch', () => fetchMock)
+
 beforeEach(() => {
   fetched.catalogue = [WEBTOON]
   fetched.list = []
+  fetchMock.mockReset()
 })
 
 afterEach(() => {
@@ -244,5 +249,93 @@ describe('page catalogue : filtres et affichage', () => {
     const other = rows.find((r) => r.text().includes('True Beauty'))!
     expect(other.find('.app-status-chip').exists()).toBe(false)
     expect(other.text()).toContain('Pas dans ma liste')
+  })
+})
+
+function makeEntry(
+  webtoon: Webtoon,
+  overrides: Partial<UserWebtoon> = {}
+): UserWebtoon {
+  return {
+    id: `entry-${webtoon.id}`,
+    userId: 'user-1',
+    webtoonId: webtoon.id,
+    status: 'reading',
+    chaptersRead: 10,
+    rating: null,
+    comment: null,
+    startedAt: null,
+    finishedAt: null,
+    createdAt: '2026-01-02T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
+    webtoon,
+    ...overrides,
+  }
+}
+
+describe('page catalogue : +1 chapitre (issue #76)', () => {
+  const PLAN: Webtoon = { ...WEBTOON, id: 'webtoon-plan', title: 'A lire' }
+  const READING: Webtoon = { ...WEBTOON, id: 'webtoon-reading', title: 'En cours' }
+  const DONE: Webtoon = { ...WEBTOON, id: 'webtoon-done', title: 'Fini' }
+  const OUTSIDE: Webtoon = { ...WEBTOON, id: 'webtoon-outside', title: 'Hors liste' }
+
+  beforeEach(() => {
+    fetched.catalogue = [PLAN, READING, DONE, OUTSIDE]
+    fetched.list = [
+      makeEntry(PLAN, { status: 'plan_to_read', chaptersRead: 0 }),
+      makeEntry(READING, { status: 'reading', chaptersRead: 10 }),
+      makeEntry(DONE, { status: 'completed', chaptersRead: 200 }),
+    ]
+  })
+
+  function plusButtons(wrapper: Wrapper) {
+    return wrapper.findAll('button.chapter-plus').map((b) => b.attributes('aria-label'))
+  }
+
+  it('vue grille : +1 sur "a lire" et "en cours" seulement', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    expect(plusButtons(wrapper).sort()).toEqual([
+      '+1 chapitre, A lire',
+      '+1 chapitre, En cours',
+    ])
+  })
+
+  it('vue liste : progression X / Y et +1 sur les memes titres', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?vue=liste' })
+    const row = (title: string) => wrapper.findAll('tbody tr').find((r) => r.text().includes(title))!
+    expect(row('En cours').find('.table__chapters').text()).toContain('10 / 200')
+    expect(row('Hors liste').find('.table__chapters').text()).toBe('200')
+    expect(row('Hors liste').find('button.chapter-plus').exists()).toBe(false)
+    expect(row('Fini').find('button.chapter-plus').exists()).toBe(false)
+    expect(plusButtons(wrapper).sort()).toEqual([
+      '+1 chapitre, A lire',
+      '+1 chapitre, En cours',
+    ])
+  })
+
+  it('vue liste : le clic appelle le PATCH existant et met a jour la progression', async () => {
+    fetchMock.mockResolvedValue({ ...fetched.list[1], chaptersRead: 11 })
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?vue=liste' })
+    await wrapper.get('button[aria-label="+1 chapitre, En cours"]').trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-webtoon-reading/progress', {
+      method: 'PATCH',
+      body: { chaptersRead: 11 },
+    })
+    const row = wrapper.findAll('tbody tr').find((r) => r.text().includes('En cours'))!
+    expect(row.find('.table__chapters').text()).toContain('11 / 200')
+  })
+
+  it('passage en termine renvoye par le backend : le bouton disparait', async () => {
+    fetched.catalogue = [{ ...READING, chaptersTotal: 11 }]
+    fetched.list = [makeEntry({ ...READING, chaptersTotal: 11 }, { chaptersRead: 10 })]
+    fetchMock.mockResolvedValue({ ...fetched.list[0], chaptersRead: 11, status: 'completed' })
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    await wrapper.get('button.chapter-plus').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('button.chapter-plus').exists()).toBe(false)
+    expect(wrapper.find('.app-status-chip').text()).toBe('Terminé')
   })
 })

@@ -35,8 +35,8 @@
 
 | # | Étape | Branche | Fait |
 |---|---|---|---|
-| 12 | Tests de bout en bout (Playwright) | `chore/e2e-playwright` | [ ] |
-| 13 | +1 chapitre depuis le catalogue (issue #76) | `feature/catalogue-quick-progress` | [ ] |
+| 12 | Tests de bout en bout (Playwright) | `chore/e2e-playwright` | [x] |
+| 13 | +1 chapitre depuis le catalogue (issue #76) | `feature/catalogue-quick-progress` | [x] |
 | 14 | Historique de lecture | `feature/reading-history` | [ ] |
 | 15 | Statistiques d'activité (calendrier, série) | `feature/activity-stats` | [ ] |
 | 16 | Titres alternatifs et anti-doublon | `feature/alternative-titles` | [ ] |
