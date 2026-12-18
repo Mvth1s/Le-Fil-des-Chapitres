@@ -673,19 +673,31 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 
 ### Phase 2 — Amélioration (Version 0.2.0)
 
-- [ ] Import / Export de la liste (format CSV ou JSON)
-- [ ] Image de couverture : upload local (pas seulement URL externe)
+> Détail étape par étape dans `roadmap.md` (étapes 12 à 23).
+
+- [ ] Tests de bout en bout (Playwright)
+- [ ] Mise à jour rapide de la progression depuis le catalogue (+1 chapitre)
+- [ ] Historique de lecture (dates de chaque progression)
+- [ ] Statistiques d'activité (calendrier de lecture, séries de jours)
+- [ ] Titres alternatifs et détection des doublons
+- [ ] Rythme de parution et indicateur "nouveau chapitre probable" (saisie manuelle, sans scraping)
 - [ ] Système de tags personnalisés en plus des genres
-- [ ] Historique de lecture (dates de lecture de chaque chapitre)
-- [ ] Mode sombre / clair
+- [ ] Corbeille : suppression douce des webtoons, restauration pendant 30 jours
+- [ ] Import / Export de la liste (format CSV ou JSON)
+- [ ] Image de couverture : upload (pas seulement URL externe)
+- [ ] Mode sombre / clair (clair par défaut)
+- [ ] Application installable (PWA)
 
 ### Phase 3 — Multi-utilisateurs (Version 1.0.0)
 
-- [ ] Système d'authentification complet (inscription, connexion, JWT)
+> Détail étape par étape dans `roadmap.md` (étapes 24 à 28). L'hébergement reste sur
+> alwaysdata (backend, base) et Vercel (frontend) ; le passage sur VPS est repoussé après la 1.0.0.
+
+- [ ] Système d'authentification complet (inscription, connexion ; session par cookie ou jeton, à trancher)
 - [ ] Isolation des listes de lecture par utilisateur
-- [ ] Page de profil utilisateur
+- [ ] Page de profil utilisateur et gestion du compte (export, suppression)
 - [ ] Gestion des sessions et sécurité renforcée
-- [ ] Déploiement sur un VPS avec reverse proxy (Nginx ou Caddy)
+- [ ] Mise en production multi-utilisateurs sur alwaysdata et Vercel
 
 ---
 
