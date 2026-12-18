@@ -74,7 +74,7 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 
 ## 5. Schéma de base de données
 
-Cinq tables, clés primaires en UUID, colonnes en `snake_case`.
+Six tables, clés primaires en UUID, colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
@@ -83,6 +83,7 @@ Cinq tables, clés primaires en UUID, colonnes en `snake_case`.
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
 | `user_webtoons` | Liste de lecture | UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
+| `reading_logs` | Historique de progression | Une ligne par changement de `chapters_read` (`chapters_before`, `chapters_after`, `created_at`). FK vers `user_webtoons` en cascade, jamais vers `webtoons`. |
 
 Statuts autorisés (`user_webtoons.status`) :
 `reading`, `completed`, `on_hold`, `dropped`, `plan_to_read`.
@@ -131,6 +132,7 @@ POST   /api/user/list
 PUT    /api/user/list/:id
 PATCH  /api/user/list/:id/progress
 DELETE /api/user/list/:id
+GET    /api/user/list/:id/history
 
 GET    /api/stats
 ```

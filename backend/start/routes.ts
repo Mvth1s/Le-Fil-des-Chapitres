@@ -46,6 +46,7 @@ router
     router.post('/user/list', [UserListController, 'store'])
     router.put('/user/list/:id', [UserListController, 'update'])
     router.patch('/user/list/:id/progress', [UserListController, 'updateProgress'])
+    router.get('/user/list/:id/history', [UserListController, 'history'])
     router.delete('/user/list/:id', [UserListController, 'destroy'])
 
     router.get('/stats', [StatsController, 'index'])

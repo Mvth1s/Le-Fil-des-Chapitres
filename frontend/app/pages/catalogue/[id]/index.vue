@@ -216,6 +216,12 @@ async function handleAddToList() {
             </AppButton>
           </form>
         </section>
+
+        <ReadingHistory
+          v-if="listEntry"
+          :entry-id="listEntry.id"
+          :chapters-read="listEntry.chaptersRead"
+        />
       </div>
     </article>
 

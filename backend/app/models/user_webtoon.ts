@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { DateTime } from 'luxon'
-import { BaseModel, beforeCreate, beforeSave, belongsTo, column } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import {
+  BaseModel,
+  beforeCreate,
+  beforeSave,
+  belongsTo,
+  column,
+  hasMany,
+} from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import User from '#models/user'
 import Webtoon from '#models/webtoon'
+import ReadingLog from '#models/reading_log'
 
 export const USER_WEBTOON_STATUSES = [
   'reading',
@@ -104,4 +112,8 @@ export default class UserWebtoon extends BaseModel {
 
   @belongsTo(() => Webtoon)
   declare webtoon: BelongsTo<typeof Webtoon>
+
+  // Journal de progression (etape 14), supprime en cascade avec l'entree.
+  @hasMany(() => ReadingLog)
+  declare readingLogs: HasMany<typeof ReadingLog>
 }
