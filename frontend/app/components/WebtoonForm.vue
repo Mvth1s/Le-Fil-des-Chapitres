@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import type { Genre, Webtoon, WebtoonFormPayload } from '~/types/webtoon'
+import {
+  TITLE_LANGUAGES,
+  type Genre,
+  type TitleLanguage,
+  type Webtoon,
+  type WebtoonFormPayload,
+} from '~/types/webtoon'
 
 const props = withDefaults(
   defineProps<{
@@ -32,6 +38,60 @@ const chaptersTotal = ref<string | number>(
 const link = ref(props.initialValue?.link ?? '')
 const selectedGenreIds = ref<string[]>(props.initialValue?.genres.map((genre) => genre.id) ?? [])
 
+// Titres alternatifs (roadmap etape 16). `key` : identifiant local stable
+// d'une ligne, pour le :key du v-for et pour rattacher les erreurs du
+// serveur a la bonne ligne meme apres un retrait.
+interface AlternativeTitleRow {
+  key: number
+  title: string
+  language: TitleLanguage
+}
+// Meme plafond que le backend (MAX_ALTERNATIVE_TITLES).
+const MAX_ALTERNATIVE_TITLES = 20
+let nextRowKey = 0
+const alternativeTitles = ref<AlternativeTitleRow[]>(
+  props.initialValue?.alternativeTitles?.map(({ title, language }) => ({
+    key: nextRowKey++,
+    title,
+    language,
+  })) ?? []
+)
+const languageOptions = TITLE_LANGUAGES.map((value) => ({
+  value,
+  label: TITLE_LANGUAGE_LABELS[value],
+}))
+const alternativeList = ref<HTMLElement | null>(null)
+const addAlternativeButton = ref<{ $el: HTMLElement } | null>(null)
+
+// Nouvelle ligne : le focus va sur son champ titre.
+async function addAlternativeTitle() {
+  if (alternativeTitles.value.length >= MAX_ALTERNATIVE_TITLES) return
+  alternativeTitles.value.push({ key: nextRowKey++, title: '', language: 'en' })
+  await nextTick()
+  const fields = alternativeList.value?.querySelectorAll<HTMLInputElement>('input')
+  fields?.[fields.length - 1]?.focus()
+}
+
+// Ligne retiree : le focus revient sur le bouton d'ajout, toujours present.
+async function removeAlternativeTitle(index: number) {
+  alternativeTitles.value.splice(index, 1)
+  await nextTick()
+  addAlternativeButton.value?.$el.focus()
+}
+
+// Cles des lignes envoyees au dernier submit, dans l'ordre du payload : le
+// serveur designe une erreur par son index dans ce payload
+// (alternativeTitles.<index>.title), les lignes vides n'y figurent pas.
+const submittedRowKeys = ref<number[]>([])
+
+function alternativeTitleError(key: number) {
+  const index = submittedRowKeys.value.indexOf(key)
+  return index === -1 ? '' : (props.errors[`alternativeTitles.${String(index)}.title`] ?? '')
+}
+
+// Alerte non bloquante "existe peut-etre deja" (le webtoon modifie est exclu).
+const { duplicates } = useDuplicateCheck(title, props.initialValue?.id)
+
 function isGenreSelected(genreId: string) {
   return selectedGenreIds.value.includes(genreId)
 }
@@ -61,6 +121,8 @@ const previewSrc = computed(() => {
 const isHttpCover = computed(() => /^http:\/\//i.test(debouncedCoverUrl.value.trim()))
 
 function handleSubmit() {
+  const filledRows = alternativeTitles.value.filter((row) => row.title.trim() !== '')
+  submittedRowKeys.value = filledRows.map((row) => row.key)
   emit('submit', {
     title: title.value,
     author: author.value,
@@ -70,6 +132,10 @@ function handleSubmit() {
       String(chaptersTotal.value).trim() === '' ? undefined : Number(chaptersTotal.value),
     link: link.value.trim() === '' ? undefined : link.value.trim(),
     genreIds: selectedGenreIds.value,
+    alternativeTitles: filledRows.map((row) => ({
+      title: row.title.trim(),
+      language: row.language,
+    })),
   })
 }
 </script>
@@ -77,7 +143,28 @@ function handleSubmit() {
 <template>
   <div class="webtoon-form">
     <form class="webtoon-form__fields" @submit.prevent="handleSubmit">
-      <AppInput v-model="title" label="Titre" :error="errors.title" />
+      <div class="webtoon-form__field">
+        <AppInput v-model="title" label="Titre" :error="errors.title" />
+        <!-- Region live toujours presente : l'alerte est annoncee a son apparition. -->
+        <div role="status">
+          <div v-if="duplicates.length > 0" class="webtoon-form__warning webtoon-form__duplicates">
+            <p class="webtoon-form__duplicates-intro">Ce webtoon existe peut-être déjà :</p>
+            <ul class="webtoon-form__duplicates-list">
+              <li v-for="duplicate in duplicates" :key="duplicate.id">
+                <!-- Nouvel onglet : la saisie en cours n'est pas perdue. -->
+                <NuxtLink
+                  :to="`/catalogue/${duplicate.id}`"
+                  target="_blank"
+                  rel="noopener"
+                >{{ duplicate.title }} (nouvel onglet)</NuxtLink>
+                <template v-if="duplicate.matchedTitle !== duplicate.title">
+                  (aussi appelé {{ duplicate.matchedTitle }})
+                </template>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
       <AppInput v-model="author" label="Auteur" :error="errors.author" />
 
       <div class="webtoon-form__field">
@@ -116,6 +203,62 @@ function handleSubmit() {
         placeholder="https://..."
         :error="errors.link"
       />
+
+      <fieldset
+        class="webtoon-form__field webtoon-form__fieldset"
+        :aria-describedby="
+          errors.alternativeTitles ? 'webtoon-alt-hint webtoon-alt-error' : 'webtoon-alt-hint'
+        "
+      >
+        <legend class="webtoon-form__label">Titres alternatifs</legend>
+        <p id="webtoon-alt-hint" class="webtoon-form__hint">
+          Titre original, traductions : la recherche du catalogue les utilise aussi.
+        </p>
+        <ul v-if="alternativeTitles.length > 0" ref="alternativeList" class="webtoon-form__alt-list">
+          <li v-for="(row, index) in alternativeTitles" :key="row.key" class="webtoon-form__alt-row">
+            <AppInput
+              v-model="row.title"
+              :label="`Titre alternatif ${index + 1}`"
+              class="webtoon-form__alt-title"
+              :error="alternativeTitleError(row.key)"
+            />
+            <AppSelect
+              v-model="row.language"
+              :label="`Langue du titre ${index + 1}`"
+              :options="languageOptions"
+              class="webtoon-form__alt-language"
+            />
+            <AppButton
+              variant="ghost"
+              size="sm"
+              class="webtoon-form__alt-remove"
+              :aria-label="`Retirer le titre alternatif ${index + 1}`"
+              @click="removeAlternativeTitle(index)"
+            >
+              Retirer
+            </AppButton>
+          </li>
+        </ul>
+        <div>
+          <AppButton
+            ref="addAlternativeButton"
+            variant="outline"
+            size="sm"
+            :disabled="alternativeTitles.length >= MAX_ALTERNATIVE_TITLES"
+            @click="addAlternativeTitle"
+          >
+            Ajouter un titre alternatif
+          </AppButton>
+        </div>
+        <p
+          v-if="errors.alternativeTitles"
+          id="webtoon-alt-error"
+          class="webtoon-form__error"
+          role="alert"
+        >
+          {{ errors.alternativeTitles }}
+        </p>
+      </fieldset>
 
       <fieldset
         class="webtoon-form__field webtoon-form__fieldset"
@@ -231,6 +374,39 @@ function handleSubmit() {
   border-color: var(--color-rose);
 }
 
+.webtoon-form__hint {
+  margin: 0 0 var(--space-2);
+  font-size: 14px;
+  color: var(--color-text-soft);
+}
+
+.webtoon-form__alt-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+/* Titre + langue + retrait sur une ligne, empiles sous 768px. */
+.webtoon-form__alt-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 160px) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.webtoon-form__duplicates-intro {
+  margin: 0;
+  font-weight: 600;
+}
+
+.webtoon-form__duplicates-list {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-5);
+}
+
 .webtoon-form__genres {
   display: flex;
   flex-wrap: wrap;
@@ -335,6 +511,11 @@ function handleSubmit() {
 
   .webtoon-form__fields {
     padding: var(--space-5) var(--space-4);
+  }
+
+  .webtoon-form__alt-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
   }
 }
 </style>

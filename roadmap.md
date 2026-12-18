@@ -39,7 +39,7 @@
 | 13 | +1 chapitre depuis le catalogue (issue #76) | `feature/catalogue-quick-progress` | [x] |
 | 14 | Historique de lecture | `feature/reading-history` | [x] |
 | 15 | Statistiques d'activité (calendrier, série) | `feature/activity-stats` | [x] |
-| 16 | Titres alternatifs et anti-doublon | `feature/alternative-titles` | [ ] |
+| 16 | Titres alternatifs et anti-doublon | `feature/alternative-titles` | [x] |
 | 17 | Rythme de parution et "à jour" | `feature/release-schedule` | [ ] |
 | 18 | Tags personnalisés | `feature/custom-tags` | [ ] |
 | 19 | Corbeille (suppression douce) | `feature/soft-delete` | [ ] |

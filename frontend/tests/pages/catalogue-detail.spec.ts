@@ -180,3 +180,44 @@ describe('page detail : historique de lecture', () => {
     expect(wrapper.findComponent({ name: 'ReadingHistory' }).exists()).toBe(false)
   })
 })
+
+describe('page detail : titres alternatifs', () => {
+  it('affiche les titres alternatifs avec leur langue', async () => {
+    state.webtoon = {
+      ...WEBTOON,
+      alternativeTitles: [
+        {
+          id: 'alt-1',
+          webtoonId: WEBTOON.id,
+          title: '나 혼자만 레벨업',
+          language: 'ko',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'alt-2',
+          webtoonId: WEBTOON.id,
+          title: 'Only I Level Up',
+          language: 'other',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    }
+    const wrapper = await mountPage()
+    const section = wrapper.get('section[aria-labelledby="alt-titles-title"]')
+    expect(section.get('h2').text()).toBe('Autres titres')
+    const items = section.findAll('li')
+    expect(items.map((item) => item.text())).toEqual([
+      '나 혼자만 레벨업 (Coréen)',
+      'Only I Level Up (Autre)',
+    ])
+    expect(items[0]!.get('span').attributes('lang')).toBe('ko')
+    expect(items[1]!.get('span').attributes('lang')).toBeUndefined()
+  })
+
+  it('pas de section sans titre alternatif', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.find('section[aria-labelledby="alt-titles-title"]').exists()).toBe(false)
+  })
+})

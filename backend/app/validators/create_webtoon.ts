@@ -1,9 +1,13 @@
 import vine from '@vinejs/vine'
 import { HTTP_URL, HTTPS_URL } from '#validators/url_options'
+import { alternativeTitlesRule, isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 
 /**
  * Regle metier CAHIER_DES_CHARGES.md US-01 : titre et auteur obligatoires,
  * titre unique dans le catalogue. Le reste est optionnel a la creation.
+ * Anti-doublon (roadmap etape 16) : le titre est aussi refuse s'il
+ * correspond, sans casse, accents ni ponctuation, au titre principal ou a
+ * un titre alternatif d'un webtoon existant.
  * genreIds reference des genres deja existants (pas de creation de genre
  * a la volee ici).
  *
@@ -18,9 +22,10 @@ export const createWebtoonValidator = vine.compile(
       .string()
       .trim()
       .minLength(1)
+      .maxLength(255)
       .unique(async (db, value) => {
         const row = await db.from('webtoons').where('title', value).first()
-        return !row
+        return !row && !(await isNormalizedTitleTaken(db, value))
       }),
     author: vine.string().trim().minLength(1),
     description: vine.string().trim().optional(),
@@ -28,5 +33,6 @@ export const createWebtoonValidator = vine.compile(
     chaptersTotal: vine.number().positive().optional(),
     link: vine.string().trim().url(HTTP_URL).optional(),
     genreIds: vine.array(vine.string().uuid()).optional(),
+    alternativeTitles: alternativeTitlesRule,
   })
 )

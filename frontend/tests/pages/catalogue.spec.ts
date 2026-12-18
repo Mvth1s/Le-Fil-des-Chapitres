@@ -70,6 +70,13 @@ function searchInput(wrapper: Wrapper) {
 }
 
 describe('page catalogue : recherche et ?q=', () => {
+  it('le libelle du champ mentionne les titres alternatifs', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    expect(wrapper.get('label[for="catalogue-search"]').text()).toBe(
+      'Rechercher par titre, titre alternatif ou auteur'
+    )
+  })
+
   it('?q=x pre-remplit le champ de recherche', async () => {
     const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?q=solo' })
     expect(searchInput(wrapper).element.value).toBe('solo')
