@@ -49,9 +49,22 @@ function mountCard(item: Webtoon | UserWebtoon, props: Record<string, unknown> =
   return mount(WebtoonCard, { props: { item, ...props } })
 }
 
-const PLUS = 'button.wt-card__plus'
+const PLUS = 'button.chapter-plus'
 
 describe('WebtoonCard', () => {
+  it('a lire : pas de +1 par defaut, +1 si le statut est autorise (catalogue)', () => {
+    const entry = makeEntry({ status: 'plan_to_read', chaptersRead: 0 })
+    expect(mountCard(entry).find(PLUS).exists()).toBe(false)
+    const wrapper = mountCard(entry, { incrementStatuses: ['plan_to_read', 'reading'] })
+    expect(wrapper.find(PLUS).exists()).toBe(true)
+  })
+
+  it('termine : jamais de +1, meme avec les statuts du catalogue', () => {
+    const entry = makeEntry({ status: 'completed', chaptersRead: 50 })
+    const wrapper = mountCard(entry, { incrementStatuses: ['plan_to_read', 'reading'] })
+    expect(wrapper.find(PLUS).exists()).toBe(false)
+  })
+
   it('webtoon du catalogue : ni chip, ni progression, ni +1', () => {
     const wrapper = mountCard(makeWebtoon())
     expect(wrapper.find('.app-status-chip').exists()).toBe(false)

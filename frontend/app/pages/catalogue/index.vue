@@ -2,6 +2,7 @@
 import type { Webtoon } from '~/types/webtoon'
 import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 import { STATUS_LABELS } from '~/utils/status-labels'
+import { CATALOGUE_INCREMENT_STATUSES, canIncrementEntry } from '~/utils/chapter-increment'
 import {
   NOT_IN_LIST,
   filterAndSortWebtoons,
@@ -30,10 +31,16 @@ const [
 const statusByWebtoonId = computed(
   () => new Map((entries.value ?? []).map((entry) => [entry.webtoonId, entry.status]))
 )
-// Carte de la vue grille : l'entree de liste si le webtoon y est (chip de
-// statut, progression, +1), sinon le webtoon seul.
+// Entree de liste par webtoon : carte de la vue grille (chip de statut,
+// progression, +1) et colonne "Chapitres" de la vue liste. Le +1 est propose
+// sur les titres "a lire" et "en cours" (issue #76), sans appel backend
+// supplementaire : catalogue et liste sont croises ici via webtoonId.
 const entryByWebtoonId = computed(
   () => new Map((entries.value ?? []).map((entry) => [entry.webtoonId, entry]))
+)
+// Lignes de la vue liste : l'entree est lue une seule fois par titre.
+const tableRows = computed(() =>
+  results.value.map((webtoon) => ({ webtoon, entry: entryByWebtoonId.value.get(webtoon.id) }))
 )
 const { increment, pendingIds } = useChapterIncrement(entries)
 function handleIncrement(webtoonId: string) {
@@ -274,6 +281,7 @@ function setView(next: 'grid' | 'list') {
           :key="webtoon.id"
           :item="entryByWebtoonId.get(webtoon.id) ?? webtoon"
           :busy="pendingIds.has(entryByWebtoonId.get(webtoon.id)?.id ?? '')"
+          :increment-statuses="CATALOGUE_INCREMENT_STATUSES"
           @increment="handleIncrement(webtoon.id)"
         />
       </div>
@@ -297,7 +305,7 @@ function setView(next: 'grid' | 'list') {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="webtoon in results" :key="webtoon.id">
+            <tr v-for="{ webtoon, entry } in tableRows" :key="webtoon.id">
               <td class="table__cover">
                 <AppCover :src="webtoon.coverUrl" :title="webtoon.title" :webtoon-id="webtoon.id" />
               </td>
@@ -307,7 +315,24 @@ function setView(next: 'grid' | 'list') {
                 </NuxtLink>
               </td>
               <td class="table__author">{{ webtoon.author }}</td>
-              <td>{{ webtoon.chaptersTotal ?? '-' }}</td>
+              <td>
+                <span class="table__chapters">
+                  <template v-if="entry">
+                    <!-- Progression lue : "X / Y", "X" si le total est inconnu. -->
+                    <span aria-live="polite">
+                      {{ entry.chaptersRead
+                      }}<template v-if="webtoon.chaptersTotal !== null"> / {{ webtoon.chaptersTotal }}</template>
+                    </span>
+                    <ChapterIncrementButton
+                      v-if="canIncrementEntry(entry, webtoon.chaptersTotal, CATALOGUE_INCREMENT_STATUSES)"
+                      :title="webtoon.title"
+                      :busy="pendingIds.has(entry.id)"
+                      @increment="handleIncrement(webtoon.id)"
+                    />
+                  </template>
+                  <template v-else>{{ webtoon.chaptersTotal ?? '-' }}</template>
+                </span>
+              </td>
               <td>
                 <span class="table__tags">
                   <AppGenreTag
@@ -558,6 +583,13 @@ function setView(next: 'grid' | 'list') {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+.table__chapters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 @media (max-width: 639px) {
