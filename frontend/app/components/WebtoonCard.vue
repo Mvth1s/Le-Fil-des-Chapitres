@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { Webtoon } from '~/types/webtoon'
-import type { UserWebtoon } from '~/types/user-webtoon'
+import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
+import { DEFAULT_INCREMENT_STATUSES, canIncrementEntry } from '~/utils/chapter-increment'
 
 /*
  * Carte webtoon du UI kit (webtoon-card.jsx). `item` est soit un webtoon du
  * catalogue (pas dans la liste : ni chip ni progression), soit une entree de
- * la liste de lecture (chip de statut, progression, "+1 chapitre" si en cours).
+ * la liste de lecture (chip de statut, progression, "+1 chapitre" pour les
+ * statuts de `incrementStatuses`, en cours par defaut).
  */
 const props = withDefaults(
   defineProps<{
@@ -15,8 +17,10 @@ const props = withDefaults(
     openMode?: 'link' | 'event'
     // Requete en cours pour cette entree : le +1 reste focusable mais inactif.
     busy?: boolean
+    // Statuts qui affichent le +1 (le catalogue y ajoute "a lire").
+    incrementStatuses?: readonly UserWebtoonStatus[]
   }>(),
-  { openMode: 'link', busy: false }
+  { openMode: 'link', busy: false, incrementStatuses: () => DEFAULT_INCREMENT_STATUSES }
 )
 
 const emit = defineEmits<{
@@ -34,14 +38,8 @@ const progress = computed(() =>
     : null
 )
 const canIncrement = computed(
-  () =>
-    entry.value?.status === 'reading' &&
-    (total.value === null || entry.value.chaptersRead < total.value)
+  () => !!entry.value && canIncrementEntry(entry.value, total.value, props.incrementStatuses)
 )
-
-function onIncrement() {
-  if (!props.busy) emit('increment')
-}
 </script>
 
 <template>
@@ -86,16 +84,12 @@ function onIncrement() {
           Ch. {{ entry.chaptersRead }}<template v-if="total"> / {{ total }}</template>
         </span>
         <span v-else-if="total" class="wt-card__chapters">{{ total }} chapitres</span>
-        <button
+        <ChapterIncrementButton
           v-if="canIncrement"
-          type="button"
-          class="wt-card__plus"
-          :aria-label="`+1 chapitre, ${webtoon.title}`"
-          :aria-disabled="busy"
-          @click="onIncrement"
-        >
-          +1 chapitre
-        </button>
+          :title="webtoon.title"
+          :busy="busy"
+          @increment="emit('increment')"
+        />
       </div>
     </div>
   </article>
@@ -224,31 +218,5 @@ function onIncrement() {
   gap: 8px;
   margin-top: auto;
   padding-top: 8px;
-}
-
-/* Au-dessus du ::after du lien etire pour recevoir son propre clic. Texte
-   en --color-on-accent (V5) : 5.03:1 sur --color-accent. Le survol passe sur
-   la teinte claire, la nuance foncee (--color-accent-shade) tombant a ~4:1. */
-.wt-card__plus {
-  position: relative;
-  z-index: 1;
-  padding: 5px 11px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  color: var(--color-on-accent);
-  background-color: var(--color-accent);
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.wt-card__plus:hover {
-  background-color: var(--color-accent-tint);
-}
-
-.wt-card__plus[aria-disabled='true'] {
-  cursor: not-allowed;
-  opacity: 0.6;
 }
 </style>
