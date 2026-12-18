@@ -72,8 +72,15 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+// ReadingHistory fait son propre $fetch au montage : il est remplace par un
+// stub ici (teste a part dans tests/components/ReadingHistory.spec.ts) pour
+// que fetchMock ne voie que les appels de la page.
 function mountPage() {
-  return mountSuspended(DetailPage, { route: '/catalogue/webtoon-1', attachTo: document.body })
+  return mountSuspended(DetailPage, {
+    route: '/catalogue/webtoon-1',
+    attachTo: document.body,
+    global: { stubs: { ReadingHistory: true } },
+  })
 }
 
 function plusButton(wrapper: VueWrapper) {
@@ -156,5 +163,20 @@ describe('page detail : etats d erreur', () => {
     const box = wrapper.get('.error-box')
     expect(box.text()).toContain('Impossible de charger cette fiche pour le moment.')
     expect(box.get('button').text()).toBe('Réessayer')
+  })
+})
+
+describe('page detail : historique de lecture', () => {
+  it('affiche l historique de l entree quand le titre est dans la liste', async () => {
+    state.list = [makeEntry('reading', 5)]
+    const wrapper = await mountPage()
+    const history = wrapper.findComponent({ name: 'ReadingHistory' })
+    expect(history.exists()).toBe(true)
+    expect(history.props()).toEqual({ entryId: 'entry-1', chaptersRead: 5 })
+  })
+
+  it('absent quand le titre n est pas dans la liste', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.findComponent({ name: 'ReadingHistory' }).exists()).toBe(false)
   })
 })

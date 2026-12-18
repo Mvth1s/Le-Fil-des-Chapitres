@@ -349,17 +349,17 @@ Le projet repose sur une séparation claire entre :
                       │ finished_at      │       │ created_at  │
                       │ created_at       │       │ updated_at  │
                       │ updated_at       │       └──────┬──────┘
-                      └──────────────────┘              │
-                                                        │ many-to-many
-                                              ┌─────────▼──────────┐
-                                              │  webtoon_genres    │
-                                              │────────────────────│
-                                              │ webtoon_id (FK)    │
-                                              │ genre_id (FK)      │
-                                              └─────────┬──────────┘
-                                                        │
-                                              ┌─────────▼──────────┐
-                                              │      genres        │
+                      └────────┬─────────┘              │
+                               │                        │ many-to-many
+                ┌──────────────▼───────────┐  ┌─────────▼──────────┐
+                │       reading_logs       │  │  webtoon_genres    │
+                │──────────────────────────│  │────────────────────│
+                │ id                       │  │ webtoon_id (FK)    │
+                │ user_webtoon_id (FK)     │  │ genre_id (FK)      │
+                │ chapters_before          │  └─────────┬──────────┘
+                │ chapters_after           │            │
+                │ created_at               │  ┌─────────▼──────────┐
+                └──────────────────────────┘  │      genres        │
                                               │────────────────────│
                                               │ id                 │
                                               │ name               │
@@ -439,6 +439,20 @@ Le projet repose sur une séparation claire entre :
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière mise à jour |
 
 > Contrainte UNIQUE sur (`user_id`, `webtoon_id`) — un utilisateur ne peut ajouter un webtoon qu'une seule fois à sa liste.
+
+---
+
+#### Table `reading_logs` (historique de lecture)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `id` | UUID | PK, NOT NULL | Identifiant unique |
+| `user_webtoon_id` | UUID | FK → user_webtoons.id, NOT NULL, ON DELETE CASCADE | Entrée de liste concernée |
+| `chapters_before` | INTEGER | NOT NULL | Chapitres lus avant le changement |
+| `chapters_after` | INTEGER | NOT NULL | Chapitres lus après le changement |
+| `created_at` | TIMESTAMPTZ | NOT NULL | Date du changement |
+
+> Une ligne par appel qui change réellement `chapters_read` (hausse ou baisse), écrite dans la même transaction que la mise à jour de l'entrée. Rattachée à `user_webtoons`, jamais à `webtoons` (donnée de suivi personnelle). Index sur (`user_webtoon_id`, `created_at`, `id`) pour l'historique paginé.
 
 ---
 
@@ -553,7 +567,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/` | Accueil / Dashboard | Vue d'ensemble : statistiques rapides, derniers webtoons ajoutés, en cours de lecture |
 | `/catalogue` | Catalogue global | Liste de tous les webtoons du catalogue avec recherche et filtres |
 | `/catalogue/ajouter` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
-| `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste" |
+| `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste", historique de lecture si le titre est dans la liste |
 | `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant |
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression et filtres |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
@@ -579,6 +593,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `PUT` | `/api/user/list/:id` | Modifier une entrée (statut, chapitres, note, commentaire, dates) |
 | `PATCH` | `/api/user/list/:id/progress` | Mise à jour rapide de la progression (+1 chapitre) |
 | `DELETE` | `/api/user/list/:id` | Retirer un webtoon de la liste |
+| `GET` | `/api/user/list/:id/history` | Historique de progression d'une entrée, paginé (`page`, `limit` de 1 à 50, 10 par défaut), du plus récent au plus ancien |
 
 Règles de contrat de la liste de lecture :
 
@@ -586,6 +601,7 @@ Règles de contrat de la liste de lecture :
 - `rating` (`POST` et `PUT`) : entre 0 et 10, par pas de 0,5.
 - `chaptersRead` (`POST`, `PUT` et `PATCH .../progress`) : entier positif ou nul, jamais supérieur à `chapters_total` quand il est défini.
 - `finished_at` est renseigné automatiquement au passage au statut `completed` (y compris par atteinte de `chapters_total`), s'il n'est pas déjà fourni.
+- Historique (`reading_logs`) : chaque appel `POST`, `PUT` ou `PATCH .../progress` qui change réellement `chaptersRead` écrit une ligne `chaptersBefore -> chaptersAfter` dans la même transaction (une ligne par appel, baisses comprises ; `POST` à 0 chapitre n'écrit rien). Pas d'historique rétroactif. Les lignes sont supprimées avec l'entrée. Réponse de `GET .../history` : `{ meta, data }` (paginator Lucid, clés en camelCase).
 
 #### Genres
 
