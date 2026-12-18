@@ -31,6 +31,7 @@
     "vue-tsc": "3.3.11"
   },
   "overrides": {
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "tar": "^8.1.9"
   }
 }
