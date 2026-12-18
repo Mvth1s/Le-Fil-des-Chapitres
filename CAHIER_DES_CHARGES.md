@@ -614,6 +614,9 @@ Règles de contrat de la liste de lecture :
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/stats` | Retourne les statistiques de lecture de l'utilisateur |
+| `GET` | `/api/stats/activity` | Activité de lecture par jour (`from`, `to` au format `YYYY-MM-DD`, facultatifs ; par défaut les 365 derniers jours ; 366 jours au plus), séries et chapitres du mois |
+
+- Activité : calculée en SQL sur `reading_logs`, jours civils du fuseau `Europe/Paris` (fixé côté backend). Chapitres d'un jour = somme des hausses du jour ; les baisses (corrections) ne comptent pas et ne sont pas soustraites. Réponse : `{ from, to, timezone, days: [{ date, chapters }], totalChapters, currentStreak, longestStreak, chaptersThisMonth }`, `days` limité aux jours non nuls, triés. `currentStreak` : série de jours consécutifs qui se termine aujourd'hui ou hier ; `currentStreak` et `longestStreak` portent sur tout l'historique, indépendamment de la plage ; `chaptersThisMonth` porte sur le mois civil en cours. `422` si une date est invalide, si `from` est après `to` ou si la plage dépasse 366 jours.
 
 #### Santé
 

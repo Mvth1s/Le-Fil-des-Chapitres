@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import StatsPage from '~/pages/statistiques/index.vue'
-import type { Stats } from '~/types/stats'
+import type { ActivityStats, Stats } from '~/types/stats'
 import { formatCount } from '~/utils/home'
 
 function makeStats(overrides: Partial<Stats> = {}): Stats {
@@ -17,29 +17,70 @@ function makeStats(overrides: Partial<Stats> = {}): Stats {
   }
 }
 
+function makeActivity(overrides: Partial<ActivityStats> = {}): ActivityStats {
+  return {
+    from: '2025-12-19',
+    to: '2026-12-18',
+    timezone: 'Europe/Paris',
+    days: [
+      { date: '2026-12-12', chapters: 3 },
+      { date: '2026-12-18', chapters: 1 },
+    ],
+    totalChapters: 4,
+    currentStreak: 1,
+    longestStreak: 6,
+    chaptersThisMonth: 1234,
+    ...overrides,
+  }
+}
+
 // Donnees servies par le faux useFetch, reinitialisees avant chaque test.
+// La page fait deux requetes : /stats (cle "stats") et /stats/activity (cle
+// "stats-activity").
 interface FetchState {
   stats: Stats | null
   error: Error | null
+  activity: ActivityStats | null
+  activityError: Error | null
+  activityPending: boolean
 }
-const { state, refreshMock } = vi.hoisted(() => {
-  const state: FetchState = { stats: null, error: null }
-  return { state, refreshMock: vi.fn() }
+const { state, refreshMock, refreshActivityMock } = vi.hoisted(() => {
+  const state: FetchState = {
+    stats: null,
+    error: null,
+    activity: null,
+    activityError: null,
+    activityPending: false,
+  }
+  return { state, refreshMock: vi.fn(), refreshActivityMock: vi.fn() }
 })
 
-mockNuxtImport('useFetch', () => () =>
-  Promise.resolve({
-    data: ref(state.stats),
-    pending: ref(false),
-    error: ref(state.error),
-    refresh: refreshMock,
-  })
+mockNuxtImport('useFetch', () => (_url: string, options: { key: string }) =>
+  Promise.resolve(
+    options.key === 'stats-activity'
+      ? {
+          data: ref(state.activity),
+          pending: ref(state.activityPending),
+          error: ref(state.activityError),
+          refresh: refreshActivityMock,
+        }
+      : {
+          data: ref(state.stats),
+          pending: ref(false),
+          error: ref(state.error),
+          refresh: refreshMock,
+        }
+  )
 )
 
 beforeEach(() => {
   state.stats = makeStats()
   state.error = null
+  state.activity = makeActivity()
+  state.activityError = null
+  state.activityPending = false
   refreshMock.mockReset()
+  refreshActivityMock.mockReset()
 })
 
 afterEach(() => {
@@ -50,6 +91,8 @@ const normalizeSpaces = (text: string) => text.replace(/\s+/gu, ' ').trim()
 const STATUS = 'section[aria-labelledby="status-title"]'
 const GENRES = 'section[aria-labelledby="genres-title"]'
 const RATED = 'section[aria-labelledby="rated-title"]'
+const OVERVIEW = 'section[aria-labelledby="overview-title"]'
+const ACTIVITY = 'section[aria-labelledby="activity-title"]'
 
 describe('page statistiques', () => {
   it('titre H1 "Statistiques"', async () => {
@@ -82,23 +125,24 @@ describe('page statistiques', () => {
 
   it('4 chiffres clés dans l ordre', async () => {
     const wrapper = await mountSuspended(StatsPage)
-    expect(wrapper.findAll('dt').map((dt) => dt.text())).toEqual([
+    const overview = wrapper.find(OVERVIEW)
+    expect(overview.findAll('dt').map((dt) => dt.text())).toEqual([
       'Titres suivis',
       'Chapitres lus',
       'Terminés',
       'Genres explorés',
     ])
-    expect(wrapper.findAll('dd').map((dd) => dd.text())).toEqual(['4', '120', '1', '3'])
+    expect(overview.findAll('dd').map((dd) => dd.text())).toEqual(['4', '120', '1', '3'])
   })
 
   it('la tuile "En cours" n\'apparaît plus parmi les chiffres clés', async () => {
     const wrapper = await mountSuspended(StatsPage)
-    expect(wrapper.findAll('dt').map((dt) => dt.text())).not.toContain('En cours')
+    expect(wrapper.find(OVERVIEW).findAll('dt').map((dt) => dt.text())).not.toContain('En cours')
   })
 
   const genresValue = async () => {
     const wrapper = await mountSuspended(StatsPage)
-    return wrapper.findAll('dd')[3]!.text()
+    return wrapper.find(OVERVIEW).findAll('dd')[3]!.text()
   }
 
   it.each([7, 0])('genres explorés : %i affiché tel quel', async (n) => {
@@ -187,5 +231,51 @@ describe('page statistiques', () => {
     const rating = normalizeSpaces(items[0]!.find('.rated__rating').text())
     expect(rating).toContain('8,5')
     expect(rating).toContain('/ 10')
+  })
+
+  describe('activité de lecture', () => {
+    it('3 tuiles : séries en jours, chapitres du mois formatés', async () => {
+      const wrapper = await mountSuspended(StatsPage)
+      const section = wrapper.find(ACTIVITY)
+      expect(section.find('h2').text()).toBe('Activité de lecture')
+      expect(section.findAll('dt').map((dt) => dt.text())).toEqual([
+        'Série en cours',
+        'Meilleure série',
+        'Chapitres ce mois-ci',
+      ])
+      expect(section.findAll('dd').map((dd) => normalizeSpaces(dd.text()))).toEqual([
+        '1 jour',
+        '6 jours',
+        normalizeSpaces(formatCount(1234)),
+      ])
+    })
+
+    it('affiche le calendrier avec les jours de l API', async () => {
+      const wrapper = await mountSuspended(StatsPage)
+      const section = wrapper.find(ACTIVITY)
+      expect(section.find('[title="3 chapitres le 12/12/2026"]').exists()).toBe(true)
+      expect(section.text()).toContain('4 chapitres lus en 2 jours de lecture')
+    })
+
+    it('chargement de l activité : message role="status" à la place des tuiles', async () => {
+      state.activityPending = true
+      const wrapper = await mountSuspended(StatsPage)
+      const section = wrapper.find(ACTIVITY)
+      expect(section.find('[role="status"]').text()).toBe('Chargement de ton activité...')
+      expect(section.find('dl').exists()).toBe(false)
+    })
+
+    it('erreur sur l activité : message local, "Réessayer" relance seulement l activité', async () => {
+      state.activity = null
+      state.activityError = new Error('boom')
+      const wrapper = await mountSuspended(StatsPage)
+      const section = wrapper.find(ACTIVITY)
+      expect(section.text()).toContain('Impossible de charger ton activité')
+      // Le reste de la page reste affiche.
+      expect(wrapper.find(STATUS).exists()).toBe(true)
+      await section.find('button').trigger('click')
+      expect(refreshActivityMock).toHaveBeenCalledTimes(1)
+      expect(refreshMock).not.toHaveBeenCalled()
+    })
   })
 })

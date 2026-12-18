@@ -135,6 +135,7 @@ DELETE /api/user/list/:id
 GET    /api/user/list/:id/history
 
 GET    /api/stats
+GET    /api/stats/activity
 ```
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.

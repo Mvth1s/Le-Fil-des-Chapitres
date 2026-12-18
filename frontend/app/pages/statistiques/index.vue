@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Stats } from '~/types/stats'
+import type { ActivityStats, Stats } from '~/types/stats'
 import { countLabel, formatCount } from '~/utils/home'
 import { formatPercent, formatRating, genreBars, statusBars } from '~/utils/stats'
 
@@ -13,6 +13,18 @@ const {
   // Cle stable, independante de l'URL (voir catalogue/index.vue) : partagee
   // entre le SSR et l'hydratation.
   key: 'stats',
+})
+
+// Activite (roadmap etape 15) : requete distincte, pour qu'un echec ne
+// masque pas le reste de la page. Plage par defaut du backend : les 365
+// derniers jours a Paris.
+const {
+  data: activity,
+  pending: activityPending,
+  error: activityError,
+  refresh: refreshActivity,
+} = await useFetch<ActivityStats>(`${apiBase}/stats/activity`, {
+  key: 'stats-activity',
 })
 
 const listIsEmpty = computed(() => stats.value?.totalWebtoons === 0)
@@ -65,6 +77,34 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
             <dd class="stat__value">{{ formatCount(stats.distinctGenres ?? 0) }}</dd>
           </div>
         </dl>
+      </section>
+
+      <section class="section" aria-labelledby="activity-title">
+        <h2 id="activity-title" class="section__title">Activité de lecture</h2>
+        <p v-if="activityPending" class="text-secondary" role="status">
+          Chargement de ton activité...
+        </p>
+        <div v-else-if="activityError" class="error-box">
+          <p>Impossible de charger ton activité pour le moment.</p>
+          <AppButton variant="outline" size="sm" @click="refreshActivity()">Réessayer</AppButton>
+        </div>
+        <template v-else-if="activity">
+          <dl class="stat-row activity-tiles">
+            <div class="stat">
+              <dt class="stat__label">Série en cours</dt>
+              <dd class="stat__value">{{ countLabel(activity.currentStreak, 'jour', 'jours') }}</dd>
+            </div>
+            <div class="stat">
+              <dt class="stat__label">Meilleure série</dt>
+              <dd class="stat__value">{{ countLabel(activity.longestStreak, 'jour', 'jours') }}</dd>
+            </div>
+            <div class="stat">
+              <dt class="stat__label">Chapitres ce mois-ci</dt>
+              <dd class="stat__value">{{ formatCount(activity.chaptersThisMonth) }}</dd>
+            </div>
+          </dl>
+          <ActivityCalendar :from="activity.from" :to="activity.to" :days="activity.days" />
+        </template>
       </section>
 
       <!-- Graphiques : chaque ligne porte son libelle et sa valeur en texte ;
@@ -210,6 +250,11 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
   background-color: var(--color-accent);
 }
 
+/* 3 tuiles d'activite : la grille globale .stat-row en prevoit 4. */
+.stat-row.activity-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 /* --color-text-soft : le gris du UI kit echoue en AA a 14px. */
 .bar__value {
   font-size: var(--fs-small);
@@ -243,7 +288,10 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
   color: var(--color-focus);
 }
 
-.rated__cover {
+/* Selecteur plus specifique que .app-cover (width: 100%, meme specificite
+   en scoped) : sinon l'ordre des feuilles du build decide, la couverture
+   prend toute la ligne et la page deborde horizontalement. */
+.rated__item .rated__cover {
   flex-shrink: 0;
   width: 36px;
   border-radius: var(--radius-sm);
@@ -328,6 +376,15 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
 
   .bars {
     display: block;
+  }
+
+  /* 2 colonnes, la troisieme tuile sur toute la largeur. */
+  .stat-row.activity-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-row.activity-tiles .stat:last-child {
+    grid-column: 1 / -1;
   }
 
   .bar {
