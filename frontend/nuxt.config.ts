@@ -10,11 +10,11 @@ export default defineNuxtConfig({
   ],
   css: ['~/assets/css/main.css'],
   typescript: {
-    // Rattache les tests et vitest.config.ts aux tsconfig generes par Nuxt
+    // Rattache les tests, vitest.config.ts et les tests Playwright (e2e/) aux tsconfig generes par Nuxt
     // (chemins relatifs a .nuxt/) : alias '~', auto-imports et typed linting
     // ESLint sans passer par allowDefaultProject (plafonne a 8 fichiers).
     appTsConfig: { include: ['../tests/**/*'] },
-    nodeTsConfig: { include: ['../vitest.config.ts'] },
+    nodeTsConfig: { include: ['../vitest.config.ts', '../playwright.config.ts', '../e2e/**/*'] },
   },
   runtimeConfig: {
     // Tout est prive (serveur uniquement, jamais envoye au navigateur) et

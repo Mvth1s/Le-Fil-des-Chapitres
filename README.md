@@ -146,6 +146,27 @@ npm ci
 npm run dev
 ```
 
+### Tests
+
+| Commande (depuis `frontend/`) | Ce qu'elle teste |
+|---|---|
+| `npm test` | Tests unitaires Vitest (composants, utilitaires) |
+| `npm run test:e2e` | Tests de bout en bout Playwright, contre la stack qui tourne déjà |
+
+Côté backend : `node ace test` (Japa, contre un vrai PostgreSQL).
+
+Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
+Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
+`npx playwright install chromium`. Variables facultatives :
+
+| Variable | Rôle | Par défaut |
+|---|---|---|
+| `E2E_BASE_URL` | URL du frontend | `http://localhost:3000` |
+| `E2E_BASIC_AUTH_USER`, `E2E_BASIC_AUTH_PASSWORD` | Identifiants si la Basic Auth est active | aucun |
+
+Ne jamais pointer `E2E_BASE_URL` vers la production. En CI, le job `e2e` monte la stack
+complète en conditions de production (build Nuxt, Basic Auth, `X-Api-Key`).
+
 ---
 
 ## 📁 Structure du projet
