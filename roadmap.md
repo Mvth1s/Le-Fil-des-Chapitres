@@ -63,15 +63,15 @@
 ```
 Phase 1 : 11 (recette en ligne) doit être cochée avant d'ouvrir la Phase 2
 
-Phase 2 :
-  12 E2E ............ filet de sécurité, à faire en premier
-  13 #76 ............ indépendante
+Phase 2 (toutes les étapes dépendent de 12, à faire en premier) :
+  12 E2E ............ filet de sécurité
+  13 #76 ............ aucune autre dépendance
   14 Historique ----> 15 Stats d'activité
   16 Titres alt. ---> 20 Import (dédoublonnage)
   17 Parution ....... s'appuie sur 14 (date de dernière progression)
   18 Tags ----------> 20 Export (les tags sont exportés)
-  19 Corbeille ...... indépendante
-  21 Upload ......... indépendante, mais impacte le quota disque (voir étape)
+  19 Corbeille ...... aucune autre dépendance
+  21 Upload ......... aucune autre dépendance, mais impacte le quota disque (voir étape)
   22 Thème -> 23 PWA (les couleurs du manifeste dépendent du thème)
 
 Phase 3 : 24 -> 25 -> 26 -> 27 -> 28, strictement dans cet ordre
@@ -233,22 +233,21 @@ Ce qu'on apprend : tests E2E, isolation des données de test, CI avec services.
 
 Objectif : avancer sa lecture sans passer par la page liste.
 
-Contenu :
-- Aucun nouvel endpoint : réutilise `PATCH /api/user/list/:id/progress`
-- `GET /api/webtoons` doit exposer, pour chaque titre, l'identifiant de l'entrée
-  `user_webtoons` si le titre est dans la liste (champ additif, sans casser la réponse)
-- Bouton +1 sur les cartes du catalogue, visible seulement si le titre est dans la liste
-  avec le statut `reading`
-- Retour visuel immédiat et toast, comme sur la liste
-
-Décisions à prendre :
-- Champ additif dans `GET /api/webtoons` ou appel séparé à `GET /api/user/list` côté
-  frontend. Le champ additif respecte la séparation catalogue / progression tant que la
-  table `webtoons` n'est pas modifiée.
+Contenu (conforme à l'issue #76, qui fait foi) :
+- Frontend uniquement, aucune modification backend : croiser `GET /api/webtoons` et
+  `GET /api/user/list` via `webtoon_id`, puis appeler l'endpoint existant
+  `PATCH /api/user/list/:id/progress`
+- Bouton +1 visible seulement sur les titres de la liste au statut `plan_to_read` ou
+  `reading` ; les titres hors liste gardent le bouton "Ajouter à ma liste"
+- Progression `X/Y` affichée à côté du bouton, mise à jour avec la réponse du backend
+- Même apparence que le bouton +1 de la liste, en vue grille et en vue liste
+- Passage automatique en `completed` géré par le backend, reflété sur la carte (bouton
+  masqué ensuite)
 
 Terminé quand :
-- Le +1 fonctionne depuis le catalogue sans rechargement, passage automatique en
-  `completed` compris, et un test E2E le couvre.
+- Tous les critères d'acceptation de l'issue #76 sont remplis, tests Vitest compris
+  (affichage conditionnel et appel API).
+- Un test E2E couvre le +1 depuis le catalogue.
 - L'issue #76 est fermée par la PR.
 
 ---
@@ -563,7 +562,8 @@ Changements de cadre à acter avant l'étape 24 :
 
 Contenu :
 - Inscription, connexion, déconnexion, mot de passe hashé (déjà prévu dans `users`)
-- Middleware d'authentification sur toutes les routes `/api/user/**` et `/api/stats/**`
+- Middleware d'authentification sur toutes les routes `/api/**` (catalogue compris),
+  seul `GET /health` reste public
 - Pages de connexion et d'inscription aux couleurs de la charte
 - Réinitialisation du mot de passe
 
@@ -581,7 +581,7 @@ Décisions à prendre :
 
 Terminé quand :
 - On s'inscrit (ou on accepte une invitation), on se connecte, on se déconnecte.
-- Toute route utilisateur renvoie 401 sans session valide.
+- Toute route `/api/**` renvoie 401 sans session valide.
 
 ---
 
@@ -595,6 +595,10 @@ Contenu :
   filtrées par l'utilisateur connecté
 - Accéder à l'entrée d'un autre utilisateur renvoie 404 (pas 403, pour ne rien révéler)
 - Rattachement des données existantes au compte de Mvth1s
+- Autorisation explicite des écritures du catalogue partagé (`POST`, `PUT`,
+  `DELETE /api/webtoons`, titres alternatifs, couvertures, corbeille) selon la règle
+  retenue ci-dessous, appliquée côté backend (policy ou middleware), pas seulement en
+  masquant les boutons
 - Tests backend dédiés : deux utilisateurs, aucune fuite croisée
 
 Décisions à prendre :
@@ -606,6 +610,8 @@ Décisions à prendre :
 Terminé quand :
 - Les tests d'isolation passent pour chaque endpoint utilisateur.
 - Un second compte de test ne voit rien de la liste de Mvth1s.
+- Un utilisateur non autorisé reçoit 403 sur chaque écriture du catalogue réservée, tests
+  backend à l'appui.
 
 ---
 
