@@ -4,6 +4,7 @@ import type { UserWebtoon } from '~/types/user-webtoon'
 import type { Webtoon } from '~/types/webtoon'
 import { filterAndSortWebtoons } from '~/utils/catalogue'
 import { countLabel, formatCount, greetingFor, readingCountLine } from '~/utils/home'
+import { toReadThisWeek } from '~/utils/release-schedule'
 
 const apiBase = useApiBase()
 // Memes cles que /statistiques, /liste et /catalogue : les pages partagent le
@@ -38,6 +39,17 @@ const listIsEmpty = computed(() => stats.value?.totalWebtoons === 0)
 const readingEntries = computed(() =>
   (entries.value ?? []).filter((entry) => entry.status === 'reading').slice(0, 4)
 )
+// "A lire cette semaine" (roadmap etape 17) : drapeau newChapterLikely
+// calcule par le backend sur GET /api/user/list. On filtre la liste deja
+// chargee (cle 'user-list' partagee) plutot que d'appeler
+// /user/list/to-read-this-week : un +1 met ainsi a jour les deux sections.
+const weekEntries = computed(() => toReadThisWeek(entries.value ?? []))
+const hasScheduledReading = computed(() =>
+  (entries.value ?? []).some(
+    (entry) => entry.status === 'reading' && entry.webtoon.releaseFrequency !== null
+  )
+)
+
 const planCount = computed(
   () => (entries.value ?? []).filter((entry) => entry.status === 'plan_to_read').length
 )
@@ -157,6 +169,40 @@ async function moveFocusAfterRemoval(index: number, title: string) {
           <img src="/logo-square.png" alt="" width="200" height="200">
         </div>
       </div>
+
+      <section v-if="!listIsEmpty && !listError" class="section" aria-labelledby="week-title">
+        <div class="section__head">
+          <h2 id="week-title" class="section__title">À lire cette semaine</h2>
+        </div>
+
+        <template v-if="weekEntries.length > 0">
+          <p class="section__lead">
+            Un nouveau chapitre est probablement paru depuis ta dernière lecture : ajoute-le avec
+            +1 chapitre une fois lu.
+          </p>
+          <div class="wt-grid">
+            <WebtoonCard
+              v-for="entry in weekEntries"
+              :key="entry.id"
+              :item="entry"
+              :busy="pendingIds.has(entry.id)"
+              @increment="handleIncrement(entry)"
+            />
+          </div>
+        </template>
+
+        <div v-else class="empty">
+          <h3>Rien de neuf pour l'instant</h3>
+          <p v-if="hasScheduledReading">
+            Aucune de tes séries en cours n'a de nouveau chapitre probable depuis ta dernière
+            lecture.
+          </p>
+          <p v-else>
+            Renseigne le jour et la fréquence de parution de tes séries en cours sur leur fiche
+            pour voir ici celles qui ont un nouveau chapitre.
+          </p>
+        </div>
+      </section>
 
       <section v-if="!listIsEmpty" ref="readingSection" class="section" aria-labelledby="reading-title">
         <div class="section__head">
@@ -341,6 +387,13 @@ async function moveFocusAfterRemoval(index: number, title: string) {
 .section__title {
   margin: 0;
   font-size: var(--fs-h2);
+}
+
+.section__lead {
+  max-width: 65ch;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--color-text-soft);
 }
 
 /* Le dore du UI kit en texte (~2.6:1) echoue : texte encre, dore en soulignement. */

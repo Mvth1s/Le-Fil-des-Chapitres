@@ -26,6 +26,9 @@ function entry(opts: EntryOptions): UserWebtoon {
     coverUrl: null,
     chaptersTotal: opts.chaptersTotal ?? null,
     link: null,
+    publicationStatus: 'ongoing',
+    releaseDay: null,
+    releaseFrequency: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     genres: opts.genres ?? [],
@@ -42,6 +45,7 @@ function entry(opts: EntryOptions): UserWebtoon {
     finishedAt: null,
     createdAt: opts.createdAt ?? '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon,
   }
 }

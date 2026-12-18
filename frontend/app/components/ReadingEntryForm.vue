@@ -42,6 +42,20 @@ const shownErrors = computed(() => ({ ...props.errors, ...clientErrors.value }))
 
 const commentId = useId()
 const chaptersTotal = props.entry.webtoon.chaptersTotal
+// Borne seulement pour une serie terminee (etape 17) : sinon le total est
+// le nombre de chapitres parus connus, que le lecteur peut depasser.
+const chaptersMax = chaptersLimit(props.entry.webtoon)
+// Une entree deja au-dela de la borne (serie passee a "finished" apres
+// coup) reste modifiable : la borne ne s'applique qu'a une valeur changee,
+// comme cote backend. Pas d'attribut max dans ce cas.
+const alreadyOverMax = chaptersMax !== null && props.entry.chaptersRead > chaptersMax
+const inputMax = alreadyOverMax ? undefined : (chaptersMax ?? undefined)
+const chaptersLabel =
+  chaptersTotal === null
+    ? 'Chapitres lus'
+    : chaptersMax === null
+      ? `Chapitres lus (${String(chaptersTotal)} parus)`
+      : `Chapitres lus (sur ${String(chaptersTotal)})`
 
 const formRef = ref<HTMLFormElement | null>(null)
 
@@ -49,7 +63,8 @@ async function handleSubmit() {
   // Garde contre le double envoi : les boutons utilisent aria-disabled
   // (et non disabled) pour garder le focus pendant la requete.
   if (props.submitting) return
-  clientErrors.value = validateReadingEntry(values, chaptersTotal)
+  const unchanged = String(values.chaptersRead).trim() === String(props.entry.chaptersRead)
+  clientErrors.value = validateReadingEntry(values, unchanged ? null : chaptersMax)
   if (Object.keys(clientErrors.value).length > 0) {
     // Premier champ en erreur dans l'ordre du formulaire (aria-invalid est
     // pose par AppInput et la textarea).
@@ -71,10 +86,10 @@ async function handleSubmit() {
 
     <AppInput
       v-model="values.chaptersRead"
-      :label="chaptersTotal === null ? 'Chapitres lus' : `Chapitres lus (sur ${chaptersTotal})`"
+      :label="chaptersLabel"
       type="number"
       :min="0"
-      :max="chaptersTotal ?? undefined"
+      :max="inputMax"
       :step="1"
       :error="shownErrors.chaptersRead"
     />

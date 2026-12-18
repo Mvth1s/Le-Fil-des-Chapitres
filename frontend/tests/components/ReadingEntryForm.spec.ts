@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ReadingEntryForm from '~/components/ReadingEntryForm.vue'
 import type { UserWebtoon } from '~/types/user-webtoon'
+import type { Webtoon } from '~/types/webtoon'
 
-function makeEntry(overrides: Partial<UserWebtoon> = {}, chaptersTotal: number | null = 50): UserWebtoon {
+// Serie terminee par defaut : chaptersTotal borne la saisie (etape 17).
+function makeEntry(
+  overrides: Partial<UserWebtoon> = {},
+  chaptersTotal: number | null = 50,
+  publicationStatus: Webtoon['publicationStatus'] = 'finished'
+): UserWebtoon {
   return {
     id: 'entry-1',
     userId: 'user-1',
@@ -16,6 +22,7 @@ function makeEntry(overrides: Partial<UserWebtoon> = {}, chaptersTotal: number |
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon: {
       id: 'webtoon-1',
       title: 'Titre',
@@ -24,6 +31,9 @@ function makeEntry(overrides: Partial<UserWebtoon> = {}, chaptersTotal: number |
       coverUrl: null,
       chaptersTotal,
       link: null,
+      publicationStatus,
+      releaseDay: null,
+      releaseFrequency: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
       genres: [],
@@ -71,6 +81,32 @@ describe('ReadingEntryForm', () => {
     expect(wrapper.emitted('submit')).toBeUndefined()
     expect(wrapper.text()).toContain('50 chapitres au maximum')
     expect(at(wrapper.findAll('input'), CHAPTERS).attributes('aria-invalid')).toBe('true')
+  })
+
+  it('entree deja au-dela du total d une serie terminee : valeur inchangee acceptee', async () => {
+    const wrapper = mountForm({}, makeEntry({ chaptersRead: 55 }))
+    const chapters = at(wrapper.findAll('input'), CHAPTERS)
+    expect(chapters.attributes('max')).toBeUndefined()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('submit')).toMatchObject([[{ chaptersRead: 55 }]])
+
+    // Valeur changee : la borne s'applique de nouveau.
+    await chapters.setValue('56')
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.text()).toContain('50 chapitres au maximum')
+  })
+
+  it('serie en cours : libelle "parus", depassement accepte', async () => {
+    const wrapper = mountForm({}, makeEntry({}, 50, 'ongoing'))
+    expect(wrapper.text()).toContain('Chapitres lus (50 parus)')
+    const chapters = at(wrapper.findAll('input'), CHAPTERS)
+    expect(chapters.attributes('max')).toBeUndefined()
+    await chapters.setValue('51')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.emitted('submit')).toMatchObject([[{ chaptersRead: 51 }]])
   })
 
   it('n\'emet pas submit si la note est hors pas de 0,5', async () => {

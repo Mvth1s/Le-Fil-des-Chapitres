@@ -433,7 +433,8 @@ Protection** de Vercel peut être activée en option (selon l'offre).
 
 Parcours fonctionnel complet, dans le navigateur, une fois connecté :
 
-1. Catalogue : ajouter un webtoon avec un nombre total de chapitres (par exemple 2).
+1. Catalogue : ajouter un webtoon avec un nombre total de chapitres (par exemple 2) et le
+   statut de publication `Terminée` (seule une série terminée passe en `completed`).
 2. Ajouter ce webtoon à la liste de lecture.
 3. Cliquer sur `+1 chapitre` : la progression passe à 1 sur 2.
 4. Cliquer une seconde fois : le statut passe automatiquement à `completed`.

@@ -62,6 +62,9 @@ export default class WebtoonsController {
             coverUrl: webtoonFields.coverUrl ?? null,
             chaptersTotal: webtoonFields.chaptersTotal ?? null,
             link: webtoonFields.link ?? null,
+            publicationStatus: webtoonFields.publicationStatus ?? 'ongoing',
+            releaseDay: webtoonFields.releaseDay ?? null,
+            releaseFrequency: webtoonFields.releaseFrequency ?? null,
           },
           { client: trx }
         )
@@ -108,6 +111,11 @@ export default class WebtoonsController {
       ...(fields.coverUrl !== undefined && { coverUrl: fields.coverUrl }),
       ...(fields.chaptersTotal !== undefined && { chaptersTotal: fields.chaptersTotal }),
       ...(fields.link !== undefined && { link: fields.link }),
+      ...(fields.publicationStatus !== undefined && {
+        publicationStatus: fields.publicationStatus,
+      }),
+      ...(fields.releaseDay !== undefined && { releaseDay: fields.releaseDay }),
+      ...(fields.releaseFrequency !== undefined && { releaseFrequency: fields.releaseFrequency }),
     })
 
     try {

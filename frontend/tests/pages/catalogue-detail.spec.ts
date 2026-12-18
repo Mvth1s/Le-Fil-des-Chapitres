@@ -14,6 +14,9 @@ const WEBTOON: Webtoon = {
   coverUrl: null,
   chaptersTotal: 10,
   link: null,
+  publicationStatus: 'ongoing',
+  releaseDay: null,
+  releaseFrequency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   genres: [],
@@ -32,6 +35,7 @@ function makeEntry(status: UserWebtoonStatus, chaptersRead: number, rating: numb
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon: WEBTOON,
   }
 }
@@ -99,7 +103,6 @@ describe('page detail : bouton +1 chapitre', () => {
   })
 
   it.each([
-    ['reading au total', makeEntry('reading', 10)],
     ['completed', makeEntry('completed', 5)],
     ['on_hold', makeEntry('on_hold', 5)],
     ['plan_to_read', makeEntry('plan_to_read', 0)],
@@ -107,6 +110,20 @@ describe('page detail : bouton +1 chapitre', () => {
     state.list = [entry]
     const wrapper = await mountPage()
     expect(plusButton(wrapper).exists()).toBe(false)
+  })
+
+  it('serie terminee au total : absent', async () => {
+    state.webtoon = { ...WEBTOON, publicationStatus: 'finished' }
+    state.list = [makeEntry('reading', 10)]
+    const wrapper = await mountPage()
+    expect(plusButton(wrapper).exists()).toBe(false)
+  })
+
+  it('serie en cours au-dela des chapitres parus : +1 et "(10 parus)"', async () => {
+    state.list = [makeEntry('reading', 12)]
+    const wrapper = await mountPage()
+    expect(plusButton(wrapper).exists()).toBe(true)
+    expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 12 (10 parus)')
   })
 
   it('clic : PATCH /api/user/list/:id/progress avec chaptersRead + 1', async () => {
@@ -221,3 +238,24 @@ describe('page detail : titres alternatifs', () => {
     expect(wrapper.find('section[aria-labelledby="alt-titles-title"]').exists()).toBe(false)
   })
 })
+
+// Roadmap etape 17 : statut de publication et rythme sur la fiche.
+describe('page detail : parution', () => {
+  it('serie en cours hebdomadaire : statut, rythme et chapitres parus', async () => {
+    state.webtoon = { ...WEBTOON, releaseDay: 1, releaseFrequency: 'weekly' }
+    const wrapper = await mountPage()
+    const meta = wrapper.get('.detail__meta').text()
+    expect(meta).toContain('En cours de parution')
+    expect(meta).toContain('Hebdomadaire, le mardi')
+    expect(meta).toContain('10 chapitres parus')
+  })
+
+  it('serie terminee sans rythme : chapitres au total, pas de ligne de rythme', async () => {
+    state.webtoon = { ...WEBTOON, publicationStatus: 'finished' }
+    const wrapper = await mountPage()
+    const meta = wrapper.get('.detail__publication').text()
+    expect(meta).toBe('Terminée')
+    expect(wrapper.get('.detail__meta').text()).toContain('10 chapitres au total')
+  })
+})
+

@@ -31,6 +31,8 @@ function isBlank(value: string | number) {
 
 // Message d'erreur ('' si valide) pour un nombre de chapitres lus saisi.
 // Partage entre la saisie directe de la carte et le formulaire d'edition.
+// chaptersTotal : la borne, soit chaptersLimit(webtoon) (null pour une serie
+// non terminee, qui peut depasser ses chapitres parus connus).
 export function validateChaptersRead(value: string | number, chaptersTotal: number | null): string {
   if (isBlank(value)) return 'Indique le nombre de chapitres lus.'
   const chapters = Number(value)

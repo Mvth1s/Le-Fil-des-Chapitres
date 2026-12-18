@@ -124,6 +124,7 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
       title: 'Journal refus',
       author: 'Test',
       chaptersTotal: 10,
+      publicationStatus: 'finished',
     })
     const entry = await createEntry(webtoon, 5)
 

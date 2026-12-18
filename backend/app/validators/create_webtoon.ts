@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
 import { HTTP_URL, HTTPS_URL } from '#validators/url_options'
+import { releaseScheduleRules } from '#validators/release_schedule_rules'
 import { alternativeTitlesRule, isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 
 /**
@@ -34,5 +35,6 @@ export const createWebtoonValidator = vine.compile(
     link: vine.string().trim().url(HTTP_URL).optional(),
     genreIds: vine.array(vine.string().uuid()).optional(),
     alternativeTitles: alternativeTitlesRule,
+    ...releaseScheduleRules,
   })
 )

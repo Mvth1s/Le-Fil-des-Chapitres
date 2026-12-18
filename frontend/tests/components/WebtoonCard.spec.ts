@@ -20,6 +20,9 @@ function makeWebtoon(overrides: Partial<Webtoon> = {}): Webtoon {
     coverUrl: null,
     chaptersTotal: 50,
     link: null,
+    publicationStatus: 'ongoing',
+    releaseDay: null,
+    releaseFrequency: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     genres: GENRES,
@@ -40,6 +43,7 @@ function makeEntry(overrides: Partial<UserWebtoon> = {}, webtoon = makeWebtoon()
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon,
     ...overrides,
   }
@@ -112,8 +116,16 @@ describe('WebtoonCard', () => {
     }
   )
 
-  it('pas de +1 quand le total est atteint', () => {
-    expect(mountCard(makeEntry({ chaptersRead: 50 })).find(PLUS).exists()).toBe(false)
+  it('serie terminee : pas de +1 quand le total est atteint', () => {
+    const entry = makeEntry({ chaptersRead: 50 }, makeWebtoon({ publicationStatus: 'finished' }))
+    expect(mountCard(entry).find(PLUS).exists()).toBe(false)
+  })
+
+  it('serie en cours au-dela des chapitres parus : +1, "(N parus)", barre a 100 %', () => {
+    const wrapper = mountCard(makeEntry({ chaptersRead: 52 }))
+    expect(wrapper.find(PLUS).exists()).toBe(true)
+    expect(wrapper.find('.wt-card__chapters').text()).toBe('Ch. 52 (50 parus)')
+    expect(wrapper.find('.wt-card__progress-bar').attributes('style')).toContain('width: 100%')
   })
 
   it('le +1 a un nom accessible qui contient le titre', () => {
@@ -156,3 +168,31 @@ describe('WebtoonCard', () => {
     expect(link.attributes('href')).toBe('/catalogue/webtoon-1')
   })
 })
+
+// Rythme de parution (roadmap etape 17).
+describe('WebtoonCard : badges de parution', () => {
+  const badges = (item: Webtoon | UserWebtoon) =>
+    mountCard(item)
+      .findAll('.wt-card__flags .app-badge')
+      .map((badge) => badge.text())
+
+  it('aucun badge par defaut', () => {
+    expect(badges(makeEntry())).toEqual([])
+    expect(mountCard(makeEntry()).find('.wt-card__flags').exists()).toBe(false)
+  })
+
+  it('nouveau chapitre probable, pastille doree', () => {
+    const wrapper = mountCard(makeEntry({ newChapterLikely: true }))
+    const badge = wrapper.get('.wt-card__flags .app-badge')
+    expect(badge.text()).toBe('Nouveau chapitre probable')
+    expect(badge.classes()).toContain('is-new_chapter')
+    expect(badge.get('.app-badge__dot').attributes('style')).toContain('var(--color-accent)')
+  })
+
+  it('serie en pause (hiatus), sur une entree comme sur un webtoon du catalogue', () => {
+    const hiatus = makeWebtoon({ publicationStatus: 'hiatus' })
+    expect(badges(makeEntry({}, hiatus))).toEqual(['Série en pause'])
+    expect(badges(hiatus)).toEqual(['Série en pause'])
+  })
+})
+

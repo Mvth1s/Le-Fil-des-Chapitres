@@ -18,6 +18,7 @@ function makeEntry(id: string, chaptersRead = 12): UserWebtoon {
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon: {
       id: `webtoon-${id}`,
       title: 'Titre',
@@ -26,6 +27,9 @@ function makeEntry(id: string, chaptersRead = 12): UserWebtoon {
       coverUrl: null,
       chaptersTotal: 13,
       link: null,
+      publicationStatus: 'ongoing',
+      releaseDay: null,
+      releaseFrequency: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
       genres: [{ id: 'g1', name: 'Action', slug: 'action' }],

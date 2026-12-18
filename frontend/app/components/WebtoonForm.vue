@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import {
+  PUBLICATION_STATUSES,
+  RELEASE_FREQUENCIES,
   TITLE_LANGUAGES,
   type Genre,
+  type PublicationStatus,
+  type ReleaseFrequency,
   type TitleLanguage,
   type Webtoon,
   type WebtoonFormPayload,
@@ -36,6 +40,28 @@ const chaptersTotal = ref<string | number>(
   props.initialValue?.chaptersTotal ? String(props.initialValue.chaptersTotal) : ''
 )
 const link = ref(props.initialValue?.link ?? '')
+
+// Rythme de parution (roadmap etape 17). AppSelect manipule des chaines :
+// '' = non renseigne (null cote API), jour "0" a "6" (0 = lundi).
+const publicationStatus = ref<PublicationStatus>(
+  props.initialValue?.publicationStatus ?? 'ongoing'
+)
+const releaseDay = ref(
+  props.initialValue?.releaseDay == null ? '' : String(props.initialValue.releaseDay)
+)
+const releaseFrequency = ref<ReleaseFrequency | ''>(props.initialValue?.releaseFrequency ?? '')
+const publicationStatusOptions = PUBLICATION_STATUSES.map((value) => ({
+  value,
+  label: PUBLICATION_STATUS_LABELS[value],
+}))
+const releaseDayOptions = [
+  { value: '', label: 'Non renseigné' },
+  ...RELEASE_DAY_LABELS.map((label, index) => ({ value: String(index), label })),
+]
+const releaseFrequencyOptions = [
+  { value: '', label: 'Non renseignée' },
+  ...RELEASE_FREQUENCIES.map((value) => ({ value, label: RELEASE_FREQUENCY_LABELS[value] })),
+]
 const selectedGenreIds = ref<string[]>(props.initialValue?.genres.map((genre) => genre.id) ?? [])
 
 // Titres alternatifs (roadmap etape 16). `key` : identifiant local stable
@@ -131,6 +157,9 @@ function handleSubmit() {
     chaptersTotal:
       String(chaptersTotal.value).trim() === '' ? undefined : Number(chaptersTotal.value),
     link: link.value.trim() === '' ? undefined : link.value.trim(),
+    publicationStatus: publicationStatus.value,
+    releaseDay: releaseDay.value === '' ? null : Number(releaseDay.value),
+    releaseFrequency: releaseFrequency.value === '' ? null : releaseFrequency.value,
     genreIds: selectedGenreIds.value,
     alternativeTitles: filledRows.map((row) => ({
       title: row.title.trim(),
@@ -194,8 +223,38 @@ function handleSubmit() {
         v-model="chaptersTotal"
         label="Nombre de chapitres"
         type="number"
+        hint="Série en cours : chapitres parus à ce jour, à mettre à jour à chaque sortie."
         :error="errors.chaptersTotal"
       />
+
+      <fieldset class="webtoon-form__field webtoon-form__fieldset">
+        <legend class="webtoon-form__label">Parution</legend>
+        <p class="webtoon-form__hint">
+          Une série terminée passe en Terminé dans ta liste quand tu atteins le dernier
+          chapitre. Une série en cours reste En cours : être à jour n'est pas avoir fini.
+        </p>
+        <div class="webtoon-form__release">
+          <AppSelect
+            v-model="publicationStatus"
+            label="Statut de publication"
+            :options="publicationStatusOptions"
+          />
+          <AppSelect
+            v-model="releaseFrequency"
+            label="Fréquence de parution"
+            :options="releaseFrequencyOptions"
+          />
+          <AppSelect v-model="releaseDay" label="Jour de parution" :options="releaseDayOptions" />
+        </div>
+        <!-- Listes fermees : une erreur n'arrive qu'avec un appel API direct. -->
+        <p v-if="errors.publicationStatus" class="webtoon-form__error">
+          {{ errors.publicationStatus }}
+        </p>
+        <p v-if="errors.releaseFrequency" class="webtoon-form__error">
+          {{ errors.releaseFrequency }}
+        </p>
+        <p v-if="errors.releaseDay" class="webtoon-form__error">{{ errors.releaseDay }}</p>
+      </fieldset>
       <AppInput
         v-model="link"
         label="Lien de lecture"
@@ -389,6 +448,13 @@ function handleSubmit() {
   list-style: none;
 }
 
+/* Statut, frequence et jour cote a cote, empiles sous 768px. */
+.webtoon-form__release {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
 /* Titre + langue + retrait sur une ligne, empiles sous 768px. */
 .webtoon-form__alt-row {
   display: grid;
@@ -502,6 +568,10 @@ function handleSubmit() {
   .webtoon-form {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
+  }
+
+  .webtoon-form__release {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .webtoon-form__preview {

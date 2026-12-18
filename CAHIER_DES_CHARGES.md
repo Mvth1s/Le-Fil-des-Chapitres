@@ -136,6 +136,7 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Lien de lecture (optionnel)
 - Image de couverture (optionnel, URL ou upload)
 - Description / Synopsis (optionnel)
+- Statut de publication (par défaut `En cours de parution`), jour et fréquence de parution (optionnels)
 
 **Règles métier :**
 - Le titre doit être unique dans le catalogue
@@ -196,7 +197,8 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 **Fonctionnalités :**
 - Bouton `+1 chapitre` directement sur la carte (sans ouvrir un formulaire)
 - Champ de saisie directe du numéro de chapitre actuel
-- Mise à jour automatique du statut si `chapitres lus = chapitres totaux` → passe à `Terminé`
+- Mise à jour automatique du statut si `chapitres lus = chapitres totaux` et que la série est terminée (statut de publication `finished`) → passe à `Terminé`. Une série en cours, en pause ou annulée reste `En cours` : être à jour n'est pas avoir fini.
+- Série non terminée : le nombre de chapitres du catalogue = chapitres parus connus, informatif. Le `+1 chapitre` reste proposé une fois ce nombre atteint et peut le dépasser (affiché `Ch. 12 (10 parus)`, barre de progression plafonnée à 100 %), sans modifier le catalogue. Série terminée : pas de `+1` au-delà du total.
 
 ---
 
@@ -367,6 +369,8 @@ Le projet repose sur une séparation claire entre :
                                               │ slug               │
                                               └────────────────────┘
 
+webtoons : aussi publication_status, release_day, release_frequency (rythme de parution)
+
 webtoons 1 ──── n webtoon_titles (titres alternatifs)
   webtoon_titles : id, webtoon_id (FK), title, language, normalized_title,
                    created_at, updated_at
@@ -397,11 +401,16 @@ webtoons 1 ──── n webtoon_titles (titres alternatifs)
 | `author` | VARCHAR(255) | NOT NULL | Nom de l'auteur |
 | `description` | TEXT | NULLABLE | Synopsis ou description |
 | `cover_url` | VARCHAR(500) | NULLABLE | URL de l'image de couverture |
-| `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres (NULL si en cours de publication) |
+| `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres ; pour une série non terminée, chapitres parus connus (mis à jour à la main, informatif, dépassable par la progression) ou NULL |
 | `link` | VARCHAR(500) | NULLABLE | Lien vers la plateforme de lecture |
 | `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre (anti-doublon), remplie par le modèle |
+| `publication_status` | ENUM | NOT NULL, défaut `ongoing` | `ongoing` / `hiatus` / `finished` / `cancelled` : état de la série chez l'éditeur |
+| `release_day` | SMALLINT | NULLABLE, CHECK 0 à 6 | Jour de parution habituel, 0 = lundi ... 6 = dimanche |
+| `release_frequency` | ENUM | NULLABLE | `weekly` / `biweekly` / `monthly` / `irregular` |
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout au catalogue |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+
+> Rythme de parution (étape 17) : données du titre, partagées, sur `webtoons` et non sur `user_webtoons`. La migration a mis `finished` aux webtoons existants dont `chapters_total` était renseigné (comportement inchangé pour eux) et `ongoing` aux autres ; les nouveaux webtoons sont `ongoing` par défaut. Seul `finished` déclenche le passage automatique en `completed`.
 
 > Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée en usage mono-utilisateur : deux requêtes simultanées pourraient passer la vérification ; seules `title` (UNIQUE exact) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
 
@@ -617,6 +626,7 @@ Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 - `422` si le titre principal (`title`) ou un titre alternatif (`alternativeTitles.<index>.title`) a la même forme normalisée qu'un titre principal ou alternatif d'un autre webtoon. En `PUT`, le titre principal n'est comparé que si sa forme normalisée change.
 - `title` : 255 caractères au plus (`422` au-delà), comme les titres alternatifs.
 - Violation d'unicité levée par PostgreSQL (code `23505`, requêtes concurrentes qui passent toutes deux le validator) : traduite en `422` au même format que les erreurs VineJS (`rule: database.unique`, champ `title` ou `alternativeTitles`), jamais en `500`.
+- Rythme de parution : `GET` renvoie `publicationStatus`, `releaseDay` et `releaseFrequency`. `POST` et `PUT` les acceptent, tous optionnels (`POST` : `ongoing`, `null`, `null` par défaut ; `PUT` : absent = inchangé). `releaseDay` (entier de 0 = lundi à 6 = dimanche) et `releaseFrequency` acceptent `null` pour effacer ; `publicationStatus: null` est traité comme absent. `422` pour une valeur hors liste, un jour hors 0 à 6 ou décimal.
 - `check-duplicate` : égal = mêmes formes normalisées ; proche = l'une contient l'autre, la plus courte faisant au moins 4 caractères. Réponse : `[{ id, title, matchedTitle }]` (`matchedTitle` : titre principal ou alternatif qui correspond), égalités d'abord puis par titre. `422` si `title` est absent ou si `excludeId` n'est pas un UUID.
 
 #### Liste de lecture
@@ -624,6 +634,7 @@ Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/user/list` | Récupère la liste de lecture de l'utilisateur |
+| `GET` | `/api/user/list/to-read-this-week` | Entrées avec un nouveau chapitre probable (`newChapterLikely`), triées par jour de parution (lundi d'abord) puis par titre |
 | `POST` | `/api/user/list` | Ajouter un webtoon à la liste |
 | `PUT` | `/api/user/list/:id` | Modifier une entrée (statut, chapitres, note, commentaire, dates) |
 | `PATCH` | `/api/user/list/:id/progress` | Mise à jour rapide de la progression (+1 chapitre) |
@@ -634,8 +645,10 @@ Règles de contrat de la liste de lecture :
 
 - `PUT` : un champ absent n'est pas modifié. `rating`, `comment`, `startedAt` et `finishedAt` acceptent `null` pour effacer la valeur.
 - `rating` (`POST` et `PUT`) : entre 0 et 10, par pas de 0,5.
-- `chaptersRead` (`POST`, `PUT` et `PATCH .../progress`) : entier positif ou nul, jamais supérieur à `chapters_total` quand il est défini.
-- `finished_at` est renseigné automatiquement au passage au statut `completed` (y compris par atteinte de `chapters_total`), s'il n'est pas déjà fourni.
+- `chaptersRead` (`POST`, `PUT` et `PATCH .../progress`) : entier positif ou nul. Pour un webtoon `finished`, jamais supérieur à `chapters_total` quand il est défini (`422`, code `E_CHAPTERS_EXCEED_TOTAL`). Pour un webtoon `ongoing`, `hiatus` ou `cancelled`, `chapters_total` est informatif (chapitres parus connus) et peut être dépassé. La progression ne modifie jamais `chapters_total`. La borne n'est vérifiée que si `chaptersRead` change : une entrée déjà au-delà du total (série passée à `finished` après coup) reste modifiable (note, commentaire, dates).
+- Passage automatique en `completed` : quand `chaptersRead` atteint `chapters_total` et que le webtoon est `finished` uniquement. Une série `ongoing`, `hiatus` ou `cancelled` garde le statut envoyé ou existant. La règle n'est évaluée que quand `chaptersRead` change : un webtoon qui passe ensuite à `finished` ne termine pas rétroactivement les lecteurs déjà à jour.
+- `finished_at` est renseigné automatiquement au passage au statut `completed` (y compris par atteinte de `chapters_total` d'une série terminée), s'il n'est pas déjà fourni.
+- `newChapterLikely` (booléen, sur chaque entrée de `GET /api/user/list`, `to-read-this-week` et des réponses `POST`, `PUT` et `PATCH .../progress`) : vrai si l'entrée est `reading`, le webtoon `ongoing`, le lecteur à jour (`chapters_total` connu et atteint), le jour et la fréquence de parution connus, et qu'une parution est attendue strictement après le jour de la dernière progression (dernier `reading_logs` de l'entrée, sinon `updated_at` de l'entrée), aujourd'hui compris, en jours civils `Europe/Paris`. `weekly` : un jour de parution passé ; `biweekly` : au moins 14 jours écoulés ; `monthly` : premier jour de parution du mois passé ; `irregular` : jamais. Un `+1` (la dernière progression devient aujourd'hui) fait disparaître le signal.
 - Historique (`reading_logs`) : chaque appel `POST`, `PUT` ou `PATCH .../progress` qui change réellement `chaptersRead` écrit une ligne `chaptersBefore -> chaptersAfter` dans la même transaction (une ligne par appel, baisses comprises ; `POST` à 0 chapitre n'écrit rien). Pas d'historique rétroactif. Les lignes sont supprimées avec l'entrée. Réponse de `GET .../history` : `{ meta, data }` (paginator Lucid, clés en camelCase).
 
 #### Genres

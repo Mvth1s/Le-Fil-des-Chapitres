@@ -2,7 +2,11 @@
 import type { Webtoon } from '~/types/webtoon'
 import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 import { STATUS_LABELS } from '~/utils/status-labels'
-import { CATALOGUE_INCREMENT_STATUSES, canIncrementEntry } from '~/utils/chapter-increment'
+import {
+  CATALOGUE_INCREMENT_STATUSES,
+  canIncrementEntry,
+  chapterProgressLabel,
+} from '~/utils/chapter-increment'
 import {
   NOT_IN_LIST,
   filterAndSortWebtoons,
@@ -318,13 +322,13 @@ function setView(next: 'grid' | 'list') {
               <td>
                 <span class="table__chapters">
                   <template v-if="entry">
-                    <!-- Progression lue : "X / Y", "X" si le total est inconnu. -->
+                    <!-- Progression lue : "X / Y", "X" si le total est inconnu,
+                         "X (Y parus)" au-dela des chapitres parus connus. -->
                     <span aria-live="polite">
-                      {{ entry.chaptersRead
-                      }}<template v-if="webtoon.chaptersTotal !== null"> / {{ webtoon.chaptersTotal }}</template>
+                      {{ chapterProgressLabel(entry.chaptersRead, webtoon.chaptersTotal) }}
                     </span>
                     <ChapterIncrementButton
-                      v-if="canIncrementEntry(entry, webtoon.chaptersTotal, CATALOGUE_INCREMENT_STATUSES)"
+                      v-if="canIncrementEntry(entry, webtoon, CATALOGUE_INCREMENT_STATUSES)"
                       :title="webtoon.title"
                       :busy="pendingIds.has(entry.id)"
                       @increment="handleIncrement(webtoon.id)"

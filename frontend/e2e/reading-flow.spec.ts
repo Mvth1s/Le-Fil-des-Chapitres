@@ -26,11 +26,13 @@ async function completedCount(page: Page): Promise<number> {
 test('chemin complet : catalogue, liste, progression, statistiques', async ({ page }) => {
   const completedBefore = await completedCount(page)
 
-  // 1. Creation dans le catalogue, avec 2 chapitres au total.
+  // 1. Creation dans le catalogue, serie terminee de 2 chapitres (seule une
+  // serie terminee passe en "Termine" au dernier chapitre, etape 17).
   await gotoHydrated(page, '/catalogue/new')
   await page.getByRole('textbox', { name: 'Titre', exact: true }).fill(title)
   await page.getByLabel('Auteur').fill('Auteur E2E')
   await page.getByLabel('Nombre de chapitres').fill('2')
+  await page.getByLabel('Statut de publication').selectOption({ label: 'Terminée' })
   await page.getByRole('button', { name: 'Ajouter au catalogue' }).click()
 
   // Redirection vers la fiche du webtoon cree.

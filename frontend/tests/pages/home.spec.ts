@@ -16,6 +16,9 @@ function makeWebtoon(n: number, createdAt = '2026-01-01T00:00:00.000Z'): Webtoon
     coverUrl: null,
     chaptersTotal: 13,
     link: null,
+    publicationStatus: 'ongoing',
+    releaseDay: null,
+    releaseFrequency: null,
     createdAt,
     updatedAt: createdAt,
     genres: [],
@@ -35,6 +38,7 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
     webtoon: makeWebtoon(n),
   }
 }
@@ -91,6 +95,7 @@ afterEach(() => {
 const READING = 'section[aria-labelledby="reading-title"]'
 const OVERVIEW = 'section[aria-labelledby="overview-title"]'
 const RECENT = 'section[aria-labelledby="recent-title"]'
+const WEEK = 'section[aria-labelledby="week-title"]'
 
 function cardTitles(wrapper: VueWrapper, section: string) {
   return wrapper.findAll(`${section} .wt-card__open`).map((link) => link.text())
@@ -164,3 +169,48 @@ describe('page accueil', () => {
     )
   })
 })
+
+// Roadmap etape 17 : section "A lire cette semaine".
+describe('page accueil : à lire cette semaine', () => {
+  function weekly(n: number, releaseDay: number, newChapterLikely: boolean): UserWebtoon {
+    const entry = makeEntry(n, 'reading', 13)
+    return {
+      ...entry,
+      newChapterLikely,
+      webtoon: { ...entry.webtoon, releaseDay, releaseFrequency: 'weekly' },
+    }
+  }
+
+  it('liste vide : pas de section', async () => {
+    const wrapper = await mountSuspended(HomePage)
+    expect(wrapper.find(WEEK).exists()).toBe(false)
+  })
+
+  it('titres avec newChapterLikely, par jour de parution, lien vers la fiche', async () => {
+    setData([weekly(1, 4, true), weekly(2, 0, true), weekly(3, 1, false)])
+    const wrapper = await mountSuspended(HomePage)
+    const section = wrapper.find(WEEK)
+    expect(section.get('h2').text()).toBe('À lire cette semaine')
+    expect(cardTitles(wrapper, WEEK)).toEqual(['Titre 2', 'Titre 1'])
+    expect(section.get('.wt-card__open').attributes('href')).toBe('/catalogue/webtoon-2')
+    expect(section.text()).toContain('Nouveau chapitre probable')
+    // Lecteur a jour d'une serie en cours : le +1 reste propose (etape 17).
+    expect(section.findAll('button.chapter-plus')).toHaveLength(2)
+  })
+
+  it('aucun titre probable avec un rythme renseigne : etat vide "rien de neuf"', async () => {
+    setData([weekly(1, 4, false)])
+    const wrapper = await mountSuspended(HomePage)
+    const section = wrapper.find(WEEK)
+    expect(section.find('.empty h3').text()).toBe("Rien de neuf pour l'instant")
+    expect(section.text()).toContain('Aucune de tes séries en cours')
+    expect(section.findAll('.wt-card')).toHaveLength(0)
+  })
+
+  it('aucun rythme renseigne : invite a le renseigner sur la fiche', async () => {
+    setData([makeEntry(1)])
+    const wrapper = await mountSuspended(HomePage)
+    expect(wrapper.find(WEEK).text()).toContain('Renseigne le jour et la fréquence de parution')
+  })
+})
+
