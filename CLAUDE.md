@@ -74,12 +74,13 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 
 ## 5. Schéma de base de données
 
-Six tables, clés primaires en UUID, colonnes en `snake_case`.
+Sept tables, clés primaires en UUID, colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
 | `users` | Comptes | Un seul enregistrement en phase 1. Mot de passe hashé bcrypt. |
-| `webtoons` | Catalogue global | `title` UNIQUE NOT NULL, `author` NOT NULL, `chapters_total` nullable. |
+| `webtoons` | Catalogue global | `title` UNIQUE NOT NULL, `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). |
+| `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
 | `user_webtoons` | Liste de lecture | UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
@@ -91,6 +92,10 @@ Statuts autorisés (`user_webtoons.status`) :
 Règle métier : si `chapters_read` atteint `chapters_total`, le statut passe automatiquement
 à `completed`. `chapters_read` ne doit jamais dépasser `chapters_total` quand ce dernier
 n'est pas NULL.
+
+Anti-doublon : `normalized_title` = titre sans casse, accents, apostrophes ni ponctuation
+(`backend/app/services/title_normalizer.ts`, seule implémentation). Un titre principal ou
+alternatif ne peut pas avoir la même forme normalisée qu'un titre d'un autre webtoon (422).
 
 ---
 
@@ -120,6 +125,7 @@ suppression, 422 sur erreur de validation, 404 sur ressource absente).
 
 ```
 GET    /api/webtoons
+GET    /api/webtoons/check-duplicate
 GET    /api/webtoons/:id
 POST   /api/webtoons
 PUT    /api/webtoons/:id

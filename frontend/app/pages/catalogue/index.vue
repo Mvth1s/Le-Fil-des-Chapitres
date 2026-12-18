@@ -185,7 +185,7 @@ function setView(next: 'grid' | 'list') {
       <section class="filters" aria-label="Recherche et filtres">
         <div class="filters__rail">
           <div class="search">
-            <label for="catalogue-search" class="sr-only">Rechercher par titre ou auteur</label>
+            <label for="catalogue-search" class="sr-only">Rechercher par titre, titre alternatif ou auteur</label>
             <svg
               class="search__icon"
               width="16"

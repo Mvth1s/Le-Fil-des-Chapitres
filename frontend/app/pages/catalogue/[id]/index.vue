@@ -158,6 +158,23 @@ async function handleAddToList() {
           <AppGenreTag v-for="genre in webtoon.genres" :key="genre.id" :name="genre.name" />
         </div>
 
+        <section
+          v-if="webtoon.alternativeTitles?.length"
+          class="detail__alt-titles"
+          aria-labelledby="alt-titles-title"
+        >
+          <h2 id="alt-titles-title" class="detail__alt-titles-title">Autres titres</h2>
+          <ul class="detail__alt-titles-list">
+            <li v-for="alternative in webtoon.alternativeTitles" :key="alternative.id">
+              <!-- lang : prononciation correcte par les lecteurs d'ecran. -->
+              <span :lang="alternative.language === 'other' ? undefined : alternative.language">{{
+                alternative.title
+              }}</span>
+              <span class="text-secondary"> ({{ TITLE_LANGUAGE_LABELS[alternative.language] }})</span>
+            </li>
+          </ul>
+        </section>
+
         <div v-if="webtoon.chaptersTotal || webtoon.link" class="detail__meta">
           <p v-if="webtoon.chaptersTotal" class="text-secondary">
             {{ webtoon.chaptersTotal }} chapitres au total
@@ -287,6 +304,17 @@ async function handleAddToList() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.detail__alt-titles-title {
+  margin: 0 0 var(--space-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.detail__alt-titles-list {
+  margin: 0;
+  padding-left: var(--space-5);
 }
 
 .detail__meta {

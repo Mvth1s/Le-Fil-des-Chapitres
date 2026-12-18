@@ -1,11 +1,18 @@
 import vine from '@vinejs/vine'
 import { HTTP_URL, HTTPS_URL } from '#validators/url_options'
+import { alternativeTitlesRule, isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
+import { normalizeTitle } from '#services/title_normalizer'
 
 /**
  * Meme regles que la creation, mais l'unicite du titre ignore la ligne en
  * cours de modification (sinon un webtoon ne pourrait jamais etre modifie
  * sans changer son titre). L'id courant est passe via le "meta" du
  * validateur, voir webtoons_controller.ts#update.
+ *
+ * Anti-doublon (roadmap etape 16) : la comparaison normalisee avec les
+ * autres webtoons n'est faite que si la forme normalisee du titre change.
+ * Sinon, deux titres deja proches en base avant l'etape 16 bloqueraient
+ * toute modification de ces fiches.
  */
 export const updateWebtoonValidator = vine.compile(
   vine.object({
@@ -13,13 +20,22 @@ export const updateWebtoonValidator = vine.compile(
       .string()
       .trim()
       .minLength(1)
+      .maxLength(255)
       .unique(async (db, value, field) => {
         const row = await db
           .from('webtoons')
           .where('title', value)
           .whereNot('id', field.meta.webtoonId)
           .first()
-        return !row
+        if (row) return false
+
+        const current = await db
+          .from('webtoons')
+          .where('id', field.meta.webtoonId)
+          .select('normalized_title')
+          .first()
+        if (current?.normalized_title === normalizeTitle(value)) return true
+        return !(await isNormalizedTitleTaken(db, value, field.meta.webtoonId))
       }),
     author: vine.string().trim().minLength(1),
     description: vine.string().trim().optional(),
@@ -27,5 +43,6 @@ export const updateWebtoonValidator = vine.compile(
     chaptersTotal: vine.number().positive().optional(),
     link: vine.string().trim().url(HTTP_URL).optional(),
     genreIds: vine.array(vine.string().uuid()).optional(),
+    alternativeTitles: alternativeTitlesRule,
   })
 )

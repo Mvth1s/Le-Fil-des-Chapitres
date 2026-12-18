@@ -1,8 +1,13 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import WebtoonForm from '~/components/WebtoonForm.vue'
-import type { Genre } from '~/types/webtoon'
+import type { Genre, Webtoon } from '~/types/webtoon'
+
+// $fetch (verification de doublon) : auto-import remplace, aucune requete.
+const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }))
+mockNuxtImport('$fetch', () => fetchMock)
 
 const GENRES: Genre[] = [
   { id: 'genre-action', name: 'Action', slug: 'action' },
@@ -10,9 +15,14 @@ const GENRES: Genre[] = [
 ]
 
 // Le type du SFC n'est pas resolu par typescript-eslint : on type le wrapper.
-function mountForm(props: Record<string, unknown> = {}): VueWrapper {
+// attachTo : necessaire pour verifier le focus (document.activeElement).
+function mountForm(
+  props: Record<string, unknown> = {},
+  options: { attachTo?: HTMLElement } = {}
+): VueWrapper {
   return mount(WebtoonForm, {
     props: { genres: GENRES, submitLabel: 'Enregistrer', ...props },
+    ...options,
   }) as VueWrapper
 }
 
@@ -43,8 +53,14 @@ function warning(wrapper: VueWrapper) {
   return wrapper.find('[role="status"] .webtoon-form__warning')
 }
 
+beforeEach(() => {
+  fetchMock.mockReset()
+  fetchMock.mockResolvedValue([])
+})
+
 afterEach(() => {
   vi.useRealTimers()
+  document.body.innerHTML = ''
 })
 
 describe('WebtoonForm : apercu de la couverture', () => {
@@ -109,6 +125,7 @@ describe('WebtoonForm : soumission', () => {
           chaptersTotal: undefined,
           link: undefined,
           genreIds: ['genre-romance'],
+          alternativeTitles: [],
         },
       ],
     ])
@@ -132,6 +149,7 @@ describe('WebtoonForm : soumission', () => {
       chaptersTotal: 120,
       link: 'https://exemple.test/lire',
       genreIds: [],
+      alternativeTitles: [],
     })
   })
 })
@@ -152,5 +170,201 @@ describe('WebtoonForm : erreurs', () => {
     const textarea = mountForm().get('textarea')
     expect(textarea.attributes('aria-invalid')).toBe('false')
     expect(textarea.attributes('aria-describedby')).toBeUndefined()
+  })
+})
+
+const EXISTING: Webtoon = {
+  id: 'webtoon-1',
+  title: 'Solo Leveling',
+  author: 'Chugong',
+  description: null,
+  coverUrl: null,
+  chaptersTotal: null,
+  link: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  genres: [],
+  alternativeTitles: [
+    {
+      id: 'alt-1',
+      webtoonId: 'webtoon-1',
+      title: '나 혼자만 레벨업',
+      language: 'ko',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  ],
+}
+
+function altRows(wrapper: VueWrapper) {
+  return wrapper.findAll('.webtoon-form__alt-row')
+}
+
+function addAltButton(wrapper: VueWrapper) {
+  const button = wrapper.findAll('button').find((b) => b.text() === 'Ajouter un titre alternatif')
+  if (!button) throw new Error('bouton d ajout introuvable')
+  return button
+}
+
+describe('WebtoonForm : titres alternatifs', () => {
+  it('pre-remplit les lignes depuis initialValue', () => {
+    const wrapper = mountForm({ initialValue: EXISTING })
+    const rows = altRows(wrapper)
+    expect(rows).toHaveLength(1)
+    expect((rows[0]!.get('input').element as HTMLInputElement).value).toBe('나 혼자만 레벨업')
+    expect((rows[0]!.get('select').element as HTMLSelectElement).value).toBe('ko')
+  })
+
+  it('ajout : nouvelle ligne libellee, focus sur son champ', async () => {
+    const wrapper = mountForm({}, { attachTo: document.body })
+    await addAltButton(wrapper).trigger('click')
+    await nextTick()
+    const row = altRows(wrapper)[0]!
+    expect(row.get('label').text()).toBe('Titre alternatif 1')
+    expect(document.activeElement).toBe(row.get('input').element)
+  })
+
+  it('retrait : ligne supprimee, focus sur le bouton d ajout', async () => {
+    const wrapper = mountForm({ initialValue: EXISTING }, { attachTo: document.body })
+    const remove = altRows(wrapper)[0]!.get('button')
+    expect(remove.attributes('aria-label')).toBe('Retirer le titre alternatif 1')
+    await remove.trigger('click')
+    await nextTick()
+    expect(altRows(wrapper)).toHaveLength(0)
+    expect(document.activeElement).toBe(addAltButton(wrapper).element)
+  })
+
+  it('soumission : lignes vides ignorees, titres trimes', async () => {
+    const wrapper = mountForm({ initialValue: EXISTING })
+    await addAltButton(wrapper).trigger('click')
+    await addAltButton(wrapper).trigger('click')
+    const rows = altRows(wrapper)
+    await rows[1]!.get('input').setValue('   ')
+    await rows[2]!.get('input').setValue('  Le Héros  ')
+    await rows[2]!.get('select').setValue('fr')
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({
+      alternativeTitles: [
+        { title: '나 혼자만 레벨업', language: 'ko' },
+        { title: 'Le Héros', language: 'fr' },
+      ],
+    })
+  })
+
+  it('erreur serveur affichee sur la ligne envoyee a cet index', async () => {
+    const wrapper = mountForm()
+    await addAltButton(wrapper).trigger('click')
+    await addAltButton(wrapper).trigger('click')
+    // Ligne 1 vide (non envoyee) : la ligne 2 est l'index 0 du payload.
+    await altRows(wrapper)[1]!.get('input').setValue('Deja pris')
+    await wrapper.get('form').trigger('submit')
+    await wrapper.setProps({ errors: { 'alternativeTitles.0.title': 'Titre deja utilise' } })
+
+    expect(altRows(wrapper)[0]!.text()).not.toContain('Titre deja utilise')
+    expect(altRows(wrapper)[1]!.text()).toContain('Titre deja utilise')
+  })
+})
+
+describe('WebtoonForm : erreur globale des titres alternatifs', () => {
+  it('annoncee par role=alert', () => {
+    const wrapper = mountForm({ errors: { alternativeTitles: 'Trop de titres' } })
+    const error = wrapper.get('#webtoon-alt-error')
+    expect(error.attributes('role')).toBe('alert')
+    expect(error.text()).toBe('Trop de titres')
+  })
+})
+
+describe('WebtoonForm : alerte de doublon', () => {
+  function alert(wrapper: VueWrapper) {
+    return wrapper.find('[role="status"] .webtoon-form__duplicates')
+  }
+
+  async function typeTitle(wrapper: VueWrapper, value: string) {
+    await inputs(wrapper)[0]!.setValue(value)
+    vi.advanceTimersByTime(300)
+    await flushPromises()
+  }
+
+  it('interroge check-duplicate 300 ms apres la saisie et affiche un lien', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValue([
+      { id: 'webtoon-9', title: 'Solo Leveling', matchedTitle: 'Solo Leveling' },
+    ])
+    const wrapper = mountForm()
+    await inputs(wrapper)[0]!.setValue('solo leveling')
+    vi.advanceTimersByTime(299)
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    vi.advanceTimersByTime(1)
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/check-duplicate', {
+      query: { title: 'solo leveling' },
+    })
+    expect(alert(wrapper).text()).toContain('Ce webtoon existe peut-être déjà')
+    const link = alert(wrapper).get('a')
+    expect(link.attributes('href')).toBe('/catalogue/webtoon-9')
+    expect(link.attributes('target')).toBe('_blank')
+    expect(link.attributes('rel')).toContain('noopener')
+    expect(link.text()).toBe('Solo Leveling (nouvel onglet)')
+  })
+
+  it('mentionne le titre alternatif qui correspond', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValue([
+      { id: 'webtoon-9', title: 'Solo Leveling', matchedTitle: '나 혼자만 레벨업' },
+    ])
+    const wrapper = mountForm()
+    await typeTitle(wrapper, '나 혼자만 레벨업')
+    expect(alert(wrapper).text()).toContain('aussi appelé 나 혼자만 레벨업')
+  })
+
+  it('aucune alerte sans correspondance ni en cas d erreur reseau', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountForm()
+    await typeTitle(wrapper, 'Inconnu')
+    expect(alert(wrapper).exists()).toBe(false)
+
+    fetchMock.mockRejectedValue(new Error('reseau'))
+    await typeTitle(wrapper, 'Inconnu 2')
+    expect(alert(wrapper).exists()).toBe(false)
+  })
+
+  it('ignore une reponse obsolete arrivee apres la plus recente', async () => {
+    vi.useFakeTimers()
+    let resolveFirst: (value: unknown) => void = () => {}
+    fetchMock
+      .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+      .mockResolvedValueOnce([])
+    const wrapper = mountForm()
+    await typeTitle(wrapper, 'Solo')
+    await typeTitle(wrapper, 'Solo Levelingxyz')
+    resolveFirst([{ id: 'webtoon-9', title: 'Solo Leveling', matchedTitle: 'Solo Leveling' }])
+    await flushPromises()
+    expect(alert(wrapper).exists()).toBe(false)
+  })
+
+  it('en edition, exclut le webtoon modifie', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountForm({ initialValue: EXISTING })
+    await typeTitle(wrapper, 'Solo Leveling 2')
+    expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/check-duplicate', {
+      query: { title: 'Solo Leveling 2', excludeId: 'webtoon-1' },
+    })
+  })
+
+  it('titre vide : pas de requete, alerte retiree', async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValue([
+      { id: 'webtoon-9', title: 'Solo Leveling', matchedTitle: 'Solo Leveling' },
+    ])
+    const wrapper = mountForm()
+    await typeTitle(wrapper, 'Solo')
+    expect(alert(wrapper).exists()).toBe(true)
+    fetchMock.mockClear()
+    await typeTitle(wrapper, '')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(alert(wrapper).exists()).toBe(false)
   })
 })

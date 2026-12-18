@@ -12,6 +12,7 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 - Catalogue : bouton +1 chapitre sur les titres « à lire » et « en cours », en vue grille et en vue liste, avec la progression `X / Y` (#76).
 - Historique de lecture : table `reading_logs` (une ligne par changement de chapitres lus, baisses comprises, écrite dans la même transaction que la mise à jour), endpoint `GET /api/user/list/:id/history` paginé et frise « Historique de lecture » sur la fiche webtoon avec « Voir plus ». Pas d'historique rétroactif pour les progressions existantes.
 - Statistiques d'activité : endpoint `GET /api/stats/activity` (chapitres lus par jour en heure de Paris, série en cours, meilleure série, chapitres du mois), calendrier de lecture sur 12 mois et tuiles « Série en cours », « Meilleure série », « Chapitres ce mois-ci » sur la page statistiques.
+- Titres alternatifs et anti-doublon : table `webtoon_titles` (titre, langue), colonne `normalized_title` sur `webtoons` (remplie pour les titres existants par la migration), champ `alternativeTitles` dans `GET`, `POST` et `PUT /api/webtoons`, endpoint `GET /api/webtoons/check-duplicate`. Un titre dont la forme normalisée (sans casse, accents ni ponctuation) existe déjà sur un autre webtoon est refusé (422). Formulaire : ajout et retrait de titres alternatifs, alerte non bloquante « Ce webtoon existe peut-être déjà ». Fiche : section « Autres titres ». La recherche du catalogue trouve aussi les titres alternatifs.
 
 ### Modifié
 

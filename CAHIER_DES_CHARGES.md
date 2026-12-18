@@ -225,6 +225,7 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 **Fonctionnalités :**
 - Recherche en temps réel (au fur et à mesure de la saisie)
 - Recherche insensible à la casse et aux accents
+- Recherche du catalogue étendue aux titres alternatifs (étape 16 de la roadmap)
 
 ---
 
@@ -365,6 +366,10 @@ Le projet repose sur une séparation claire entre :
                                               │ name               │
                                               │ slug               │
                                               └────────────────────┘
+
+webtoons 1 ──── n webtoon_titles (titres alternatifs)
+  webtoon_titles : id, webtoon_id (FK), title, language, normalized_title,
+                   created_at, updated_at
 ```
 
 ### Détail des tables
@@ -394,8 +399,27 @@ Le projet repose sur une séparation claire entre :
 | `cover_url` | VARCHAR(500) | NULLABLE | URL de l'image de couverture |
 | `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres (NULL si en cours de publication) |
 | `link` | VARCHAR(500) | NULLABLE | Lien vers la plateforme de lecture |
+| `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre (anti-doublon), remplie par le modèle |
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout au catalogue |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+
+> Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée en usage mono-utilisateur : deux requêtes simultanées pourraient passer la vérification ; seules `title` (UNIQUE exact) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
+
+---
+
+#### Table `webtoon_titles` (titres alternatifs)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `id` | UUID | PK, NOT NULL | Identifiant unique |
+| `webtoon_id` | UUID | FK → webtoons.id, NOT NULL, ON DELETE CASCADE | Webtoon concerné |
+| `title` | VARCHAR(255) | NOT NULL | Titre alternatif (titre original, traduction) |
+| `language` | ENUM | NOT NULL | `fr` / `en` / `ko` / `ja` / `other` |
+| `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre, remplie par le modèle |
+| `created_at` | TIMESTAMP | NOT NULL | Date de création |
+| `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+
+> Donnée du catalogue, partagée (aucun `user_id`). Contrainte UNIQUE sur (`webtoon_id`, `normalized_title`). Un titre alternatif ne peut pas avoir la même forme normalisée que le titre principal ou un titre alternatif d'un autre webtoon (422).
 
 ---
 
@@ -579,10 +603,21 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/webtoons` | Liste tous les webtoons du catalogue |
+| `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |
 | `PUT` | `/api/webtoons/:id` | Modifier un webtoon |
 | `DELETE` | `/api/webtoons/:id` | Supprimer un webtoon |
+
+Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
+
+- `GET /api/webtoons` et `GET /api/webtoons/:id` renvoient `alternativeTitles: [{ id, webtoonId, title, language, createdAt, updatedAt }]`, triés par titre. `normalizedTitle` n'est jamais exposé.
+- `POST` et `PUT` acceptent `alternativeTitles: [{ title, language }]` (20 au plus, `language` parmi `fr`, `en`, `ko`, `ja`, `other`), écrits dans la même transaction que le webtoon. `PUT` : absent = inchangé, présent (même vide) = remplacement complet.
+- Doublons au sein d'un même webtoon (titre alternatif égal au titre principal ou à un autre titre alternatif, une fois normalisé) : ignorés sans erreur, la première occurrence est gardée.
+- `422` si le titre principal (`title`) ou un titre alternatif (`alternativeTitles.<index>.title`) a la même forme normalisée qu'un titre principal ou alternatif d'un autre webtoon. En `PUT`, le titre principal n'est comparé que si sa forme normalisée change.
+- `title` : 255 caractères au plus (`422` au-delà), comme les titres alternatifs.
+- Violation d'unicité levée par PostgreSQL (code `23505`, requêtes concurrentes qui passent toutes deux le validator) : traduite en `422` au même format que les erreurs VineJS (`rule: database.unique`, champ `title` ou `alternativeTitles`), jamais en `500`.
+- `check-duplicate` : égal = mêmes formes normalisées ; proche = l'une contient l'autre, la plus courte faisant au moins 4 caractères. Réponse : `[{ id, title, matchedTitle }]` (`matchedTitle` : titre principal ou alternatif qui correspond), égalités d'abord puis par titre. `422` si `title` est absent ou si `excludeId` n'est pas un UUID.
 
 #### Liste de lecture
 

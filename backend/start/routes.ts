@@ -35,6 +35,8 @@ router.get('/health', async ({ response }) => {
 router
   .group(() => {
     router.get('/webtoons', [WebtoonsController, 'index'])
+    // Avant /webtoons/:id par lisibilite (:id n'accepte de toute facon que des UUID).
+    router.get('/webtoons/check-duplicate', [WebtoonsController, 'checkDuplicate'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
     router.post('/webtoons', [WebtoonsController, 'store'])
     router.put('/webtoons/:id', [WebtoonsController, 'update'])
