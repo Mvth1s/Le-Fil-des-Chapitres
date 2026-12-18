@@ -274,3 +274,119 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  # --- Bout en bout : stack complete, comme en production ---
+  # PostgreSQL avec les memes scripts d'init, backend avec API_KEY (le
+  # middleware X-Api-Key est donc actif), frontend en build de production
+  # derriere la Basic Auth. Playwright traverse tout : Basic Auth, proxy
+  # Nitro, backend, base. Secrets aleatoires propres au run, comme backend-test.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    # Serveurs lances en arriere-plan : sans plafond, un blocage tiendrait le
+    # job jusqu'a la limite de 6 h de GitHub.
+    timeout-minutes: 15
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: le_fil_des_chapitres
+      DB_USER: lfdc_app
+      DB_MIGRATION_USER: lfdc_owner
+      PORT: 3333
+      HOST: 127.0.0.1
+      LOG_LEVEL: warn
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Generate ephemeral secrets
+        run: |
+          for spec in POSTGRES_PASSWORD:32 DB_OWNER_PASSWORD:32 DB_APP_PASSWORD:32 DB_RO_PASSWORD:32 APP_KEY:16 API_KEY:32 BASIC_AUTH_PASSWORD:16; do
+            v=$(openssl rand -hex "${spec#*:}")
+            echo "::add-mask::$v"
+            echo "${spec%%:*}=$v" >> "$GITHUB_ENV"
+            case "${spec%%:*}" in
+              DB_APP_PASSWORD) echo "DB_PASSWORD=$v" >> "$GITHUB_ENV" ;;
+              DB_OWNER_PASSWORD) echo "DB_MIGRATION_PASSWORD=$v" >> "$GITHUB_ENV" ;;
+            esac
+          done
+      - name: Start Postgres
+        run: |
+          docker run -d --name postgres -p 5432:5432 \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD \
+            -e DB_OWNER_PASSWORD -e DB_APP_PASSWORD -e DB_RO_PASSWORD \
+            -v "$GITHUB_WORKSPACE/docker/postgres/init:/docker-entrypoint-initdb.d:ro" \
+            -v "$GITHUB_WORKSPACE/backend/database/sql/grants.sql:/sql/grants.sql:ro" \
+            postgres:17
+      - name: Wait for Postgres and database
+        run: |
+          for _ in $(seq 1 30); do
+            if docker exec postgres pg_isready -h 127.0.0.1 -U postgres -d le_fil_des_chapitres \
+              && docker exec postgres sh -c 'PGPASSWORD="$DB_APP_PASSWORD" psql -h 127.0.0.1 -U lfdc_app -d le_fil_des_chapitres -tAc "SELECT 1"'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs postgres
+          exit 1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Start backend
+        working-directory: backend
+        # development : "node ace serve" sans build. API_KEY etant renseignee,
+        # le middleware X-Api-Key est actif quand meme.
+        env:
+          NODE_ENV: development
+        run: |
+          npm ci
+          node ace migration:run --connection=migration --force
+          node ace db:seed
+          nohup node ace serve > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3333/health && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/backend.log"
+          exit 1
+      - name: Build and start frontend
+        working-directory: frontend
+        # Build de production : check-env.ts exige les quatre variables, la
+        # Basic Auth et l'en-tete X-Api-Key sont actifs comme sur Vercel.
+        env:
+          NUXT_API_UPSTREAM: http://127.0.0.1:3333/api
+          NUXT_BASIC_AUTH_USER: e2e
+          PORT: 3000
+        run: |
+          export NUXT_API_KEY="$API_KEY" NUXT_BASIC_AUTH_PASSWORD="$BASIC_AUTH_PASSWORD"
+          npm ci
+          npm run build
+          nohup node .output/server/index.mjs > "$RUNNER_TEMP/frontend.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)
+            [ "$code" = "401" ] && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/frontend.log"
+          exit 1
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_BASIC_AUTH_USER: e2e
+        run: E2E_BASIC_AUTH_PASSWORD="$BASIC_AUTH_PASSWORD" npx playwright test
+      - name: Logs on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/backend.log" || true
+          cat "$RUNNER_TEMP/frontend.log" || true
+          docker logs postgres

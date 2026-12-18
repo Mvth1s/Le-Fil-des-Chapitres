@@ -4,10 +4,18 @@
 > haut niveau du `CAHIER_DES_CHARGES.md` (section 12). Une branche par étape, fusion
 > uniquement quand le critère "Terminé quand" est vérifié. Contexte général du projet :
 > voir `CLAUDE.md`.
+>
+> Mise à jour du 18/12/2026 : Phases 2 et 3 détaillées étape par étape, fonctionnalités
+> ajoutées après validation de Mvth1s (tests E2E, issue #76, historique et statistiques
+> d'activité, titres alternatifs et anti-doublon, rythme de parution, corbeille, PWA).
+> La Phase 3 reste hébergée sur alwaysdata et Vercel ; le passage sur VPS est repoussé
+> après la 1.0.0.
 
 ---
 
-## Vue d'ensemble - Phase 1 (MVP, version 0.1.0)
+## Vue d'ensemble
+
+### Phase 1 - MVP (version 0.1.x)
 
 | # | Étape | Branche | Fait |
 |---|---|---|---|
@@ -23,13 +31,54 @@
 | 10 | Interface : statistiques basiques | `feature/stats-ui` | [x] |
 | 11 | Déploiement (alwaysdata, Vercel) | `deploy/production-setup` | [ ] |
 
-Étape 11 : tout ce qui vit dans le dépôt est livré (proxy Nitro, Basic Auth, `X-Api-Key`,
-rôles PostgreSQL, `deploy-backend.yml`, `docs/DEPLOIEMENT.md`). Reste à faire à la main :
-création des comptes alwaysdata et Vercel, premier déploiement, recette en ligne
-(voir `docs/DEPLOIEMENT.md`). L'étape reste donc non cochée.
+### Phase 2 - Amélioration (version 0.2.0)
 
-Les Phases 2 (0.2.0) et 3 (1.0.0) restent au niveau de la liste du `CAHIER_DES_CHARGES.md`
-section 12 : elles seront détaillées étape par étape une fois la Phase 1 terminée.
+| # | Étape | Branche | Fait |
+|---|---|---|---|
+| 12 | Tests de bout en bout (Playwright) | `chore/e2e-playwright` | [ ] |
+| 13 | +1 chapitre depuis le catalogue (issue #76) | `feature/catalogue-quick-progress` | [ ] |
+| 14 | Historique de lecture | `feature/reading-history` | [ ] |
+| 15 | Statistiques d'activité (calendrier, série) | `feature/activity-stats` | [ ] |
+| 16 | Titres alternatifs et anti-doublon | `feature/alternative-titles` | [ ] |
+| 17 | Rythme de parution et "à jour" | `feature/release-schedule` | [ ] |
+| 18 | Tags personnalisés | `feature/custom-tags` | [ ] |
+| 19 | Corbeille (suppression douce) | `feature/soft-delete` | [ ] |
+| 20 | Import / export JSON et CSV | `feature/import-export` | [ ] |
+| 21 | Upload des couvertures | `feature/cover-upload` | [ ] |
+| 22 | Mode clair / sombre | `style/theme-switch` | [ ] |
+| 23 | Application installable (PWA) | `feature/pwa` | [ ] |
+
+### Phase 3 - Multi-utilisateurs (version 1.0.0)
+
+| # | Étape | Branche | Fait |
+|---|---|---|---|
+| 24 | Authentification (inscription, connexion) | `feature/auth` | [ ] |
+| 25 | Isolation des données par utilisateur | `feature/user-isolation` | [ ] |
+| 26 | Page de profil et gestion du compte | `feature/user-profile` | [ ] |
+| 27 | Sessions et sécurité renforcée | `feature/security-hardening` | [ ] |
+| 28 | Mise en production multi-utilisateurs (alwaysdata, Vercel) | `deploy/multi-user` | [ ] |
+
+### Ordre et dépendances
+
+```
+Phase 1 : 11 (recette en ligne) doit être cochée avant d'ouvrir la Phase 2
+
+Phase 2 (toutes les étapes dépendent de 12, à faire en premier) :
+  12 E2E ............ filet de sécurité
+  13 #76 ............ aucune autre dépendance
+  14 Historique ----> 15 Stats d'activité
+  16 Titres alt. ---> 20 Import (dédoublonnage)
+  17 Parution ....... s'appuie sur 14 (date de dernière progression)
+  18 Tags ----------> 20 Export (les tags sont exportés)
+  19 Corbeille ...... aucune autre dépendance
+  21 Upload ......... aucune autre dépendance, mais impacte le quota disque (voir étape)
+  22 Thème -> 23 PWA (les couleurs du manifeste dépendent du thème)
+
+Phase 3 : 24 -> 25 -> 26 -> 27 -> 28, strictement dans cet ordre
+```
+
+Règle inchangée : dans chaque étape, la partie backend (migration, endpoint) est testée
+manuellement avant d'écrire la moindre page Nuxt.
 
 ---
 
@@ -39,7 +88,7 @@ section 12 : elles seront détaillées étape par étape une fois la Phase 1 ter
 
 - `main` : code stable, déployé. Jamais de commit direct.
 - `dev` : branche d'intégration. Chaque étape part de `dev` et y retourne par fusion.
-- Une branche par étape, nommée `<prefixe>/<nom-kebab-case>` (voir table ci-dessus).
+- Une branche par étape, nommée `<prefixe>/<nom-kebab-case>` (voir tables ci-dessus).
 - Préfixes autorisés : `feature/`, `fix/`, `style/`, `chore/`, `refactor/`, `deploy/`.
 - Supprimer la branche d'étape après fusion dans `dev`.
 
@@ -53,13 +102,16 @@ section 12 : elles seront détaillées étape par étape une fois la Phase 1 ter
 **Cycle d'une étape**
 
 1. Partir de `dev` à jour, créer la branche de l'étape.
-2. Développer, committer par sous-tâche cohérente.
-3. Vérifier le critère "Terminé quand" de l'étape (test manuel systématique avant toute
-   fusion, en particulier pour les endpoints backend).
-4. Relecture par le sous-agent `code-reviewer` avant fusion.
-5. Fusionner dans `dev`. Ne jamais fusionner dans `main` sans validation explicite de Mvth1s.
-6. Mettre à jour la documentation (`docs-keeper`) si l'étape a changé un endpoint, un
-   schéma ou l'architecture.
+2. Trancher les points listés dans "Décisions à prendre" avant d'écrire du code.
+3. Développer, committer par sous-tâche cohérente.
+4. Vérifier le critère "Terminé quand" de l'étape (test manuel systématique avant toute
+   fusion, en particulier pour les endpoints backend ; à partir de l'étape 12, le
+   parcours E2E doit aussi rester vert).
+5. Relecture par le sous-agent `code-reviewer` avant fusion.
+6. Fusionner dans `dev`. Ne jamais fusionner dans `main` sans validation explicite de Mvth1s.
+7. Mettre à jour la documentation (`docs-keeper`) si l'étape a changé un endpoint, un
+   schéma ou l'architecture : `CLAUDE.md` sections 5 et 7, `CAHIER_DES_CHARGES.md`
+   section 10, `CHANGELOG.md`.
 
 **Ce qu'on ne fait jamais**
 
@@ -71,189 +123,10 @@ section 12 : elles seront détaillées étape par étape une fois la Phase 1 ter
 
 ## Phase 1 - Détail des étapes
 
-### Étape 1 - Mise en place du projet (Docker local)
+### Étapes 1 à 10 - Terminées
 
-**Branche :** `chore/setup-project`
-**Dépend de :** rien (première étape)
-
-Objectif : avoir un projet full-stack qui démarre en local via Docker.
-
-Contenu :
-- Structure de dossiers `frontend/` et `backend/`
-- Initialisation AdonisJS 7 (Node.js 24) dans `backend/` (starter `api`, Lucid, PostgreSQL)
-- Initialisation Nuxt 4 + TypeScript dans `frontend/`
-- Dockerfile de dev pour chaque service, avec hot reload
-- `docker-compose.yml` à la racine : nuxt (3000), adonis (3333), postgres 17 (5432)
-- `frontend/.env.example` et `backend/.env.example`
-- `.gitignore` complet (`.env`, `node_modules/`, `build/`, `.nuxt/`, `.output/`)
-
-Terminé quand :
-- `docker compose up` lance les trois services sans erreur.
-- Aucune migration, aucun modèle, aucun endpoint, aucune page n'est créé à cette étape.
-
----
-
-### Étape 2 - Schéma de base de données et migrations
-
-**Branche :** `feature/database-schema`
-**Dépend de :** Étape 1
-
-Objectif : poser la structure de données définie dans `CLAUDE.md` section 5.
-
-Contenu :
-- Migrations pour `users`, `webtoons`, `genres`, `webtoon_genres`, `user_webtoons`
-  (UUID en clé primaire, `snake_case`, contraintes UNIQUE et cascades)
-- Modèles Lucid correspondants avec leurs relations
-- Seeder des 14 genres prédéfinis
-
-Terminé quand :
-- `node ace migration:run` s'exécute sans erreur sur la base Docker locale.
-- Les 5 tables existent avec les contraintes attendues (vérification manuelle en SQL).
-- Le seeder insère les 14 genres sans doublon.
-
----
-
-### Étape 3 - API REST : CRUD webtoons (catalogue)
-
-**Branche :** `feature/api-webtoons`
-**Dépend de :** Étape 2
-
-Objectif : exposer le catalogue global de webtoons en JSON.
-
-Contenu :
-- `WebtoonsController` : `index`, `show`, `store`, `update`, `destroy`
-- Validators de création et de mise à jour
-- Route `GET /api/genres`
-
-Terminé quand :
-- Tous les endpoints `/api/webtoons*` et `/api/genres` sont testés manuellement
-  (Postman / Insomnia / Thunder Client) avec les codes HTTP corrects
-  (201, 200, 204, 422, 404) et la validation serveur active.
-
----
-
-### Étape 4 - API REST : liste de lecture et statistiques
-
-**Branche :** `feature/api-user-list`
-**Dépend de :** Étape 3
-
-Objectif : exposer la progression de lecture individuelle.
-
-Contenu :
-- `UserListController` : `index`, `store`, `update`, `destroy`
-- Endpoint `PATCH /api/user/list/:id/progress`
-- `StatsController` : `GET /api/stats`
-- Règle métier : passage automatique au statut `completed` quand
-  `chapters_read` atteint `chapters_total` ; `chapters_read` ne dépasse jamais
-  `chapters_total` quand celui-ci n'est pas NULL
-
-Terminé quand :
-- Tous les endpoints `/api/user/list*` et `/api/stats` sont testés manuellement.
-- La règle métier de progression est vérifiée par un test manuel explicite.
-
----
-
-### Étape 5 - Design system (composants, charte graphique)
-
-**Branche :** `feature/design-system`
-**Dépend de :** Étape 1 (indépendante du backend, peut être menée en parallèle des étapes 2 à 4)
-
-Objectif : poser les fondations visuelles avant d'écrire des pages.
-
-Contenu :
-- Intégration des polices Google Fonts (Dancing Script, Playfair Display)
-- Variables CSS de la charte graphique (`CLAUDE.md` section 8)
-- Composants `AppButton`, `AppCard`, `AppBadge`, `AppInput`, `AppSelect`, `AppNavbar`
-
-Terminé quand :
-- Chaque composant existe, est visible sur une page de démonstration, respecte la
-  charte graphique et les contrastes WCAG AA.
-
----
-
-### Étape 6 - Interface : catalogue (liste + fiche détail)
-
-**Branche :** `feature/catalogue-ui`
-**Dépend de :** Étapes 3 et 5
-
-Objectif : afficher le catalogue global côté frontend.
-
-Contenu :
-- Page liste des webtoons, consommant `GET /api/webtoons`
-- Page fiche détail, consommant `GET /api/webtoons/:id`
-- Gestion des états de chargement et d'erreur
-
-Terminé quand :
-- Navigation liste → détail fonctionnelle contre l'API locale réelle (pas de données
-  mockées).
-
----
-
-### Étape 7 - Interface : formulaires d'ajout et de modification
-
-**Branche :** `feature/webtoons-forms`
-**Dépend de :** Étape 6
-
-Objectif : permettre l'édition du catalogue depuis le frontend.
-
-Contenu :
-- Formulaire de création (`POST /api/webtoons`)
-- Formulaire de modification (`PUT /api/webtoons/:id`)
-- Affichage des erreurs de validation (422)
-
-Terminé quand :
-- Création et modification fonctionnent de bout en bout, erreurs 422 affichées
-  correctement à l'utilisateur.
-
----
-
-### Étape 8 - Interface : liste de lecture (filtres, statuts)
-
-**Branche :** `feature/reading-list-ui`
-**Dépend de :** Étapes 4 et 5
-
-Objectif : afficher et filtrer la liste de lecture personnelle.
-
-Contenu :
-- Page liste de lecture, consommant `GET /api/user/list`
-- Filtres par statut et par genre
-- Changement de statut manuel
-
-Terminé quand :
-- La liste de lecture s'affiche et se filtre correctement contre l'API locale réelle.
-
----
-
-### Étape 9 - Interface : mise à jour rapide de la progression
-
-**Branche :** `feature/progress-quick-update`
-**Dépend de :** Étape 8
-
-Objectif : mettre à jour la progression sans quitter la liste.
-
-Contenu :
-- Bouton "+1 chapitre" par élément de la liste
-- Appel `PATCH /api/user/list/:id/progress`
-- Répercussion immédiate du changement de statut automatique si applicable
-
-Terminé quand :
-- Le bouton met à jour l'affichage sans rechargement de page, y compris le passage
-  automatique au statut `completed`.
-
----
-
-### Étape 10 - Interface : statistiques basiques
-
-**Branche :** `feature/stats-ui`
-**Dépend de :** Étapes 4 et 5
-
-Objectif : donner une vue d'ensemble de la lecture.
-
-Contenu :
-- Page ou widget consommant `GET /api/stats`
-
-Terminé quand :
-- Les statistiques affichées correspondent au contenu réel de la base locale.
+Livrées dans les versions 0.1.0 à 0.1.3 (voir `CHANGELOG.md`). Le détail historique de
+ces étapes reste consultable dans l'historique Git de ce fichier.
 
 ---
 
@@ -266,34 +139,32 @@ Objectif : rendre l'application accessible en ligne, protégée, conformément �
 `CLAUDE.md` section 11 et à `CAHIER_DES_CHARGES.md` sections 7 et 11. Le détail
 opérationnel vit dans `docs/DEPLOIEMENT.md`, la politique de sécurité dans `docs/SECURITE.md`.
 
-Contenu :
-- Backend AdonisJS sur un site Node.js alwaysdata (offre Free), PostgreSQL alwaysdata
-  sur le même compte, frontend Nuxt sur Vercel Hobby (région `cdg1`)
-- Trois comptes PostgreSQL : `_owner` (migrations, GRANT, bootstrap), `_app` (DML seul,
-  utilisé par le backend), `_ro` (lecture seule) ; droits posés par `grants.sql` ;
-  mot de passe `_owner` uniquement dans l'environnement GitHub `production`
-- Seeder de bootstrap idempotent : crée l'utilisateur unique (`APP_OWNER_USERNAME`,
-  `APP_OWNER_PASSWORD`) et garantit les 14 genres, exécuté à chaque déploiement
-- Route serveur Nitro (proxy) : le navigateur ne parle qu'au frontend, toutes les
-  requêtes `/api/**` sont relayées au backend avec un en-tête `X-Api-Key`
-- HTTP Basic Auth sur tout le frontend (identifiants en variables d'environnement,
-  obligatoires en production) ; `X-Api-Key` exigé par le backend en production
-- `GET /health` public, sans information sensible
-- En-têtes de sécurité, CORS en liste blanche, `npm audit` et gitleaks bloquants en CI,
-  dependabot
-- Workflow GitHub `deploy-backend.yml` : déploiement par SSH/rsync, releases datées et
-  lien symbolique `current`, migrations puis bootstrap à chaque déploiement
-- Frontend déployé par l'intégration Git native de Vercel
-- Variables d'environnement configurées séparément sur chaque plateforme, jamais versionnées
-- Rédaction de `docs/DEPLOIEMENT.md`
+État au 18/12/2026 :
+- [x] Tout le code et la configuration dans le dépôt (proxy Nitro, Basic Auth, `X-Api-Key`,
+  rôles PostgreSQL, `deploy-backend.yml`, `docs/DEPLOIEMENT.md`)
+- [x] Comptes alwaysdata et Vercel créés
+- [x] Backend v0.1.3 déployé sur alwaysdata par le workflow (21/11/2026)
+- [x] Frontend importé sur Vercel, protégé par Basic Auth (21/11/2026)
+- [ ] Recette en ligne (étape 10 de `docs/DEPLOIEMENT.md`), voir la liste ci-dessous
+
+Recette en ligne, à cocher une par une :
+- [ ] Le frontend demande le Basic Auth ; de mauvais identifiants renvoient 401.
+- [ ] `curl` direct sur le backend `/api/webtoons` sans `X-Api-Key` renvoie 401.
+- [ ] `GET /health` répond 200, sans aucune information sensible dans le corps.
+- [ ] Les 14 genres et l'utilisateur unique existent en base (requête avec `_ro`).
+- [ ] Parcours complet en ligne : créer un webtoon, l'ajouter à la liste, +1 chapitre,
+  voir la statistique bouger.
+- [ ] Le backend tourne bien avec `_app` (variables d'environnement du site alwaysdata).
+- [ ] Un second déploiement par `deploy-backend.yml` réussit sans intervention manuelle.
+- [ ] CI de sécurité verte sur `main` (gitleaks, `npm audit`).
+- [ ] Réveil après mise en veille (30 min sans requête) : le premier chargement aboutit,
+  temps noté dans `docs/DEPLOIEMENT.md`.
+- [ ] En-têtes de sécurité présents sur le frontend (vérification avec les outils du
+  navigateur ou un scanner d'en-têtes).
 
 Terminé quand :
-- L'application est accessible en ligne : le frontend demande le Basic Auth, le backend
-  refuse toute requête `/api/**` sans `X-Api-Key` valide, `GET /health` répond.
-- Frontend et backend communiquent via le proxy Nitro, l'utilisateur unique existe et
-  les 14 genres sont présents.
-- Le backend tourne avec `_app` ; un déploiement complet par `deploy-backend.yml` réussit,
-  CI de sécurité verte.
+- Toute la liste de recette ci-dessus est cochée.
+- `CHANGELOG.md` mentionne la mise en ligne.
 
 Ce qu'on apprend : déploiement Node.js sur un hébergeur mutualisé, moindre privilège
 PostgreSQL, proxy serveur et secrets d'infrastructure, CI/CD avec GitHub Actions.
@@ -309,9 +180,501 @@ Pas d'étape numérotée : lots fusionnés dans `dev`.
 - [x] `coverUrl` : https uniquement (création et mise à jour).
 - [x] Mises à jour de dépendances (voir `CHANGELOG.md`).
 
+## Version 0.1.3 - Correctif
+
+- [x] `GET /health` vérifie l'accès à la table `genres` avec `_app`.
+
 ---
 
-## Phases 2 et 3
+## Phase 2 - Détail des étapes (version 0.2.0)
 
-Voir `CAHIER_DES_CHARGES.md` section 12. Détail par étape à rédiger au démarrage de
-chaque phase.
+Objectif de la phase : rendre l'outil plus agréable au quotidien (surtout sur téléphone),
+garder une trace de la lecture dans le temps, et fiabiliser le catalogue.
+
+Contraintes d'hébergement à garder en tête pendant toute la phase (offre alwaysdata Free) :
+- 1 Go de disque au total, partagé entre fichiers, mails et bases de données.
+- 256 Mo de RAM, une seule instance, mise en veille après 30 min sans requête.
+- Chaque déploiement crée une release datée avec ses `node_modules` : les anciennes
+  releases consomment le même quota disque.
+
+---
+
+### Étape 12 - Tests de bout en bout (Playwright)
+
+**Branche :** `chore/e2e-playwright`
+**Dépend de :** Étape 11
+
+Objectif : avoir un filet de sécurité avant d'ajouter une dizaine de fonctionnalités.
+
+Contenu :
+- Playwright côté `frontend/` (navigateur Chromium seul pour commencer)
+- Base de test dédiée, lancée par Docker Compose, jamais la production
+- Parcours "chemin heureux" : créer un webtoon, l'ajouter à la liste, +1 chapitre jusqu'au
+  passage en `completed`, vérifier la page statistiques
+- Parcours d'erreur : formulaire invalide (422 affiché), webtoon inexistant (404)
+- Job CI dédié, bloquant sur les PR vers `dev`
+
+Décisions à prendre :
+- Ajout de dépendance (`@playwright/test`) : à valider (règle CLAUDE.md section 13).
+- Exécuter les E2E sur chaque PR ou seulement avant une release (durée de la CI).
+
+Terminé quand :
+- `npx playwright test` passe en local contre la stack Docker.
+- Le job CI est vert et bloque la fusion en cas d'échec.
+
+Ce qu'on apprend : tests E2E, isolation des données de test, CI avec services.
+
+---
+
+### Étape 13 - +1 chapitre depuis le catalogue (issue #76)
+
+**Branche :** `feature/catalogue-quick-progress`
+**Dépend de :** Étape 12
+
+Objectif : avancer sa lecture sans passer par la page liste.
+
+Contenu (conforme à l'issue #76, qui fait foi) :
+- Frontend uniquement, aucune modification backend : croiser `GET /api/webtoons` et
+  `GET /api/user/list` via `webtoon_id`, puis appeler l'endpoint existant
+  `PATCH /api/user/list/:id/progress`
+- Bouton +1 visible seulement sur les titres de la liste au statut `plan_to_read` ou
+  `reading` ; les titres hors liste gardent le bouton "Ajouter à ma liste"
+- Progression `X/Y` affichée à côté du bouton, mise à jour avec la réponse du backend
+- Même apparence que le bouton +1 de la liste, en vue grille et en vue liste
+- Passage automatique en `completed` géré par le backend, reflété sur la carte (bouton
+  masqué ensuite)
+
+Terminé quand :
+- Tous les critères d'acceptation de l'issue #76 sont remplis, tests Vitest compris
+  (affichage conditionnel et appel API).
+- Un test E2E couvre le +1 depuis le catalogue.
+- L'issue #76 est fermée par la PR.
+
+---
+
+### Étape 14 - Historique de lecture
+
+**Branche :** `feature/reading-history`
+**Dépend de :** Étape 12
+
+Objectif : savoir quand chaque chapitre a été lu.
+
+Contenu :
+- Migration `reading_logs` : `id` (UUID), `user_webtoon_id` (FK, cascade),
+  `chapters_before`, `chapters_after`, `created_at`. Liée à `user_webtoons`, jamais à
+  `webtoons` (règle d'architecture 1)
+- Écriture d'une ligne à chaque changement de `chapters_read` : `PATCH .../progress` et
+  `PUT /api/user/list/:id`, dans la même transaction que la mise à jour
+- `GET /api/user/list/:id/history` : historique paginé d'une entrée
+- Frontend : frise chronologique sur la fiche webtoon (dernières progressions)
+
+Décisions à prendre :
+- Une ligne par appel (un saut de 10 à 25 chapitres = une ligne) ou une ligne par
+  chapitre. Une ligne par appel est plus légère et suffit pour les statistiques.
+- Que faire des progressions déjà en base : pas d'historique rétroactif (recommandé) ou
+  une ligne d'initialisation datée du jour de la migration.
+
+Terminé quand :
+- Chaque modification de progression crée exactement une ligne, vérifiée en SQL.
+- Une baisse de chapitre (correction) est aussi tracée.
+- L'historique s'affiche sur la fiche.
+
+Ce qu'on apprend : transactions Lucid, journal d'événements, pagination.
+
+---
+
+### Étape 15 - Statistiques d'activité
+
+**Branche :** `feature/activity-stats`
+**Dépend de :** Étape 14
+
+Objectif : visualiser son rythme de lecture.
+
+Contenu :
+- `GET /api/stats/activity?from=&to=` : chapitres lus par jour sur la période
+  (agrégation sur `reading_logs`), série en cours et meilleure série de jours
+- Page statistiques : calendrier type "heatmap" sur 12 mois, tuiles "série en cours",
+  "meilleure série", "chapitres ce mois-ci"
+- Couleurs du calendrier tirées de la palette (dégradé de `--color-primary`)
+
+Décisions à prendre :
+- Fuseau horaire de référence pour découper les jours (recommandé : `Europe/Paris`,
+  fixé côté backend).
+
+Terminé quand :
+- Les chiffres affichés correspondent à une requête SQL de contrôle sur `reading_logs`.
+- Le calendrier reste lisible sur mobile et respecte le contraste AA.
+
+---
+
+### Étape 16 - Titres alternatifs et anti-doublon
+
+**Branche :** `feature/alternative-titles`
+**Dépend de :** Étape 12
+
+Objectif : retrouver un webtoon quel que soit le nom utilisé, et ne pas le créer deux fois.
+
+Contenu :
+- Migration `webtoon_titles` : `id`, `webtoon_id` (FK, cascade), `title`, `language`
+  (`fr`, `en`, `ko`, `ja`, autre). Donnée du catalogue, partagée
+- Recherche du catalogue étendue aux titres alternatifs
+- `GET /api/webtoons/check-duplicate?title=` : renvoie les titres proches (comparaison
+  sans casse ni accents)
+- Formulaire d'ajout : alerte non bloquante "Ce webtoon existe peut-être déjà" avec lien
+- Formulaire : ajout et retrait de titres alternatifs
+
+Décisions à prendre :
+- Normalisation des titres : extension PostgreSQL `unaccent` (nécessite le compte
+  `_owner` et sa disponibilité sur alwaysdata, à vérifier) ou normalisation dans le code
+  avec une colonne `normalized_title`.
+- Un titre alternatif peut-il être identique au titre principal d'un autre webtoon
+  (recommandé : non, contrainte vérifiée par le validator).
+
+Terminé quand :
+- Rechercher un titre alternatif retrouve le webtoon.
+- Saisir un titre existant à la casse ou aux accents près déclenche l'alerte.
+
+---
+
+### Étape 17 - Rythme de parution et "à jour"
+
+**Branche :** `feature/release-schedule`
+**Dépend de :** Étape 14
+
+Objectif : savoir sans scraping quels webtoons ont probablement un nouveau chapitre.
+
+Contenu :
+- Migration sur `webtoons` (donnée du titre, partagée) : `publication_status`
+  (`ongoing`, `hiatus`, `finished`, `cancelled`), `release_day` (0 à 6, nullable),
+  `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`)
+- Calcul "nouveau chapitre probable" : entrée en `reading`, lecteur à jour, et un jour de
+  parution passé depuis la dernière progression (date issue de `reading_logs`)
+- Accueil : section "À lire cette semaine"
+- Badges "Nouveau chapitre probable" et "En pause" sur la liste
+
+Décisions à prendre :
+- **Règle métier existante à revoir.** Aujourd'hui, `chapters_read == chapters_total`
+  passe l'entrée en `completed`. Pour une série en cours, être à jour ne veut pas dire
+  avoir fini. Proposition : ne déclencher le passage en `completed` que si
+  `publication_status = finished`. Changement de règle à valider, à répercuter dans
+  `CLAUDE.md` section 5 et le cahier des charges.
+- `chapters_total` d'une série en cours : nombre de chapitres parus à ce jour, à mettre
+  à jour à la main, ou NULL.
+
+Terminé quand :
+- Un webtoon hebdomadaire lu à jour lundi apparaît dans "À lire cette semaine" après
+  son jour de parution, et disparaît après un +1.
+- Un webtoon `ongoing` lu à jour ne passe plus en `completed`.
+
+---
+
+### Étape 18 - Tags personnalisés
+
+**Branche :** `feature/custom-tags`
+**Dépend de :** Étape 12
+
+Objectif : classer ses lectures selon ses propres critères ("relecture", "coup de coeur").
+
+Contenu :
+- Migrations `tags` (`id`, `user_id`, `name`, `color`, UNIQUE (`user_id`, `name`)) et
+  `user_webtoon_tags` (jonction). Les tags appartiennent à l'utilisateur, pas au
+  catalogue : ils se rattachent à `user_webtoons`
+- CRUD `GET|POST|PUT|DELETE /api/user/tags` et assignation dans `PUT /api/user/list/:id`
+- Liste de lecture : filtre par tag, tags affichés sur les cartes
+- Couleur choisie parmi les couleurs de la charte uniquement
+
+Terminé quand :
+- On crée, renomme et supprime un tag ; la suppression retire le tag des entrées sans
+  toucher aux entrées.
+- Le filtre par tag fonctionne avec les autres filtres.
+
+---
+
+### Étape 19 - Corbeille (suppression douce)
+
+**Branche :** `feature/soft-delete`
+**Dépend de :** Étape 12
+
+Objectif : pouvoir annuler la suppression d'un webtoon pendant 30 jours.
+
+Contenu :
+- Colonne `deleted_at` sur `webtoons`
+- `DELETE /api/webtoons/:id` remplit `deleted_at` au lieu de supprimer ; les entrées de
+  liste et l'historique restent intacts mais masqués
+- `GET /api/trash`, `POST /api/webtoons/:id/restore`, `DELETE /api/trash/:id` (suppression
+  définitive, cascade réelle)
+- Purge automatique des éléments de plus de 30 jours
+- Page "Corbeille" accessible depuis le catalogue
+
+Décisions à prendre :
+- **Contrainte UNIQUE sur `title`.** Un titre en corbeille bloquerait la recréation du
+  même titre. Remplacer la contrainte par un index unique partiel
+  (`WHERE deleted_at IS NULL`).
+- Déclenchement de la purge : tâche planifiée alwaysdata, ou purge au démarrage du
+  backend (plus simple, compatible avec la mise en veille).
+- Toutes les requêtes du catalogue, des statistiques et de la liste doivent exclure les
+  éléments supprimés : prévoir un scope Lucid commun plutôt que des filtres répétés.
+
+Terminé quand :
+- Supprimer puis restaurer un webtoon remet la liste, la progression et l'historique à
+  l'identique.
+- Les statistiques ignorent les webtoons en corbeille.
+
+---
+
+### Étape 20 - Import / export JSON et CSV
+
+**Branche :** `feature/import-export`
+**Dépend de :** Étapes 14, 16 et 18
+
+Objectif : sortir ses données à tout moment et les réimporter.
+
+Contenu :
+- `GET /api/user/export?format=json|csv` : liste de lecture complète. Le JSON contient
+  tout (catalogue des titres lus, progression, notes, tags, historique) ; le CSV est une
+  vue à plat pour un tableur
+- `POST /api/user/import` en deux temps : analyse (aperçu des créations, mises à jour et
+  doublons détectés via l'étape 16) puis confirmation
+- Format JSON versionné (`"version": 1`) et documenté dans `docs/`
+- Page "Mes données" avec les deux actions
+
+Décisions à prendre :
+- En cas de conflit à l'import (titre déjà dans la liste) : ignorer, écraser, ou garder
+  la progression la plus avancée (recommandé).
+- Taille maximale du fichier importé (256 Mo de RAM côté backend).
+
+Terminé quand :
+- Export JSON, purge de la base locale, import : la liste revient à l'identique, tags et
+  historique compris.
+- Le CSV s'ouvre correctement dans LibreOffice Calc (encodage UTF-8, séparateur documenté).
+
+---
+
+### Étape 21 - Upload des couvertures
+
+**Branche :** `feature/cover-upload`
+**Dépend de :** Étape 12
+
+Objectif : ne plus dépendre d'URL externes qui disparaissent.
+
+Contenu :
+- `POST /api/webtoons/:id/cover` (multipart) : contrôle du type réel du fichier (pas
+  seulement l'extension), taille d'entrée maximale, conversion en WebP redimensionné,
+  nom de fichier généré (UUID)
+- Stockage hors du dossier des releases (dossier partagé, relié par lien symbolique),
+  sinon chaque déploiement efface les images
+- Service des images par le backend, à travers le proxy Nitro
+- `cover_url` externe toujours accepté en alternative
+- Nettoyage automatique des anciennes releases dans `deploy-backend.yml`
+
+Décisions à prendre :
+- **Règle de `CLAUDE.md` section 11 à modifier** : "Pas de stockage d'images" était lié à
+  Render. Changement à valider explicitement.
+- Budget disque : avec 1 Go partagé (fichiers, mails, bases), viser environ 100 Ko par
+  couverture (largeur 600 px, WebP). 200 couvertures représentent alors environ 20 Mo.
+- Bibliothèque de traitement d'image (`sharp` ou équivalent) : dépendance native, à
+  valider et à tester sur alwaysdata avant de coder la suite.
+- Sauvegarde des images : non couverte par l'export JSON de l'étape 20.
+
+Terminé quand :
+- Une couverture envoyée survit à un nouveau déploiement.
+- Un fichier non image renommé en `.jpg` est refusé (422).
+- L'espace disque utilisé est vérifié dans l'interface alwaysdata après les tests.
+
+---
+
+### Étape 22 - Mode clair / sombre
+
+**Branche :** `style/theme-switch`
+**Dépend de :** Étape 12
+
+Objectif : un thème sombre optionnel, le thème clair restant celui par défaut.
+
+Contenu :
+- Palette sombre déclinée de la charte (tokens CSS dédiés, fournis avec la maquette)
+- Choix "Clair / Sombre / Système" dans le header, mémorisé côté navigateur
+- Pas de flash au chargement (classe de thème posée avant le rendu)
+- Vérification du contraste AA sur les deux thèmes, couvertures générées comprises
+
+Décisions à prendre :
+- Valeur par défaut : "Clair" (recommandé, cohérent avec la charte) ou "Système".
+
+Terminé quand :
+- Toutes les pages sont lisibles dans les deux thèmes, contraste AA vérifié.
+- Le choix persiste après rechargement.
+
+---
+
+### Étape 23 - Application installable (PWA)
+
+**Branche :** `feature/pwa`
+**Dépend de :** Étape 22
+
+Objectif : ouvrir l'app depuis l'écran d'accueil du téléphone et faire +1 en deux gestes.
+
+Contenu :
+- Manifeste (nom, icônes depuis `logo/`, couleurs du thème, `display: standalone`)
+- Service worker limité au cache de l'interface ; aucune écriture hors ligne (une
+  progression faite hors ligne est refusée avec un message clair)
+- Raccourci d'application "Reprendre ma lecture" vers la liste filtrée sur `reading`
+
+Décisions à prendre :
+- Module : `@vite-pwa/nuxt` est documenté pour Nuxt 3 ; la compatibilité Nuxt 4 est à
+  vérifier avant de l'ajouter.
+- **Basic Auth et manifeste.** Le navigateur ne transmet pas les identifiants pour
+  charger le manifeste par défaut : il faut `crossorigin="use-credentials"` sur la balise
+  du manifeste, sinon l'installation échoue en production. À tester sur Android dès le
+  début de l'étape.
+
+Terminé quand :
+- L'app s'installe sur Android depuis la production, s'ouvre sans barre de navigateur,
+  et le +1 fonctionne.
+- Le score PWA de l'audit Lighthouse ne signale pas d'erreur bloquante.
+
+---
+
+### Clôture de la Phase 2
+
+- Tous les tests E2E verts, recette manuelle sur mobile.
+- `CHANGELOG.md` version 0.2.0, `CAHIER_DES_CHARGES.md` section 12 mise à jour.
+- Release `dev` -> `main` selon `CLAUDE.md` section 9.
+
+---
+
+## Phase 3 - Détail des étapes (version 1.0.0)
+
+Objectif de la phase : permettre à plusieurs personnes d'utiliser l'instance, chacune avec
+sa liste, sans changer d'hébergement (alwaysdata pour le backend et la base, Vercel pour
+le frontend). Le passage sur VPS est hors périmètre de la 1.0.0.
+
+Changements de cadre à acter avant l'étape 24 :
+- `CLAUDE.md` règle 3 ("Multi-utilisateurs anticipé, pas implémenté") à réécrire.
+- Le Basic Auth global du frontend devra disparaître, sinon personne ne peut s'inscrire.
+- L'offre alwaysdata Free est réservée à un usage personnel et non lucratif, avec des
+  ressources limitées : l'instance reste destinée à un cercle restreint.
+
+---
+
+### Étape 24 - Authentification (inscription, connexion)
+
+**Branche :** `feature/auth`
+**Dépend de :** Phase 2 terminée
+
+Contenu :
+- Inscription, connexion, déconnexion, mot de passe hashé (déjà prévu dans `users`)
+- Middleware d'authentification sur toutes les routes `/api/**` (catalogue compris),
+  seul `GET /health` reste public
+- Pages de connexion et d'inscription aux couleurs de la charte
+- Réinitialisation du mot de passe
+
+Décisions à prendre :
+- **Session par cookie ou jeton.** Le cahier des charges parle de JWT. Comme le navigateur
+  ne parle qu'au frontend (proxy Nitro, même origine), une session par cookie `HttpOnly`
+  est plus simple et évite de stocker un jeton côté navigateur. À trancher, puis mettre à
+  jour le cahier des charges.
+- Inscription ouverte ou sur invitation (recommandé : invitation, vu les limites de
+  l'hébergement).
+- Envoi d'e-mails (réinitialisation, invitation) : service à choisir, ou réinitialisation
+  manuelle par l'administrateur en 1.0.0.
+- Sort du `X-Api-Key` : il reste utile entre le proxy et le backend, en plus de
+  l'authentification utilisateur.
+
+Terminé quand :
+- On s'inscrit (ou on accepte une invitation), on se connecte, on se déconnecte.
+- Toute route `/api/**` renvoie 401 sans session valide.
+
+---
+
+### Étape 25 - Isolation des données par utilisateur
+
+**Branche :** `feature/user-isolation`
+**Dépend de :** Étape 24
+
+Contenu :
+- Toutes les requêtes sur `user_webtoons`, `reading_logs`, `tags`, export et statistiques
+  filtrées par l'utilisateur connecté
+- Accéder à l'entrée d'un autre utilisateur renvoie 404 (pas 403, pour ne rien révéler)
+- Rattachement des données existantes au compte de Mvth1s
+- Autorisation explicite des écritures du catalogue partagé (`POST`, `PUT`,
+  `DELETE /api/webtoons`, titres alternatifs, couvertures, corbeille) selon la règle
+  retenue ci-dessous, appliquée côté backend (policy ou middleware), pas seulement en
+  masquant les boutons
+- Tests backend dédiés : deux utilisateurs, aucune fuite croisée
+
+Décisions à prendre :
+- **Droits sur le catalogue partagé.** Qui peut modifier ou supprimer un webtoon que
+  d'autres lisent ? Proposition : tout le monde ajoute, seul un rôle `admin` modifie et
+  supprime. Nécessite une colonne `role` sur `users`.
+- Corbeille (étape 19) : réservée à l'administrateur.
+
+Terminé quand :
+- Les tests d'isolation passent pour chaque endpoint utilisateur.
+- Un second compte de test ne voit rien de la liste de Mvth1s.
+- Un utilisateur non autorisé reçoit 403 sur chaque écriture du catalogue réservée, tests
+  backend à l'appui.
+
+---
+
+### Étape 26 - Page de profil et gestion du compte
+
+**Branche :** `feature/user-profile`
+**Dépend de :** Étape 25
+
+Contenu :
+- Page profil : pseudo, changement de mot de passe, préférences (thème)
+- Export de ses données (réutilise l'étape 20)
+- Suppression de son compte et de toutes ses données (droit à l'effacement RGPD)
+- Page "Confidentialité" : données collectées, durée de conservation, hébergeurs et pays
+  d'hébergement
+
+Terminé quand :
+- Supprimer un compte efface sa liste, ses tags et son historique, vérifié en SQL, sans
+  toucher au catalogue partagé.
+
+---
+
+### Étape 27 - Sessions et sécurité renforcée
+
+**Branche :** `feature/security-hardening`
+**Dépend de :** Étape 26
+
+Contenu :
+- Limitation de débit sur la connexion, l'inscription et la réinitialisation
+- Blocage temporaire après plusieurs échecs de connexion
+- Expiration des sessions, invalidation à la déconnexion et au changement de mot de passe
+- Protection CSRF si sessions par cookie
+- Politique de mot de passe (longueur minimale, refus des mots de passe trop courants)
+- Journalisation des connexions et échecs, sans donnée sensible
+- Passage du sous-agent `auditeur-securite`, mise à jour de `docs/SECURITE.md`
+
+Terminé quand :
+- L'audit de sécurité ne relève aucun point bloquant.
+- Les tests de limitation de débit et d'expiration de session passent.
+
+---
+
+### Étape 28 - Mise en production multi-utilisateurs (alwaysdata, Vercel)
+
+**Branche :** `deploy/multi-user`
+**Dépend de :** Étape 27
+
+Contenu :
+- Retrait du Basic Auth global, maintien de `X-Api-Key` entre proxy et backend
+- Migrations de production rejouées par `deploy-backend.yml`, sauvegarde manuelle de la
+  base juste avant (export de l'étape 20 et dump SQL)
+- Variables d'environnement des nouveaux secrets (sessions, e-mail) sur chaque plateforme
+- Test de charge léger : quelques utilisateurs simultanés dans 256 Mo de RAM
+- Mise à jour de `docs/DEPLOIEMENT.md`
+
+Terminé quand :
+- Deux comptes réels utilisent l'instance en production sans fuite de données.
+- `CHANGELOG.md` version 1.0.0, release `dev` -> `main`.
+
+---
+
+## Après la 1.0.0
+
+Pistes non planifiées, à rediscuter le moment venu :
+- Migration vers un VPS ou un homelab avec reverse proxy (Caddy ou Nginx), cohérente avec
+  le projet de VPS et Coolify.
+- Tests E2E sur Firefox et WebKit.
