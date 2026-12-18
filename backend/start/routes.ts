@@ -50,6 +50,7 @@ router
     router.delete('/user/list/:id', [UserListController, 'destroy'])
 
     router.get('/stats', [StatsController, 'index'])
+    router.get('/stats/activity', [StatsController, 'activity'])
   })
   .prefix('/api')
   .use(middleware.apiKey())
