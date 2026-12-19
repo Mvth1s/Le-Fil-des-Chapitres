@@ -68,6 +68,12 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    `GET /health` reste public. Pas de session, pas de JWT, pas de page de login.
    (Mis en place à l'étape 11 de la roadmap.)
 4. **TypeScript partout.** Pas de fichier `.js` dans `frontend/` ni `backend/`.
+   **Exception unique :** `frontend/public/sw.js`, le service worker (étape 23). Le
+   navigateur le télécharge et l'exécute tel quel à l'URL fixe `/sw.js`, hors du bundle
+   Vite ; le produire depuis TypeScript exigerait une étape de build et un tsconfig
+   `webworker` dédiés. JavaScript sans dépendance ni import, testé par Vitest
+   (`frontend/tests/pwa/sw.spec.ts`). Il ne met jamais en cache `/api/**`, les pages ni
+   une requête autre que GET ; changer son `CACHE_VERSION` à chaque modification.
 5. **Validation systématique côté serveur** avant tout accès à la base (validators AdonisJS).
 
 ---

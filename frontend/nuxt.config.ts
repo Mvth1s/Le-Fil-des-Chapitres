@@ -59,6 +59,10 @@ export default defineNuxtConfig({
             "font-src 'self'",
             "img-src 'self' https: data:",
             "connect-src 'self'",
+            // Application installable (roadmap etape 23) : service worker
+            // public/sw.js et manifeste, de meme origine uniquement.
+            "worker-src 'self'",
+            "manifest-src 'self'",
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",
@@ -101,6 +105,14 @@ export default defineNuxtConfig({
         // ce lien PNG est prefere par les navigateurs qui le supportent.
         { rel: 'icon', type: 'image/png', href: '/favicon.png' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        // Manifeste de l'application installable (roadmap etape 23).
+        // use-credentials : precaution, sans effet aujourd'hui. Les fichiers
+        // de public/ sont servis avant la Basic Auth (handler statique de
+        // Nitro en local, CDN sur Vercel) : le manifeste se charge sans
+        // identifiants. Si ce fichier devenait protege (Deployment Protection
+        // de Vercel, par exemple), le navigateur, qui le charge par defaut en
+        // requete anonyme, recevrait une 401 sans cet attribut.
+        { rel: 'manifest', href: '/manifest.webmanifest', crossorigin: 'use-credentials' },
       ],
     },
   },

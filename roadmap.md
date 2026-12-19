@@ -46,7 +46,7 @@
 | 20 | Import / export JSON et CSV | `feature/import-export` | [x] |
 | 21 | Upload des couvertures | `feature/cover-upload` | [x] |
 | 22 | Mode clair / sombre | `style/theme-switch` | [x] |
-| 23 | Application installable (PWA) | `feature/pwa` | [ ] |
+| 23 | Application installable (PWA) | `feature/pwa` | [x] |
 
 ### Phase 3 - Multi-utilisateurs (version 1.0.0)
 
@@ -556,6 +556,36 @@ Terminé quand :
 - L'app s'installe sur Android depuis la production, s'ouvre sans barre de navigateur,
   et le +1 fonctionne.
 - Le score PWA de l'audit Lighthouse ne signale pas d'erreur bloquante.
+
+Décisions prises :
+- Pas de module : manifeste et service worker écrits à la main, aucune dépendance.
+  `@vite-pwa/nuxt` 2.0.5 (28/11/2026) dépend de `@nuxt/kit` ^4.7.0 et supporte donc
+  Nuxt 4, mais il apporte Workbox et sa chaîne de build pour un besoin limité à
+  quelques dizaines de lignes.
+- `start_url` `/liste` ; raccourci "Reprendre ma lecture" vers `/liste?statut=reading`
+  (la page liste lit et écrit désormais l'onglet de statut dans `?statut=`).
+- Cache limité à l'interface : `/_nuxt/`, `/fonts/`, `/icons/` en cache-first, page
+  `offline.html` précachée. Jamais `/api/**` (couvertures comprises), ni les pages HTML
+  (le rendu serveur y embarque les données), ni les requêtes autres que GET. Pas de
+  `skipWaiting` : une nouvelle version s'active une fois l'app fermée.
+- Navigations : le service worker ne répond que si `navigator.onLine` est faux (page hors
+  ligne) ; sinon le navigateur les traite seul, ce qui garde l'invite native de la Basic
+  Auth fiable. Cas perdu : réseau coupé avec `onLine` vrai (page d'erreur du navigateur).
+- Exception à la règle "TypeScript partout" pour `frontend/public/sw.js`, documentée dans
+  `CLAUDE.md` section 4.
+- CSP : `worker-src 'self'` et `manifest-src 'self'` ajoutées.
+- Basic Auth : les fichiers de `public/` (manifeste, `sw.js`, icônes, page hors ligne)
+  sont servis avant le middleware, en local comme sur le CDN de Vercel, comme le reste
+  des fichiers statiques (risque déjà accepté, `docs/SECURITE.md`). Les pages, dont
+  `start_url`, et `/api` restent protégées. `crossorigin="use-credentials"` est posé
+  sur la balise du manifeste quand même.
+- Lighthouse n'a plus de catégorie PWA depuis sa version 12 : critères d'installabilité
+  contrôlés à la main et par l'E2E (manifeste analysé par Chromium sans erreur, icônes
+  en 200, service worker actif avec gestionnaire `fetch`, HTTPS en production).
+
+> **Statut.** Code, tests (Vitest et Playwright) et documentation faits. **Reste à faire
+> par Mvth1s :** le test d'installation sur Android depuis la production
+> (`docs/DEPLOIEMENT.md`, section 10.1), qui conditionne le "Terminé quand".
 
 ---
 

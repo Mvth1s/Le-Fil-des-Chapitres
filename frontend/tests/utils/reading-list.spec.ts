@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { filterAndSortReadingList, type ReadingListCriteria } from '~/utils/reading-list'
+import {
+  filterAndSortReadingList,
+  parseStatusQuery,
+  type ReadingListCriteria,
+} from '~/utils/reading-list'
 import type { Genre, Webtoon } from '~/types/webtoon'
 import type { UserWebtoon } from '~/types/user-webtoon'
 
@@ -250,5 +254,21 @@ describe('filterAndSortReadingList : tag', () => {
 
   it("'' ne filtre pas", () => {
     expect(titles(filterAndSortReadingList(list(), criteria({ tagId: '' })))).toEqual(['A', 'B', 'C'])
+  })
+})
+
+describe('parseStatusQuery (?statut= de la page liste)', () => {
+  it('accepte les cinq statuts', () => {
+    for (const status of ['reading', 'completed', 'on_hold', 'dropped', 'plan_to_read']) {
+      expect(parseStatusQuery(status)).toBe(status)
+    }
+  })
+
+  it('retombe sur "" (tous) pour une valeur absente, inconnue ou repetee', () => {
+    expect(parseStatusQuery(undefined)).toBe('')
+    expect(parseStatusQuery('')).toBe('')
+    expect(parseStatusQuery('READING')).toBe('')
+    expect(parseStatusQuery(['reading', 'completed'])).toBe('')
+    expect(parseStatusQuery(null)).toBe('')
   })
 })

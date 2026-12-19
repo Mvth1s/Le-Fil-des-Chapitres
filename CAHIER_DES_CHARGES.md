@@ -292,6 +292,16 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Le choix est mémorisé dans le navigateur et réappliqué au rechargement, sans flash du thème clair ; les autres onglets ouverts suivent le changement
 - Toutes les pages restent lisibles dans les deux thèmes (contraste AA vérifié par calcul)
 
+#### US-14 - Installer l'application sur mon téléphone
+
+> En tant qu'utilisateur, je veux ouvrir Le Fil des Chapitres depuis l'écran d'accueil de mon téléphone, sans barre de navigateur, afin de noter un chapitre lu en deux gestes.
+
+**Fonctionnalités :**
+- Application installable (manifeste, icônes dont une icône adaptative « maskable », couleurs du thème clair, affichage `standalone`) ; elle s'ouvre sur « Ma liste »
+- Raccourci d'application « Reprendre ma lecture » (appui long sur l'icône) vers la liste filtrée sur les lectures en cours (`/liste?statut=reading`)
+- Service worker limité à l'interface (fichiers de l'application, polices, icônes, page hors ligne) : les données (`/api/**`, couvertures comprises) et les pages ne sont jamais mises en cache
+- Hors ligne : une navigation affiche une page « Pas de connexion » quand l'appareil se sait hors ligne (sinon, page d'erreur du navigateur) ; une progression (+1) est refusée avec le message « Pas de connexion : la progression n'a pas été enregistrée. » et la valeur affichée ne change pas. Aucune écriture n'est mise en attente
+
 ---
 
 ## 7. Architecture technique
@@ -722,11 +732,16 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/catalogue/ajouter` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
 | `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste", historique de lecture si le titre est dans la liste |
 | `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant |
-| `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag) |
+| `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag). Onglet de statut lu et écrit dans `?statut=` (`reading`, `completed`, `on_hold`, `plan_to_read`, `dropped` ; absent ou inconnu = « Tous »), cible du raccourci « Reprendre ma lecture » |
 | `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue) |
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
+
+Fichiers de l'application installable (étape 23, servis depuis `frontend/public/`, hors routes Nuxt) :
+`/manifest.webmanifest` (`start_url` `/liste`), `/sw.js` (service worker, portée `/`),
+`/offline.html` (page hors ligne), `/icons/icon-192.png`, `/icons/icon-512.png`,
+`/icons/icon-maskable-512.png` et `/apple-touch-icon.png`. Aucun endpoint API ajouté.
 
 ### Endpoints API (AdonisJS)
 

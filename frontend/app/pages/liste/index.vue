@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import type { TagWithCount } from '~/types/tag'
 import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
-import { filterAndSortReadingList, type ReadingListSort } from '~/utils/reading-list'
+import {
+  filterAndSortReadingList,
+  parseStatusQuery,
+  STATUS_QUERY_KEY,
+  type ReadingListSort,
+} from '~/utils/reading-list'
 
 const apiBase = useApiBase()
 const toast = useToast()
@@ -23,7 +28,24 @@ const tabs: Array<{ value: UserWebtoonStatus | ''; label: string; empty: string 
   { value: 'plan_to_read', label: 'À lire', empty: 'Aucun titre à lire' },
   { value: 'dropped', label: 'Abandonnés', empty: 'Aucun titre abandonné' },
 ]
-const statusFilter = ref<UserWebtoonStatus | ''>('')
+// Onglet actif synchronise avec ?statut= (raccourci "Reprendre ma lecture"
+// de l'application installee, roadmap etape 23) : lu au chargement et a
+// chaque changement d'URL, recopie dans l'URL par replace au clic (pas
+// d'entree d'historique par onglet).
+const route = useRoute()
+const router = useRouter()
+const statusFilter = ref<UserWebtoonStatus | ''>(parseStatusQuery(route.query[STATUS_QUERY_KEY]))
+watch(
+  () => route.query[STATUS_QUERY_KEY],
+  (value) => {
+    statusFilter.value = parseStatusQuery(value)
+  }
+)
+function selectTab(value: UserWebtoonStatus | '') {
+  statusFilter.value = value
+  if (parseStatusQuery(route.query[STATUS_QUERY_KEY]) === value) return
+  void router.replace({ query: { ...route.query, [STATUS_QUERY_KEY]: value || undefined } })
+}
 const activeTab = computed(() => tabs.find((tab) => tab.value === statusFilter.value) ?? tabs[0]!)
 
 // Compteurs sur la liste complete, avant recherche et autres filtres.
@@ -291,7 +313,7 @@ async function handleRemove() {
           type="button"
           class="tab"
           :aria-pressed="statusFilter === tab.value"
-          @click="statusFilter = tab.value"
+          @click="selectTab(tab.value)"
         >
           {{ tab.label }}
           <span class="tab__count">{{ tabCounts[tab.value] ?? 0 }}</span>

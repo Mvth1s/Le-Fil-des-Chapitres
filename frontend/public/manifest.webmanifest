@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Le Fil des Chapitres",
+  "short_name": "Fil des Chapitres",
+  "description": "Suivi de lecture de webtoons : liste, progression et statistiques.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/liste",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#faf8f4",
+  "theme_color": "#faf8f4",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Reprendre ma lecture",
+      "short_name": "En cours",
+      "description": "Ma liste, filtrée sur les lectures en cours",
+      "url": "/liste?statut=reading",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

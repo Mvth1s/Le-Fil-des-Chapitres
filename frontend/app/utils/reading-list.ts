@@ -1,4 +1,4 @@
-import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
+import { USER_WEBTOON_STATUSES, type UserWebtoon, type UserWebtoonStatus } from '~/types/user-webtoon'
 import { normalizeSearch } from './search'
 
 export type ReadingListSort =
@@ -17,6 +17,19 @@ export interface ReadingListCriteria {
   tagId: string // '' = tous
   minRating: number | null // null = toutes ; sinon les entrees sans note sont exclues
   sort: ReadingListSort
+}
+
+/*
+ * Onglet de statut lu dans l'URL (?statut=reading), cible du raccourci
+ * "Reprendre ma lecture" de l'application installee (roadmap etape 23).
+ * Valeur absente, repetee ou inconnue : onglet "Tous".
+ */
+export const STATUS_QUERY_KEY = 'statut'
+
+export function parseStatusQuery(value: unknown): UserWebtoonStatus | '' {
+  return (USER_WEBTOON_STATUSES as readonly unknown[]).includes(value)
+    ? (value as UserWebtoonStatus)
+    : ''
 }
 
 // Progression en fraction (0 a 1), null si le total est inconnu (null ou 0).

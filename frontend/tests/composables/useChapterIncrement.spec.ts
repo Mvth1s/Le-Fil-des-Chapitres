@@ -4,6 +4,7 @@ import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useChapterIncrement } from '~/composables/useChapterIncrement'
 import { useToast } from '~/composables/useToast'
 import type { UserWebtoon } from '~/types/user-webtoon'
+import { OFFLINE_WRITE_MESSAGE } from '~/utils/offline'
 
 function makeEntry(id: string, chaptersRead = 12): UserWebtoon {
   return {
@@ -42,6 +43,10 @@ function makeEntry(id: string, chaptersRead = 12): UserWebtoon {
 // aucune requete reseau n'est emise.
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }))
 mockNuxtImport('$fetch', () => fetchMock)
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 beforeEach(() => {
   fetchMock.mockReset()
@@ -114,5 +119,34 @@ describe('useChapterIncrement', () => {
     const { increment } = useChapterIncrement(ref([a]))
     await increment(a)
     expect(useToast().toasts.value[0]?.message).toContain('a échoué')
+  })
+
+  it('hors ligne (navigator.onLine faux) : rien n est envoye, message de connexion', async () => {
+    const a = makeEntry('a')
+    const entries = ref<UserWebtoon[] | undefined>([a])
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+    const { increment, pendingIds } = useChapterIncrement(entries)
+    expect(await increment(a)).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(entries.value).toEqual([a])
+    expect(pendingIds.size).toBe(0)
+    expect(useToast().toasts.value).toMatchObject([
+      { type: 'error', message: OFFLINE_WRITE_MESSAGE },
+    ])
+  })
+
+  it('reseau coupe pendant la requete (TypeError) : message de connexion, liste inchangee', async () => {
+    const a = makeEntry('a')
+    const entries = ref<UserWebtoon[] | undefined>([a])
+    // Forme d'une FetchError d'ofetch sans reponse : cause = TypeError de fetch().
+    fetchMock.mockRejectedValue(
+      Object.assign(new Error('[PATCH] fetch failed'), { cause: new TypeError('Failed to fetch') })
+    )
+
+    const { increment } = useChapterIncrement(entries)
+    expect(await increment(a)).toBeNull()
+    expect(entries.value).toEqual([a])
+    expect(useToast().toasts.value[0]?.message).toBe(OFFLINE_WRITE_MESSAGE)
   })
 })
