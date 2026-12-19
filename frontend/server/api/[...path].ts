@@ -8,9 +8,12 @@
  * - en-tetes du client relayes par LISTE BLANCHE : jamais Authorization (Basic
  *   Auth du navigateur), Cookie ni Host ne partent vers le backend ;
  * - reponse renvoyee telle quelle (code, corps, content-type), y compris les
- *   422 de validation, mais sans les autres en-tetes du backend ;
+ *   422 de validation, mais sans les autres en-tetes du backend, sauf
+ *   content-disposition (telechargement de l'export, roadmap etape 20) ;
  * - erreur reseau vers le backend : 502 generique, sans detail interne ;
  * - delai depasse : 504 ; corps entrant > 100 ko : 413 sans appeler le backend.
+ *   Exception : l'import de donnees (POST /api/user/import) accepte 2 Mo et
+ *   30 s, comme le bodyparser du backend (app/middleware/body_parser_middleware.ts).
  */
 const FORWARDED_HEADERS = ['accept', 'content-type', 'accept-language']
 const BODY_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
@@ -20,6 +23,13 @@ const NULL_BODY_STATUSES = [101, 204, 205, 304]
 const MAX_BODY_BYTES = 100 * 1024
 // Au-dela, on renvoie 504 plutot que de bloquer la fonction jusqu'a sa limite.
 const UPSTREAM_TIMEOUT_MS = 10_000
+// Import de donnees : corps jusqu'a 2 Mo (2mb = 2 * 1024 * 1024 octets) et
+// application en une transaction qui peut durer plus de 10 s.
+const IMPORT_PATH = 'user/import'
+const IMPORT_MAX_BODY_BYTES = 2 * 1024 * 1024
+const IMPORT_TIMEOUT_MS = 30_000
+// En-tetes de reponse du backend relayes au navigateur.
+const RETURNED_HEADERS = ['content-type', 'content-disposition']
 
 export default defineEventHandler(async (event) => {
   const { apiUpstream, apiKey } = useRuntimeConfig(event)
@@ -57,13 +67,15 @@ export default defineEventHandler(async (event) => {
   // (corps chunked ou en-tete mensonger).
   // shortcut: un corps chunked est lu en entier avant le controle ; acceptable
   // car la plateforme plafonne deja la taille des requetes (4,5 Mo sur Vercel).
+  const isImport = segments.join('/') === IMPORT_PATH
+  const maxBodyBytes = isImport ? IMPORT_MAX_BODY_BYTES : MAX_BODY_BYTES
   const tooLarge = () => {
     setResponseStatus(event, 413)
     return { message: 'Payload too large' }
   }
-  if (Number(getRequestHeader(event, 'content-length') ?? 0) > MAX_BODY_BYTES) return tooLarge()
+  if (Number(getRequestHeader(event, 'content-length') ?? 0) > maxBodyBytes) return tooLarge()
   const body = BODY_METHODS.includes(event.method) ? await readRawBody(event, false) : undefined
-  if (body && body.length > MAX_BODY_BYTES) return tooLarge()
+  if (body && body.length > maxBodyBytes) return tooLarge()
 
   let upstream: Response
   let upstreamBody: ArrayBuffer | null
@@ -76,7 +88,7 @@ export default defineEventHandler(async (event) => {
       // Une redirection du backend est renvoyee telle quelle, pas suivie.
       redirect: 'manual',
       // Couvre aussi la lecture du corps de la reponse ci-dessous.
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(isImport ? IMPORT_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS),
     })
     upstreamBody = NULL_BODY_STATUSES.includes(upstream.status) ? null : await upstream.arrayBuffer()
   } catch (error) {
@@ -88,9 +100,10 @@ export default defineEventHandler(async (event) => {
     return { message: 'Bad gateway' }
   }
 
-  const contentType = upstream.headers.get('content-type')
-  return new Response(upstreamBody, {
-    status: upstream.status,
-    headers: contentType ? { 'content-type': contentType } : {},
-  })
+  const responseHeaders: Record<string, string> = {}
+  for (const name of RETURNED_HEADERS) {
+    const value = upstream.headers.get(name)
+    if (value) responseHeaders[name] = value
+  }
+  return new Response(upstreamBody, { status: upstream.status, headers: responseHeaders })
 })
