@@ -473,6 +473,64 @@ Parcours fonctionnel complet, dans le navigateur, une fois connecté :
 Le premier appel après 30 minutes d'inactivité est lent (démarrage à froid du site
 alwaysdata) : c'est normal.
 
+### 10.1 Application installable : test sur Android (étape 23)
+
+À faire une fois l'étape 23 déployée en production (fusion sur `main`). C'est la
+condition "Terminé quand" de l'étape ; elle ne peut pas être vérifiée en CI.
+
+Prérequis : un téléphone Android avec Chrome à jour, l'URL de production Vercel (HTTPS,
+obligatoire pour un service worker) et les identifiants de la Basic Auth.
+
+1. **Contrôle préalable sur ordinateur (facultatif).** Ouvrir l'URL de production dans
+   Chrome, se connecter, puis outils de développement > **Application** :
+   - **Manifest** : nom "Le Fil des Chapitres", trois icônes affichées, aucune erreur
+     ni avertissement en haut du panneau ;
+   - **Service workers** : `/sw.js` au statut "activated and is running" ;
+   - **Cache storage** : `lfdc-shell-v2` et `lfdc-assets-v2`, sans aucune URL `/api/`.
+2. **Installation.** Sur le téléphone, ouvrir l'URL dans Chrome, saisir les
+   identifiants. Menu (trois points) > **Ajouter à l'écran d'accueil** > **Installer**
+   (et non "Créer un raccourci", qui ouvrirait un simple onglet). Si seul "Créer un
+   raccourci" est proposé, l'installation a échoué : voir les causes plus bas.
+3. **Icône.** L'icône (pile de livres sur fond crème) apparaît sur l'écran d'accueil,
+   entière dans le masque du lanceur (rond, carré arrondi...), sans livre coupé.
+4. **Ouverture.** Toucher l'icône : l'app s'ouvre sur "Ma liste", **sans barre
+   d'adresse**, barre d'état couleur crème. Si la fenêtre d'identifiants apparaît, la
+   remplir : c'est la Basic Auth, normale après un redémarrage du téléphone ou de Chrome.
+5. **+1.** Sur une lecture en cours, toucher "+1 chapitre" : la progression augmente.
+6. **Raccourci.** Appui long sur l'icône > **Reprendre ma lecture** : la liste s'ouvre
+   sur l'onglet "En cours".
+7. **Hors ligne.** Passer en mode avion, l'app étant ouverte :
+   - toucher "+1 chapitre" : message "Pas de connexion : la progression n'a pas été
+     enregistrée.", la valeur ne change pas ;
+   - fermer l'app (balayage dans les apps récentes) puis la rouvrir : page "Pas de
+     connexion" aux couleurs de l'app, bouton "Réessayer".
+   Quitter le mode avion, toucher "Réessayer" : la liste revient.
+8. **Redémarrage.** Redémarrer le téléphone, rouvrir l'app : la fenêtre d'identifiants
+   s'affiche. En ligne, le service worker ne répond pas aux navigations : le navigateur
+   les traite lui-même, et l'invite native de la Basic Auth fonctionne comme sans
+   service worker. Il ne sert la page "Pas de connexion" que si le téléphone se sait
+   hors ligne (`navigator.onLine` faux, par exemple en mode avion). Cas non couvert :
+   un téléphone qui se croit connecté sans l'être (Wi-Fi sans Internet, réseau qui
+   vient de tomber) ; Chrome affiche alors sa propre page d'erreur au lieu de "Pas de
+   connexion". C'est voulu, en échange d'une invite d'identifiants toujours fiable.
+
+**Mise à jour de l'app.** Un nouveau déploiement est pris en compte au prochain
+démarrage complet de l'app (fermée dans les apps récentes, puis rouverte), pas pendant
+qu'elle est ouverte : le service worker n'utilise pas `skipWaiting`, pour ne pas changer
+de fichiers sous une page ouverte.
+
+**En cas d'échec :**
+
+| Symptôme | Cause probable | Action |
+|---|---|---|
+| Seul "Créer un raccourci" est proposé | Manifeste non chargé ou service worker absent | Contrôle de l'étape 1 sur ordinateur ; vérifier la CSP (`manifest-src 'self'`, `worker-src 'self'`) dans les en-têtes |
+| Manifeste en 401 | Fichier devenu protégé (Deployment Protection Vercel activée, par exemple) sans `crossorigin="use-credentials"` | Vérifier la balise `<link rel="manifest">` dans le HTML de la page |
+| Pas de fenêtre d'identifiants à l'ouverture (étape 8) | Ancien service worker (`v1`, qui interceptait toutes les navigations) encore actif | Fermer complètement l'app et la rouvrir ; sinon Chrome > Paramètres > Paramètres des sites > Toutes les données des sites > supprimer les données du site, puis réinstaller |
+| Page d'erreur de Chrome au lieu de "Pas de connexion" | Le téléphone se croit en ligne (`navigator.onLine` vrai) alors que le réseau est coupé | Comportement attendu (étape 8) |
+| Ancienne version affichée | Mise à jour en attente | Fermer complètement l'app et la rouvrir |
+
+Désinstallation : appui long sur l'icône > **Désinstaller** (ou Infos sur l'appli).
+
 ## 11. En cas de problème
 
 ### 11.1 Où regarder

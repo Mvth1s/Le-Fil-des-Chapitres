@@ -69,8 +69,10 @@ afterEach(() => {
 
 type Wrapper = VueWrapper
 
-function mountPage() {
-  return mountSuspended(ListePage, { attachTo: document.body })
+// Route toujours explicite : un clic sur un onglet ecrit ?statut= dans l'URL
+// du routeur de test, partage entre les tests.
+function mountPage(route = '/liste') {
+  return mountSuspended(ListePage, { attachTo: document.body, route })
 }
 
 function tabs(wrapper: Wrapper) {
@@ -428,5 +430,43 @@ describe('page liste : tags', () => {
       'Favori',
       'Relecture',
     ])
+  })
+})
+
+describe('page liste : onglet lu dans l URL (?statut=, raccourci de l app installee)', () => {
+  function pressed(wrapper: Wrapper) {
+    return tabs(wrapper)
+      .filter((b) => b.attributes('aria-pressed') === 'true')
+      .map((b) => b.text().replace(/\s*\d+$/, ''))
+  }
+
+  it('?statut=reading ouvre l onglet "En cours"', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage('/liste?statut=reading')
+    expect(pressed(wrapper)).toEqual(['En cours'])
+    expect(cardTitles(wrapper)).toEqual(['Titre 1', 'Titre 2'])
+  })
+
+  it('valeur inconnue : onglet "Tous"', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage('/liste?statut=lecture')
+    expect(pressed(wrapper)).toEqual(['Tous'])
+  })
+
+  it('un clic sur un onglet recopie le statut dans l URL par replace, "Tous" le retire', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage('/liste?statut=reading')
+    const replace = vi.spyOn(useRouter(), 'replace')
+
+    await tab(wrapper, 'Terminés').trigger('click')
+    await flushPromises()
+    expect(replace).toHaveBeenLastCalledWith({ query: { statut: 'completed' } })
+    expect(pressed(wrapper)).toEqual(['Terminés'])
+    expect(cardTitles(wrapper)).toEqual(['Titre 3'])
+
+    await tab(wrapper, 'Tous').trigger('click')
+    await flushPromises()
+    expect(replace).toHaveBeenLastCalledWith({ query: { statut: undefined } })
+    replace.mockRestore()
   })
 })

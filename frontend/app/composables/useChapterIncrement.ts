@@ -16,28 +16,40 @@ export function useChapterIncrement(entries: Ref<UserWebtoon[] | undefined>) {
   // "completed"), ou null en cas d'echec (toast deja affiche).
   async function increment(entry: UserWebtoon): Promise<UserWebtoon | null> {
     if (pendingIds.has(entry.id)) return null
+    // Hors ligne (roadmap etape 23) : rien n'est envoye ni mis en attente, la
+    // valeur affichee ne change pas.
+    if (isOffline()) {
+      toast.error(OFFLINE_WRITE_MESSAGE)
+      return null
+    }
     pendingIds.add(entry.id)
+    let updated: UserWebtoon
     try {
-      const updated = await $fetch<UserWebtoon>(`${apiBase}/user/list/${entry.id}/progress`, {
+      updated = await $fetch<UserWebtoon>(`${apiBase}/user/list/${entry.id}/progress`, {
         method: 'PATCH',
         body: { chaptersRead: entry.chaptersRead + 1 },
       })
-      // data de useFetch est un shallowRef : on remplace le tableau. webtoon
-      // est conserve (la reponse PATCH ne precharge pas ses genres).
-      entries.value = (entries.value ?? []).map((item) =>
-        item.id === entry.id ? { ...item, ...updated, webtoon: item.webtoon } : item
-      )
-      return updated
     } catch (error) {
+      // Seule l'erreur de $fetch est analysee ici : une TypeError levee plus
+      // loin (mise a jour locale) ne doit pas passer pour une coupure reseau.
+      // Reseau coupe pendant la requete : meme message que hors ligne.
       toast.error(
-        extractBusinessError(error) ??
-          Object.values(extractValidationErrors(error))[0] ??
-          'La mise à jour de la progression a échoué. Réessaie dans un instant.'
+        isNetworkError(error)
+          ? OFFLINE_WRITE_MESSAGE
+          : (extractBusinessError(error) ??
+              Object.values(extractValidationErrors(error))[0] ??
+              'La mise à jour de la progression a échoué. Réessaie dans un instant.')
       )
       return null
     } finally {
       pendingIds.delete(entry.id)
     }
+    // data de useFetch est un shallowRef : on remplace le tableau. webtoon
+    // est conserve (la reponse PATCH ne precharge pas ses genres).
+    entries.value = (entries.value ?? []).map((item) =>
+      item.id === entry.id ? { ...item, ...updated, webtoon: item.webtoon } : item
+    )
+    return updated
   }
 
   return { increment, pendingIds }

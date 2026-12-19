@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#faf8f4">
+  <title>Hors ligne - Le Fil des Chapitres</title>
+  <!--
+    Page de repli du service worker (public/sw.js, roadmap etape 23), servie
+    depuis le cache quand une navigation echoue faute de reseau. Autonome :
+    aucun script, styles inline (autorises par style-src 'unsafe-inline'),
+    polices de /fonts mises en cache avec elle. Couleurs de la charte, en
+    clair et en sombre (prefers-color-scheme : le choix memorise de l'app
+    n'est pas lisible ici sans script).
+  -->
+  <style>
+    @font-face {
+      font-family: 'Dancing Script';
+      src: url('/fonts/dancing-script/DancingScript-Variable.woff2') format('woff2');
+      font-weight: 400 700;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Playfair Display';
+      src: url('/fonts/playfair-display/PlayfairDisplay-Variable.woff2') format('woff2');
+      font-weight: 400 900;
+      font-display: swap;
+    }
+    :root {
+      color-scheme: light;
+      --bg: #faf8f4;
+      --text: #3d3b2f;
+      --accent: #c9a96e;
+      --primary: #8b9b6a;
+      --on-primary: #25231b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #1e1b15;
+        --text: #f1ead8;
+        --accent: #d6b77a;
+        --primary: #a7b783;
+        --on-primary: #1e1b15;
+      }
+    }
+    body {
+      display: flex;
+      min-height: 100vh;
+      margin: 0;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 16px;
+      text-align: center;
+    }
+    main {
+      max-width: 420px;
+      padding: 32px 24px;
+    }
+    img {
+      width: 96px;
+      height: 96px;
+    }
+    h1 {
+      margin: 16px 0 8px;
+      font-family: 'Dancing Script', cursive;
+      font-size: 40px;
+      font-weight: 700;
+    }
+    p {
+      margin: 0 0 24px;
+      line-height: 1.5;
+    }
+    a {
+      display: inline-block;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-weight: 700;
+      text-decoration: none;
+    }
+    a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/icon-192.png" alt="">
+    <h1>Pas de connexion</h1>
+    <p>
+      Le Fil des Chapitres a besoin du réseau pour afficher ta liste et enregistrer ta
+      progression. Rien n'a été modifié pendant que tu étais hors ligne.
+    </p>
+    <a href="/liste">Réessayer</a>
+  </main>
+</body>
+</html>
