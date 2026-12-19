@@ -105,6 +105,8 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           autocomplete="off"
         >
       </form>
+
+      <ThemeSwitcher class="nav__theme" />
     </div>
   </header>
 </template>
@@ -231,6 +233,10 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 .nav__search input:focus-visible {
   outline: none;
+}
+
+.nav__theme {
+  flex-shrink: 0;
 }
 
 /* Tablette : liens sur une seconde ligne, la premiere ne tient pas. */

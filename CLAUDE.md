@@ -203,7 +203,32 @@ Style : minimaliste, doux, éditorial, chaleureux.
 | `--color-text-muted` | `#8B8B7A` | Texte secondaire |
 | `--color-bg` | `#FAF8F4` | Fond principal |
 
-Taille de texte minimum : 14px. Contrastes conformes WCAG AA.
+**Thème sombre** (étape 22, couleurs autorisées pour ce thème seulement) : mêmes noms de
+variables, redéfinis sous `:root[data-theme='dark']` dans `frontend/app/assets/css/main.css`.
+
+| Variable CSS | Hex sombre | Usage |
+|---|---|---|
+| `--color-primary` | `#A7B783` | Olive éclairci |
+| `--color-blue` | `#A3BFD3` | Bleu poudré éclairci |
+| `--color-rose` | `#D6AAB4` | Rose poudré éclairci |
+| `--color-beige` | `#D8C9A6` | Beige éclairci |
+| `--color-accent` | `#D6B77A` | Fil doré éclairci |
+| `--color-text` | `#F1EAD8` | Texte crème |
+| `--color-text-muted` | `#9A927C` | Texte secondaire |
+| `--color-bg` | `#1E1B15` | Fond brun chaud |
+
+Nuances, teintes, neutres, encres de genre, couvertures et ombres sombres : tableau complet dans
+`CAHIER_DES_CHARGES.md` section 9 ("Thème sombre"). Choix "Clair / Sombre / Système" dans la
+navbar, Clair par défaut, mémorisé dans `localStorage` (`lfdc-theme`, suivi entre onglets) ; attribut `data-theme`
+posé avant le rendu par un script inline du head (`app/utils/theme.ts`). Composants : jamais de
+hex, rgba, `white` ni `black` en dur, uniquement des `var(--...)`. Ratios AA des deux thèmes
+vérifiés dans `frontend/tests/utils/design-tokens.spec.ts`.
+
+`--color-text-muted` n'est jamais utilisé pour du texte, dans aucun des deux thèmes (icônes et
+pastilles décoratives seulement). Texte sur le bouton principal : `--color-on-primary`
+(`#25231B` en clair, plus profond que `--color-text`, 5,24:1 sur l'olive).
+
+Taille de texte minimum : 14px. Contrastes conformes WCAG AA, dans les deux thèmes.
 
 Ne jamais introduire une couleur ou une police hors de cette liste sans validation explicite.
 

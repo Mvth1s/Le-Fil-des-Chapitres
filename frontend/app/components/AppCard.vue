@@ -18,7 +18,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: var(--spacing-lg);
-  box-shadow: 0 2px 8px rgba(61, 59, 47, 0.06);
+  box-shadow: var(--shadow-soft);
 }
 
 .app-card__header {

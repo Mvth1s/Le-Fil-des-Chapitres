@@ -367,6 +367,10 @@ async function moveFocusAfterRemoval(index: number, title: string) {
 .hero__logo img {
   max-height: 200px;
   width: auto;
+  /* Theme sombre : le nom ecrit dans le PNG est en encre foncee, illisible
+     sur la carte sombre sans cette plaque creme (--color-logo-plate). */
+  background-color: var(--color-logo-plate);
+  border-radius: var(--radius-lg);
 }
 
 .section {

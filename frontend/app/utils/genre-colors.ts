@@ -5,16 +5,16 @@ export interface TagColors {
   fg: string
 }
 
-// Valeurs en hexadecimal (et non en var()) pour pouvoir verifier les contrastes
-// en test. Les fonds sont les tokens --color-*-tint et --color-bg-sunken.
-// Chaque couple depasse 4.5:1 ; le texte beige du UI kit (#7E6A3B, 4.32:1) est
-// assombri.
+// Tokens CSS (main.css) : la teinte claire de la couleur en fond, son encre
+// en texte. Les valeurs changent avec le theme ; chaque couple depasse 4.5:1
+// dans les deux themes (tests/utils/design-tokens.spec.ts). En clair, le
+// texte beige du UI kit (#7E6A3B, 4.32:1) est assombri (--color-beige-ink).
 export const GENRE_TONE_COLORS: Record<GenreTone, TagColors> = {
-  sage: { bg: '#E4E9D8', fg: '#4F5E2F' },
-  blue: { bg: '#E0E9F0', fg: '#3D5970' },
-  rose: { bg: '#F1DFE3', fg: '#7A4855' },
-  beige: { bg: '#F0E9D6', fg: '#725F33' },
-  neutral: { bg: '#F4EFE5', fg: '#3D3B2F' },
+  sage: { bg: 'var(--color-primary-tint)', fg: 'var(--color-primary-ink)' },
+  blue: { bg: 'var(--color-blue-tint)', fg: 'var(--color-blue-ink)' },
+  rose: { bg: 'var(--color-rose-tint)', fg: 'var(--color-rose-ink)' },
+  beige: { bg: 'var(--color-beige-tint)', fg: 'var(--color-beige-ink)' },
+  neutral: { bg: 'var(--color-bg-sunken)', fg: 'var(--color-text)' },
 }
 
 // Les 14 genres du referentiel (backend genre_seeder.ts), indexes par nom.

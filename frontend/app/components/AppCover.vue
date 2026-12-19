@@ -117,6 +117,6 @@ const BOOKS = [
   display: block;
   height: 4.5cqi;
   border-radius: 3px;
-  background-color: var(--color-surface);
+  background-color: var(--cover-book);
 }
 </style>

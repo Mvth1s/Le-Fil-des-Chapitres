@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { THEME_INIT_SCRIPT } from './app/utils/theme'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -45,7 +47,11 @@ export default defineNuxtConfig({
           'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
           'X-Robots-Tag': 'noindex, nofollow',
           // 'unsafe-inline' sur script-src : Nuxt injecte des scripts inline
-          // (configuration runtime, payload SSR) sans nonce.
+          // (configuration runtime, payload SSR) sans nonce. Il couvre aussi
+          // le script de theme du head (app.head ci-dessous). Pas de hash
+          // sha256 pour ce script : des qu'une source contient un hash ou un
+          // nonce, les navigateurs ignorent 'unsafe-inline', ce qui bloquerait
+          // les scripts inline de Nuxt.
           'Content-Security-Policy': [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline'",
@@ -67,6 +73,12 @@ export default defineNuxtConfig({
       title: 'Le Fil des Chapitres',
       // Instance privee : ne pas indexer (voir aussi public/robots.txt).
       meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+      // Theme (roadmap etape 22) : script bloquant, place en tete du head
+      // (tagPriority critical), qui pose data-theme et la meta theme-color
+      // avant le premier rendu du body : pas de flash au chargement. La meta
+      // theme-color n'est pas declaree ici : elle est creee par ce script,
+      // hors du controle d'unhead qui pourrait sinon la reecrire.
+      script: [{ key: 'theme-init', innerHTML: THEME_INIT_SCRIPT, tagPriority: 'critical' }],
       link: [
         // Polices auto-hebergees (main.css) : precharge des deux fontes droites,
         // utilisees des le premier rendu. crossorigin est requis pour les fontes,
