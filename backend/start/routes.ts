@@ -16,6 +16,7 @@ const GenresController = () => import('#controllers/genres_controller')
 const UserListController = () => import('#controllers/user_list_controller')
 const StatsController = () => import('#controllers/stats_controller')
 const TagsController = () => import('#controllers/tags_controller')
+const TrashController = () => import('#controllers/trash_controller')
 
 /*
 | Public health check (UptimeRobot, alwaysdata), outside /api so it needs
@@ -42,6 +43,11 @@ router
     router.post('/webtoons', [WebtoonsController, 'store'])
     router.put('/webtoons/:id', [WebtoonsController, 'update'])
     router.delete('/webtoons/:id', [WebtoonsController, 'destroy'])
+    router.post('/webtoons/:id/restore', [WebtoonsController, 'restore'])
+
+    // Corbeille (roadmap etape 19).
+    router.get('/trash', [TrashController, 'index'])
+    router.delete('/trash/:id', [TrashController, 'destroy'])
 
     router.get('/genres', [GenresController, 'index'])
 

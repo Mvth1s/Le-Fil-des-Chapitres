@@ -48,6 +48,9 @@ export interface Webtoon {
   releaseFrequency: ReleaseFrequency | null
   createdAt: string
   updatedAt: string
+  // Corbeille (roadmap etape 19) : null pour un webtoon actif. Absent des
+  // reponses anterieures a l'etape 19 (donnees de test).
+  deletedAt?: string | null
   genres: Genre[]
   // Renvoye par GET /api/webtoons et /api/webtoons/:id, absent des webtoons
   // imbriques dans la liste de lecture (non precharge).
@@ -72,4 +75,11 @@ export interface WebtoonFormPayload {
   genreIds: string[]
   // Toujours envoye : remplace la liste complete cote backend.
   alternativeTitles: Array<{ title: string; language: TitleLanguage }>
+}
+
+// Element de GET /api/trash (roadmap etape 19) : webtoon en corbeille, avec
+// la date de suppression definitive automatique (deletedAt + 30 jours).
+export interface TrashedWebtoon extends Webtoon {
+  deletedAt: string
+  purgeAt: string
 }

@@ -18,7 +18,9 @@ export default class TagsController {
     const user = await getCurrentUser()
     const tags = await Tag.query()
       .where('userId', user.id)
-      .withCount('userWebtoons')
+      // Entrees visibles seulement : celles d'un webtoon en corbeille ne
+      // comptent pas (roadmap etape 19).
+      .withCount('userWebtoons', (query) => query.apply((scopes) => scopes.visible()))
       .orderByRaw('lower(name) asc')
     return response.ok(
       tags.map((tag) => withEntriesCount(tag, Number(tag.$extras.userWebtoons_count)))
@@ -70,9 +72,13 @@ export default class TagsController {
       throw error
     }
 
+    // Meme comptage que index : entrees d'un webtoon en corbeille exclues.
     const [{ total }] = await db
       .from('user_webtoon_tags')
-      .where('tag_id', tag.id)
+      .join('user_webtoons', 'user_webtoons.id', 'user_webtoon_tags.user_webtoon_id')
+      .join('webtoons', 'webtoons.id', 'user_webtoons.webtoon_id')
+      .where('user_webtoon_tags.tag_id', tag.id)
+      .whereNull('webtoons.deleted_at')
       .count('* as total')
     return response.ok(withEntriesCount(tag, Number(total)))
   }

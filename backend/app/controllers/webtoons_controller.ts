@@ -1,19 +1,23 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import Webtoon from '#models/webtoon'
 import Genre from '#models/genre'
 import type { WebtoonTitleLanguage } from '#models/webtoon_title'
 import GenreNotFoundException from '#exceptions/genre_not_found_exception'
+import RestoreTitleTakenException from '#exceptions/restore_title_taken_exception'
 import { createWebtoonValidator } from '#validators/create_webtoon'
 import { updateWebtoonValidator } from '#validators/update_webtoon'
 import { checkDuplicateWebtoonValidator } from '#validators/check_duplicate_webtoon'
 import { findPossibleDuplicates } from '#services/duplicate_finder'
 import { normalizeTitle } from '#services/title_normalizer'
 import { uniqueViolationErrors } from '#services/unique_violation'
+import { isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 
 export default class WebtoonsController {
   async index({ response }: HttpContext) {
     const webtoons = await Webtoon.query()
+      .apply((scopes) => scopes.active())
       .preload('genres')
       .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
       .orderBy('title', 'asc')
@@ -22,6 +26,7 @@ export default class WebtoonsController {
 
   async show({ params, response }: HttpContext) {
     const webtoon = await Webtoon.query()
+      .apply((scopes) => scopes.active())
       .where('id', params.id)
       .preload('genres')
       .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
@@ -89,7 +94,9 @@ export default class WebtoonsController {
   }
 
   async update({ params, request, response }: HttpContext) {
-    const webtoon = await Webtoon.findOrFail(params.id)
+    // Un webtoon en corbeille n'est pas modifiable (404) : il faut d'abord
+    // le restaurer.
+    const webtoon = await findActiveOrFail(params.id)
 
     const payload = await request.validateUsing(updateWebtoonValidator, {
       meta: { webtoonId: params.id },
@@ -149,11 +156,78 @@ export default class WebtoonsController {
     return response.ok(webtoon)
   }
 
+  /**
+   * Suppression douce (roadmap etape 19) : le webtoon part en corbeille
+   * (deleted_at), rien n'est supprime. Ses entrees de liste, leur
+   * historique, leurs tags et ses titres alternatifs restent en base,
+   * masques partout, et reviennent a l'identique a la restauration.
+   * Suppression definitive : DELETE /api/trash/:id ou purge apres 30 jours.
+   * Un webtoon deja en corbeille repond 404, comme un id inconnu.
+   */
   async destroy({ params, response }: HttpContext) {
-    const webtoon = await Webtoon.findOrFail(params.id)
-    await webtoon.delete()
+    const webtoon = await findActiveOrFail(params.id)
+    // UPDATE cible plutot que save() : updated_at reste inchange, la fiche
+    // revient a l'identique a la restauration. whereNull : deux suppressions
+    // simultanees ne reecrivent pas la date de mise en corbeille.
+    await Webtoon.query()
+      .where('id', webtoon.id)
+      .whereNull('deleted_at')
+      .update({ deleted_at: DateTime.now().toJSDate() })
     return response.noContent()
   }
+
+  /**
+   * POST /api/webtoons/:id/restore (roadmap etape 19). 404 si le webtoon
+   * n'est pas en corbeille (inconnu, deja actif, ou supprime
+   * definitivement entre-temps). 409 si l'un de ses titres (principal ou
+   * alternatif, forme normalisee) appartient desormais a un webtoon actif.
+   *
+   * Ligne verrouillee (FOR UPDATE) : une suppression definitive simultanee
+   * (TrashController#destroy, meme verrou) passe avant ou apres, jamais au
+   * milieu. Le titre exact est en plus garanti par l'index unique partiel :
+   * une creation concurrente du meme titre fait echouer l'UPDATE (23505),
+   * traduit en 409 lui aussi.
+   */
+  async restore({ params, response }: HttpContext) {
+    let restored: Webtoon
+    let restoringTitle = ''
+    try {
+      restored = await db.transaction(async (trx) => {
+        const webtoon = await Webtoon.query({ client: trx })
+          .apply((scopes) => scopes.trashed())
+          .where('id', params.id)
+          .forUpdate()
+          .firstOrFail()
+        restoringTitle = webtoon.title
+        await webtoon.load('alternativeTitles')
+
+        for (const title of [webtoon.title, ...webtoon.alternativeTitles.map((t) => t.title)]) {
+          if (await isNormalizedTitleTaken(db, title, webtoon.id)) {
+            throw new RestoreTitleTakenException(title)
+          }
+        }
+
+        // Meme UPDATE cible que destroy : updated_at inchange.
+        await Webtoon.query({ client: trx }).where('id', webtoon.id).update({ deleted_at: null })
+        webtoon.deletedAt = null
+        return webtoon
+      })
+    } catch (error) {
+      if (uniqueViolationErrors(error)) throw new RestoreTitleTakenException(restoringTitle)
+      throw error
+    }
+
+    await loadRelations(restored)
+    return response.ok(restored)
+  }
+}
+
+/** Webtoon actif (hors corbeille) ou 404. */
+function findActiveOrFail(id: string) {
+  return Webtoon.query()
+    .apply((scopes) => scopes.active())
+    .where('id', id)
+    .firstOrFail()
 }
 
 async function loadRelations(webtoon: Webtoon) {

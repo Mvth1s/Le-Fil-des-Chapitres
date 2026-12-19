@@ -4,7 +4,7 @@ import { tagNameTakenErrors, uniqueViolationErrors } from '#services/unique_viol
 test.group('uniqueViolationErrors', () => {
   test('traduit 23505 en erreur Vine sur le champ de la contrainte', ({ assert }) => {
     assert.deepEqual(
-      uniqueViolationErrors({ code: '23505', constraint: 'webtoons_title_unique' }),
+      uniqueViolationErrors({ code: '23505', constraint: 'webtoons_title_active_unique' }),
       {
         errors: [
           { message: 'The title has already been taken', rule: 'database.unique', field: 'title' },
@@ -40,7 +40,7 @@ test.group('tagNameTakenErrors', () => {
   })
 
   test('renvoie null pour une autre contrainte ou une autre erreur', ({ assert }) => {
-    assert.isNull(tagNameTakenErrors({ code: '23505', constraint: 'webtoons_title_unique' }))
+    assert.isNull(tagNameTakenErrors({ code: '23505', constraint: 'webtoons_title_active_unique' }))
     assert.isNull(tagNameTakenErrors({ code: '23503' }))
     assert.isNull(tagNameTakenErrors(new Error('boom')))
     assert.isNull(tagNameTakenErrors(undefined))

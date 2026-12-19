@@ -8,8 +8,10 @@ import {
   column,
   hasMany,
   manyToMany,
+  scope,
 } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
+import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import User from '#models/user'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
@@ -134,4 +136,16 @@ export default class UserWebtoon extends BaseModel {
     pivotRelatedForeignKey: 'tag_id',
   })
   declare tags: ManyToMany<typeof Tag>
+
+  /**
+   * Corbeille (roadmap etape 19) : entrees dont le webtoon n'est PAS en
+   * corbeille. Une entree d'un webtoon supprime reste en base (restauration
+   * a l'identique) mais doit etre masquee partout : liste, statistiques,
+   * comptage des tags, acces direct par id (404).
+   */
+  static visible = scope((query: ModelQueryBuilderContract<typeof UserWebtoon>) => {
+    query.whereHas('webtoon', (webtoonQuery) => {
+      webtoonQuery.whereNull('webtoons.deleted_at')
+    })
+  })
 }

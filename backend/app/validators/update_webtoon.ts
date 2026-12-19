@@ -26,6 +26,7 @@ export const updateWebtoonValidator = vine.compile(
         const row = await db
           .from('webtoons')
           .where('title', value)
+          .whereNull('deleted_at')
           .whereNot('id', field.meta.webtoonId)
           .first()
         if (row) return false

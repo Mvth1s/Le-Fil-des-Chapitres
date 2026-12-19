@@ -24,6 +24,7 @@ export default class UserListController {
   async index({ response }: HttpContext) {
     const user = await getCurrentUser()
     const entries = await UserWebtoon.query()
+      .apply((scopes) => scopes.visible())
       .where('userId', user.id)
       .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
       .preload('tags', orderTagsByName)
@@ -42,6 +43,7 @@ export default class UserListController {
   async toReadThisWeek({ response }: HttpContext) {
     const user = await getCurrentUser()
     const entries = await UserWebtoon.query()
+      .apply((scopes) => scopes.visible())
       .where('userId', user.id)
       .where('status', 'reading')
       .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
@@ -60,7 +62,12 @@ export default class UserListController {
     const user = await getCurrentUser()
     const payload = await request.validateUsing(createUserWebtoonValidator)
 
-    const webtoon = await Webtoon.findOrFail(payload.webtoonId)
+    // Un webtoon en corbeille ne peut pas etre ajoute (404, comme un id
+    // inconnu) : il faut d'abord le restaurer (roadmap etape 19).
+    const webtoon = await Webtoon.query()
+      .apply((scopes) => scopes.active())
+      .where('id', payload.webtoonId)
+      .firstOrFail()
 
     const alreadyInList = await UserWebtoon.query()
       .where('userId', user.id)
@@ -171,6 +178,9 @@ export default class UserListController {
 }
 
 /**
+ * Entree visible de l'utilisateur courant : une entree dont le webtoon est
+ * en corbeille repond 404 (roadmap etape 19), pour la lecture comme pour
+ * l'ecriture ; elle revient a l'identique a la restauration.
  * Phase 1 mono-utilisateur : "own" ne filtre que sur l'utilisateur unique
  * resolu par getCurrentUser(), mais ecrire le filtre des maintenant evite
  * qu'un id d'entree d'un autre utilisateur soit accessible telle quelle
@@ -178,7 +188,11 @@ export default class UserListController {
  */
 async function findOwnEntryOrFail(id: string) {
   const user = await getCurrentUser()
-  return UserWebtoon.query().where('id', id).where('userId', user.id).firstOrFail()
+  return UserWebtoon.query()
+    .apply((scopes) => scopes.visible())
+    .where('id', id)
+    .where('userId', user.id)
+    .firstOrFail()
 }
 
 /**

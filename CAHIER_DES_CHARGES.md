@@ -154,11 +154,15 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 
 #### US-03 — Supprimer un webtoon du catalogue
 
-> En tant qu'utilisateur, je veux supprimer un webtoon du catalogue afin de le retirer définitivement.
+> En tant qu'utilisateur, je veux supprimer un webtoon du catalogue afin de le retirer, tout en pouvant annuler une erreur pendant 30 jours.
 
 **Règles métier :**
-- La suppression d'un webtoon du catalogue supprime également toutes les entrées de lecture associées (suppression en cascade)
 - Une confirmation explicite est demandée avant suppression
+- La suppression déplace le webtoon dans la corbeille (suppression douce, étape 19) : il disparaît du catalogue, de la liste de lecture et des statistiques, mais ses entrées de lecture, leur historique, leurs tags et ses titres alternatifs sont conservés
+- Un message « Déplacé dans la corbeille » propose « Annuler », qui restaure immédiatement le webtoon
+- Depuis la page Corbeille, le webtoon peut être restauré à l'identique (progression, note, historique, tags) ou supprimé définitivement (confirmation, suppression en cascade des entrées de lecture associées)
+- Les webtoons en corbeille depuis 30 jours sont supprimés définitivement et automatiquement
+- La restauration est refusée si l'un de ses titres (principal ou alternatif, forme normalisée) est entre-temps utilisé par un autre webtoon du catalogue
 
 ---
 
@@ -414,10 +418,13 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 | `release_frequency` | ENUM | NULLABLE | `weekly` / `biweekly` / `monthly` / `irregular` |
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout au catalogue |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+| `deleted_at` | TIMESTAMP | NULLABLE, INDEX | Date de mise en corbeille ; NULL = webtoon actif |
+
+> Corbeille (étape 19) : l'unicité de `title` est un index unique partiel `webtoons_title_active_unique` (`WHERE deleted_at IS NULL`) et non plus une contrainte UNIQUE pleine : un titre en corbeille ne bloque pas la recréation du même titre. L'unicité normalisée (validators, `check-duplicate`) ignore aussi les webtoons en corbeille. Toutes les lectures excluent les webtoons en corbeille et les entrées de liste qui les référencent (scopes Lucid `Webtoon.active` et `UserWebtoon.visible`, condition `deleted_at IS NULL` dans le SQL brut des statistiques). Le rollback de la migration supprime d'abord définitivement les webtoons en corbeille, sans quoi la contrainte UNIQUE pleine ne pourrait pas être recréée.
 
 > Rythme de parution (étape 17) : données du titre, partagées, sur `webtoons` et non sur `user_webtoons`. La migration a mis `finished` aux webtoons existants dont `chapters_total` était renseigné (comportement inchangé pour eux) et `ongoing` aux autres ; les nouveaux webtoons sont `ongoing` par défaut. Seul `finished` déclenche le passage automatique en `completed`.
 
-> Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée en usage mono-utilisateur : deux requêtes simultanées pourraient passer la vérification ; seules `title` (UNIQUE exact) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
+> Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée en usage mono-utilisateur : deux requêtes simultanées pourraient passer la vérification ; seules `title` (unicité exacte parmi les webtoons actifs, index unique partiel depuis l'étape 19) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
 
 ---
 
@@ -634,6 +641,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste", historique de lecture si le titre est dans la liste |
 | `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant |
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag) |
+| `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue) |
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
 
@@ -648,7 +656,8 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |
 | `PUT` | `/api/webtoons/:id` | Modifier un webtoon |
-| `DELETE` | `/api/webtoons/:id` | Supprimer un webtoon |
+| `DELETE` | `/api/webtoons/:id` | Mettre un webtoon en corbeille (suppression douce, `204`) |
+| `POST` | `/api/webtoons/:id/restore` | Restaurer un webtoon de la corbeille (`200`) |
 
 Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 
@@ -660,6 +669,22 @@ Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 - Violation d'unicité levée par PostgreSQL (code `23505`, requêtes concurrentes qui passent toutes deux le validator) : traduite en `422` au même format que les erreurs VineJS (`rule: database.unique`, champ `title` ou `alternativeTitles`), jamais en `500`.
 - Rythme de parution : `GET` renvoie `publicationStatus`, `releaseDay` et `releaseFrequency`. `POST` et `PUT` les acceptent, tous optionnels (`POST` : `ongoing`, `null`, `null` par défaut ; `PUT` : absent = inchangé). `releaseDay` (entier de 0 = lundi à 6 = dimanche) et `releaseFrequency` acceptent `null` pour effacer ; `publicationStatus: null` est traité comme absent. `422` pour une valeur hors liste, un jour hors 0 à 6 ou décimal.
 - `check-duplicate` : égal = mêmes formes normalisées ; proche = l'une contient l'autre, la plus courte faisant au moins 4 caractères. Réponse : `[{ id, title, matchedTitle }]` (`matchedTitle` : titre principal ou alternatif qui correspond), égalités d'abord puis par titre. `422` si `title` est absent ou si `excludeId` n'est pas un UUID.
+
+#### Corbeille
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/trash` | Webtoons en corbeille, les plus récemment supprimés d'abord |
+| `DELETE` | `/api/trash/:id` | Supprimer définitivement un webtoon en corbeille (cascade réelle, `204`) |
+
+Règles de contrat de la corbeille (étape 19) :
+
+- `DELETE /api/webtoons/:id` remplit `deleted_at` (`204`) sans rien supprimer ; `updated_at` reste inchangé. Les entrées de liste, l'historique, les tags d'entrée et les titres alternatifs restent en base. Un webtoon déjà en corbeille répond `404`.
+- Un webtoon en corbeille est invisible partout : absent de `GET /api/webtoons`, `GET /api/webtoons/:id`, `PUT` et `DELETE /api/webtoons/:id` en `404`, absent de `check-duplicate`. Ses entrées sont absentes de `GET /api/user/list` et `to-read-this-week`, et `PUT`, `PATCH .../progress`, `GET .../history` et `DELETE /api/user/list/:id` répondent `404`. `POST /api/user/list` sur un webtoon en corbeille répond `404`. `GET /api/stats`, `GET /api/stats/activity` et le nombre d'entrées des tags les ignorent, journal de lecture compris.
+- `GET /api/trash` : chaque élément porte les champs du webtoon (genres compris), `deletedAt` et `purgeAt` (`deletedAt` + 30 jours). La purge des éléments expirés est faite avant la lecture.
+- `POST /api/webtoons/:id/restore` : `200` avec le webtoon (genres et titres alternatifs), `deleted_at` remis à NULL ; tout revient à l'identique. `404` si le webtoon n'est pas en corbeille. `409` avec `{ errors: [{ message }] }` si un de ses titres (principal ou alternatif, forme normalisée) est utilisé par un webtoon actif, ou si l'index unique partiel est violé par une création concurrente.
+- `DELETE /api/trash/:id` : `404` pour un webtoon actif ou inconnu. Restauration et suppression définitive simultanées s'exécutent l'une après l'autre (verrou de ligne), la seconde répond `404`.
+- Purge automatique : suppression définitive des webtoons en corbeille depuis 30 jours ou plus, au démarrage du backend (sans bloquer le démarrage, échec journalisé) et à chaque `GET /api/trash`.
 
 #### Liste de lecture
 

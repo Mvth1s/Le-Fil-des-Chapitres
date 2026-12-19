@@ -18,7 +18,9 @@ withDefaults(
   <div class="app-page-header">
     <div class="app-page-header__text">
       <p v-if="eyebrow" class="app-page-header__eyebrow">{{ eyebrow }}</p>
-      <h1 class="app-page-header__title">{{ title }}</h1>
+      <!-- tabindex="-1" : cible de focus par script (ex. corbeille videe), hors
+           de l'ordre de tabulation. -->
+      <h1 class="app-page-header__title" tabindex="-1">{{ title }}</h1>
       <span class="app-page-header__rule" aria-hidden="true" />
       <p v-if="subtitle" class="app-page-header__subtitle">{{ subtitle }}</p>
     </div>

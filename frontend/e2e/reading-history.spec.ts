@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 // Etape 14 : chaque progression apparait dans l'historique de la fiche,
 // baisse (correction) comprise, et "+1 chapitre" met la frise a jour.
@@ -7,7 +7,7 @@ const title = `E2E historique ${String(Date.now())}`
 let createdId: string | null = null
 
 test.afterEach(async ({ page }) => {
-  if (createdId) await page.request.delete(`/api/webtoons/${createdId}`)
+  if (createdId) await deleteWebtoonForever(page, createdId)
   createdId = null
 })
 

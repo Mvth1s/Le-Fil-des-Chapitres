@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { useToast } from '~/composables/useToast'
+import { useToast, ACTION_TOAST_DURATION_MS } from '~/composables/useToast'
 import AppToast from '~/components/AppToast.vue'
 
 beforeEach(() => {
@@ -95,6 +95,45 @@ describe('AppToast', () => {
     vi.advanceTimersByTime(5000)
     await nextTick()
     expect(wrapper.findAll('.app-toast')).toHaveLength(0)
+    wrapper.unmount()
+  })
+
+  it('affiche le bouton d action d un succes et le declenche au clic', async () => {
+    const handler = vi.fn()
+    const wrapper = mount(AppToast)
+    useToast().success('Deplace dans la corbeille.', { label: 'Annuler', handler })
+    await nextTick()
+
+    const action = wrapper.find('.app-toast__action')
+    expect(action.text()).toBe('Annuler')
+    expect(action.attributes('type')).toBe('button')
+    await action.trigger('click')
+    expect(handler).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('.app-toast').exists()).toBe(false)
+  })
+
+  it('pas de bouton d action sans action', async () => {
+    const wrapper = mount(AppToast)
+    useToast().success('Enregistre')
+    await nextTick()
+    expect(wrapper.find('.app-toast__action').exists()).toBe(false)
+  })
+
+  it('le bouton d action est decrit par le message et suspend la fermeture au focus', async () => {
+    const handler = vi.fn()
+    const wrapper = mount(AppToast, { attachTo: document.body })
+    useToast().success('Deplace dans la corbeille.', { label: 'Annuler', handler })
+    await nextTick()
+
+    const action = wrapper.get('.app-toast__action')
+    const message = wrapper.get(`#${action.attributes('aria-describedby')!}`)
+    expect(message.text()).toBe('Deplace dans la corbeille.')
+
+    // Focus clavier sur le bouton : le toast ne disparait pas, meme apres le delai.
+    await action.trigger('focusin')
+    vi.advanceTimersByTime(ACTION_TOAST_DURATION_MS * 2)
+    await nextTick()
+    expect(wrapper.find('.app-toast__action').exists()).toBe(true)
     wrapper.unmount()
   })
 })

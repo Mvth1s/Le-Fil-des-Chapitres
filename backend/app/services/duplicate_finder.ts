@@ -28,7 +28,7 @@ interface Row {
 }
 
 /**
- * Webtoons dont un titre (principal ou alternatif) est egal ou proche du
+ * Webtoons actifs (hors corbeille) dont un titre (principal ou alternatif) est egal ou proche du
  * titre donne, apres normalisation (roadmap etape 16) :
  * - egal : memes formes normalisees ;
  * - proche : l'une contient l'autre, la plus courte faisant au moins
@@ -59,6 +59,8 @@ export async function findPossibleDuplicates(
     .from('webtoons')
     .select('id', 'title', 'title as matched_title', 'normalized_title')
     .where(matches('normalized_title'))
+    // Corbeille (roadmap etape 19) : un webtoon supprime n'est pas un doublon.
+    .whereNull('deleted_at')
     .orderByRaw('(normalized_title = ?) desc', [normalized])
     .orderBy('title', 'asc')
     .limit(CANDIDATE_LIMIT)
@@ -72,6 +74,7 @@ export async function findPossibleDuplicates(
       'webtoon_titles.normalized_title'
     )
     .where(matches('webtoon_titles.normalized_title'))
+    .whereNull('webtoons.deleted_at')
     .orderByRaw('(webtoon_titles.normalized_title = ?) desc', [normalized])
     .orderBy('webtoons.title', 'asc')
     .limit(CANDIDATE_LIMIT)

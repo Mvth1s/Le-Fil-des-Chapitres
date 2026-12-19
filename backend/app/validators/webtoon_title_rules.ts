@@ -6,8 +6,10 @@ import { normalizeTitle } from '#services/title_normalizer'
 export const MAX_ALTERNATIVE_TITLES = 20
 
 /**
- * Vrai si un titre (principal ou alternatif) d'un AUTRE webtoon que
+ * Vrai si un titre (principal ou alternatif) d'un AUTRE webtoon ACTIF que
  * excludeWebtoonId a la meme forme normalisee (voir title_normalizer.ts).
+ * Les webtoons en corbeille sont ignores (roadmap etape 19) ; leur
+ * restauration refait cette verification (WebtoonsController#restore).
  * Un titre vide une fois normalise (que de la ponctuation) n'est compare a
  * rien : il ne peut pas servir a reconnaitre un doublon.
  */
@@ -19,11 +21,15 @@ export async function isNormalizedTitleTaken(
   const normalized = normalizeTitle(title)
   if (normalized === '') return false
 
-  const main = db.from('webtoons').where('normalized_title', normalized)
-  const alternative = db.from('webtoon_titles').where('normalized_title', normalized)
+  const main = db.from('webtoons').where('normalized_title', normalized).whereNull('deleted_at')
+  const alternative = db
+    .from('webtoon_titles')
+    .join('webtoons', 'webtoons.id', 'webtoon_titles.webtoon_id')
+    .where('webtoon_titles.normalized_title', normalized)
+    .whereNull('webtoons.deleted_at')
   if (excludeWebtoonId) {
     main.whereNot('id', excludeWebtoonId)
-    alternative.whereNot('webtoon_id', excludeWebtoonId)
+    alternative.whereNot('webtoon_titles.webtoon_id', excludeWebtoonId)
   }
   return !!(await main.first()) || !!(await alternative.first())
 }

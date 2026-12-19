@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 // Etape 15 : deux "+1 chapitre" sur la fiche font monter la tuile
 // "Chapitres ce mois-ci" de 2, et la case du jour du calendrier n'est plus vide.
@@ -7,7 +7,7 @@ const title = `E2E activite ${String(Date.now())}`
 let createdId: string | null = null
 
 test.afterEach(async ({ page }) => {
-  if (createdId) await page.request.delete(`/api/webtoons/${createdId}`)
+  if (createdId) await deleteWebtoonForever(page, createdId)
   createdId = null
 })
 

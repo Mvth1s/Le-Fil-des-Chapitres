@@ -1,16 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 // Titre unique par execution : la contrainte UNIQUE sur webtoons.title
 // interdit les doublons et la base locale peut contenir d'anciens essais.
 const title = `E2E ${String(Date.now())}`
 let createdId: string | null = null
 
-// Filet de securite : si le test echoue apres la creation, le webtoon est
-// supprime par l'API (le contexte porte deja les identifiants Basic Auth).
-// En temps normal, le test l'a deja supprime et l'API repond 404.
+// Nettoyage par l'API (le contexte porte deja les identifiants Basic Auth) :
+// le test met le webtoon en corbeille depuis la fiche, la suppression
+// definitive est faite ici (corbeille, roadmap etape 19), y compris si le
+// test echoue avant.
 test.afterEach(async ({ page }) => {
-  if (createdId) await page.request.delete(`/api/webtoons/${createdId}`)
+  if (createdId) await deleteWebtoonForever(page, createdId)
   createdId = null
 })
 
@@ -58,7 +59,8 @@ test('chemin complet : catalogue, liste, progression, statistiques', async ({ pa
   // 4. Les statistiques comptent un titre termine de plus.
   expect(await completedCount(page)).toBe(completedBefore + 1)
 
-  // 5. Nettoyage : suppression depuis la fiche (cascade sur la liste).
+  // 5. Suppression depuis la fiche : mise en corbeille (etape 19), le titre
+  // disparait du catalogue. La suppression definitive est faite par afterEach.
   await gotoHydrated(page, '/catalogue')
   await page.getByRole('link', { name: new RegExp(title) }).first().click()
   await page.getByRole('button', { name: 'Supprimer' }).click()

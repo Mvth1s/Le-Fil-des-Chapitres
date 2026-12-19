@@ -168,6 +168,8 @@ function setView(next: 'grid' | 'list') {
       subtitle="Tous les webtoons référencés, qu'ils soient dans ta liste ou non. Cherche par titre ou auteur, filtre par genre ou par statut."
     >
       <template #actions>
+        <!-- Corbeille (roadmap etape 19) : webtoons supprimes, restaurables 30 jours. -->
+        <AppButton to="/catalogue/corbeille" variant="ghost" size="sm">Corbeille</AppButton>
         <AppButton to="/catalogue/new" class="cta">Ajouter un webtoon</AppButton>
       </template>
     </AppPageHeader>

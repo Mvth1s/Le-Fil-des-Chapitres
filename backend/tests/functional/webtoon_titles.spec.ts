@@ -102,11 +102,19 @@ test.group('Webtoons API - titres alternatifs', (group) => {
     assert.lengthOf((emptied.body() as WebtoonBody).alternativeTitles, 0)
   })
 
-  test('DELETE du webtoon supprime ses titres alternatifs', async ({ client, assert }) => {
+  test('la suppression definitive du webtoon supprime ses titres alternatifs', async ({
+    client,
+    assert,
+  }) => {
     const webtoon = await Webtoon.create({ title: `${PREFIX} Quatre`, author: 'Test' })
     await webtoon.related('alternativeTitles').create({ title: 'Titre cascade zv', language: 'en' })
 
-    const response = await client.delete(`/api/webtoons/${webtoon.id}`)
+    // Corbeille (etape 19) : les titres restent tant que le webtoon y est.
+    const trashed = await client.delete(`/api/webtoons/${webtoon.id}`)
+    trashed.assertStatus(204)
+    assert.lengthOf(await WebtoonTitle.query().where('webtoon_id', webtoon.id), 1)
+
+    const response = await client.delete(`/api/trash/${webtoon.id}`)
     response.assertStatus(204)
     assert.lengthOf(await WebtoonTitle.query().where('webtoon_id', webtoon.id), 0)
   })
