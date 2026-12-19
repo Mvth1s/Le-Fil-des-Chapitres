@@ -15,6 +15,7 @@ const WebtoonsController = () => import('#controllers/webtoons_controller')
 const GenresController = () => import('#controllers/genres_controller')
 const UserListController = () => import('#controllers/user_list_controller')
 const StatsController = () => import('#controllers/stats_controller')
+const TagsController = () => import('#controllers/tags_controller')
 
 /*
 | Public health check (UptimeRobot, alwaysdata), outside /api so it needs
@@ -51,6 +52,11 @@ router
     router.patch('/user/list/:id/progress', [UserListController, 'updateProgress'])
     router.get('/user/list/:id/history', [UserListController, 'history'])
     router.delete('/user/list/:id', [UserListController, 'destroy'])
+
+    router.get('/user/tags', [TagsController, 'index'])
+    router.post('/user/tags', [TagsController, 'store'])
+    router.put('/user/tags/:id', [TagsController, 'update'])
+    router.delete('/user/tags/:id', [TagsController, 'destroy'])
 
     router.get('/stats', [StatsController, 'index'])
     router.get('/stats/activity', [StatsController, 'activity'])

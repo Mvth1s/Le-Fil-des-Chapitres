@@ -1,10 +1,12 @@
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
-import type { ModelAttributes } from '@adonisjs/lucid/types/model'
+import type { ModelAttributes, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
+import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
+import Tag from '#models/tag'
 import { getCurrentUser } from '#services/current_user'
 import { isNewChapterLikely } from '#services/new_chapter_likely'
 import { createUserWebtoonValidator } from '#validators/create_user_webtoon'
@@ -16,6 +18,7 @@ import {
 } from '#validators/list_reading_history'
 import WebtoonAlreadyInListException from '#exceptions/webtoon_already_in_list_exception'
 import ChaptersExceedTotalException from '#exceptions/chapters_exceed_total_exception'
+import InvalidTagIdsException from '#exceptions/invalid_tag_ids_exception'
 
 export default class UserListController {
   async index({ response }: HttpContext) {
@@ -23,6 +26,7 @@ export default class UserListController {
     const entries = await UserWebtoon.query()
       .where('userId', user.id)
       .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
+      .preload('tags', orderTagsByName)
       .orderBy('updatedAt', 'desc')
     return response.ok(await withNewChapterLikely(entries))
   }
@@ -41,6 +45,7 @@ export default class UserListController {
       .where('userId', user.id)
       .where('status', 'reading')
       .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
+      .preload('tags', orderTagsByName)
     const serialized = await withNewChapterLikely(entries)
     const likely = serialized.filter((entry) => entry.newChapterLikely)
     likely.sort(
@@ -68,18 +73,21 @@ export default class UserListController {
     const chaptersRead = payload.chaptersRead ?? 0
     assertChaptersWithinTotal(chaptersRead, webtoon)
 
-    const entry = await createWithReadingLog({
-      userId: user.id,
-      webtoonId: payload.webtoonId,
-      status: payload.status,
-      chaptersRead,
-      rating: payload.rating ?? null,
-      comment: payload.comment ?? null,
-      startedAt: payload.startedAt ? DateTime.fromJSDate(payload.startedAt) : null,
-      finishedAt: payload.finishedAt ? DateTime.fromJSDate(payload.finishedAt) : null,
-    })
+    const entry = await createWithReadingLog(
+      {
+        userId: user.id,
+        webtoonId: payload.webtoonId,
+        status: payload.status,
+        chaptersRead,
+        rating: payload.rating ?? null,
+        comment: payload.comment ?? null,
+        startedAt: payload.startedAt ? DateTime.fromJSDate(payload.startedAt) : null,
+        finishedAt: payload.finishedAt ? DateTime.fromJSDate(payload.finishedAt) : null,
+      },
+      payload.tagIds
+    )
 
-    await entry.load('webtoon')
+    await loadForResponse(entry)
     return response.created(await withNewChapterLikelyOne(entry))
   }
 
@@ -100,16 +108,20 @@ export default class UserListController {
     // reellement envoyes sont appliques (voir la meme regle dans
     // webtoons_controller.ts#update). null est une valeur envoyee : elle
     // efface le champ (d'ou !== undefined et non un test de verite).
-    const updated = await updateWithReadingLog(entry.id, {
-      ...(payload.status !== undefined && { status: payload.status }),
-      ...(payload.chaptersRead !== undefined && { chaptersRead: payload.chaptersRead }),
-      ...(payload.rating !== undefined && { rating: payload.rating }),
-      ...(payload.comment !== undefined && { comment: payload.comment }),
-      ...(payload.startedAt !== undefined && { startedAt: toDate(payload.startedAt) }),
-      ...(payload.finishedAt !== undefined && { finishedAt: toDate(payload.finishedAt) }),
-    })
+    const updated = await updateWithReadingLog(
+      entry.id,
+      {
+        ...(payload.status !== undefined && { status: payload.status }),
+        ...(payload.chaptersRead !== undefined && { chaptersRead: payload.chaptersRead }),
+        ...(payload.rating !== undefined && { rating: payload.rating }),
+        ...(payload.comment !== undefined && { comment: payload.comment }),
+        ...(payload.startedAt !== undefined && { startedAt: toDate(payload.startedAt) }),
+        ...(payload.finishedAt !== undefined && { finishedAt: toDate(payload.finishedAt) }),
+      },
+      payload.tagIds
+    )
 
-    await updated.load('webtoon')
+    await loadForResponse(updated)
     return response.ok(await withNewChapterLikelyOne(updated))
   }
 
@@ -125,7 +137,7 @@ export default class UserListController {
 
     const updated = await updateWithReadingLog(entry.id, { chaptersRead: payload.chaptersRead })
 
-    await updated.load('webtoon')
+    await loadForResponse(updated)
     return response.ok(await withNewChapterLikelyOne(updated))
   }
 
@@ -167,6 +179,40 @@ export default class UserListController {
 async function findOwnEntryOrFail(id: string) {
   const user = await getCurrentUser()
   return UserWebtoon.query().where('id', id).where('userId', user.id).firstOrFail()
+}
+
+/**
+ * Tags d'une entree tries par nom sans casse, comme GET /api/user/tags.
+ * Precharges en une requete pour toute la liste (preload Lucid : WHERE
+ * user_webtoon_id IN (...), pas une requete par entree).
+ */
+function orderTagsByName(query: ModelQueryBuilderContract<typeof Tag>) {
+  query.orderByRaw('lower(name) asc')
+}
+
+/** Relations renvoyees avec une entree seule (POST, PUT, PATCH). */
+async function loadForResponse(entry: UserWebtoon) {
+  await entry.load('webtoon')
+  await entry.load('tags', orderTagsByName)
+}
+
+/**
+ * tagIds ne doit contenir que des tags de l'utilisateur de l'entree (sinon
+ * 422, InvalidTagIdsException). Verifie dans la transaction de l'ecriture
+ * avec un verrou partage (FOR SHARE) : un tag ne peut pas etre supprime
+ * entre la verification et l'insertion des associations (qui echouerait
+ * sinon sur la cle etrangere, en 500).
+ */
+async function assertOwnTags(userId: string, tagIds: string[], trx: TransactionClientContract) {
+  if (tagIds.length === 0) return
+  const owned = await Tag.query({ client: trx })
+    .where('userId', userId)
+    .whereIn('id', tagIds)
+    .select('id')
+    .forShare()
+  if (owned.length !== tagIds.length) {
+    throw new InvalidTagIdsException()
+  }
 }
 
 /**
@@ -232,10 +278,18 @@ type UserWebtoonChanges = Partial<ModelAttributes<UserWebtoon>>
  * - aucune ligne si chapters_read ne change pas.
  */
 
-/** POST : ligne 0 -> N si l'entree est creee avec N > 0 chapitres lus. */
-async function createWithReadingLog(attributes: UserWebtoonChanges) {
+/**
+ * POST : ligne 0 -> N si l'entree est creee avec N > 0 chapitres lus.
+ * tagIds (etape 18) : associes dans la meme transaction.
+ */
+async function createWithReadingLog(
+  attributes: UserWebtoonChanges & { userId: string },
+  tagIds?: string[]
+) {
   return db.transaction(async (trx) => {
+    if (tagIds?.length) await assertOwnTags(attributes.userId, tagIds, trx)
     const entry = await UserWebtoon.create(attributes, { client: trx })
+    if (tagIds?.length) await entry.related('tags').attach(tagIds)
     if (entry.chaptersRead > 0) {
       await ReadingLog.create(
         { userWebtoonId: entry.id, chaptersBefore: 0, chaptersAfter: entry.chaptersRead },
@@ -254,20 +308,43 @@ async function createWithReadingLog(attributes: UserWebtoonChanges) {
  * "+1" paralleles pourraient journaliser 5 -> 6 deux fois.
  * $dirty.chaptersRead n'est defini que si la nouvelle valeur differe de
  * celle lue sous verrou.
+ * tagIds (etape 18) : remplacement complet des tags de l'entree (sync),
+ * undefined = inchanges, [] = aucun tag. Verifies juste apres la lecture
+ * verrouillee, avant toute ecriture ; associations ecrites en dernier. Si
+ * l'ensemble des tags change, updated_at de l'entree est mis a jour (tri
+ * par updated_at de la liste), comme pour tout autre champ modifie.
  */
-async function updateWithReadingLog(id: string, changes: UserWebtoonChanges) {
+async function updateWithReadingLog(id: string, changes: UserWebtoonChanges, tagIds?: string[]) {
   return db.transaction(async (trx) => {
     const entry = await UserWebtoon.query({ client: trx }).where('id', id).forUpdate().firstOrFail()
+    let tagsChanged = false
+    if (tagIds !== undefined) {
+      await assertOwnTags(entry.userId, tagIds, trx)
+      const current = await trx
+        .from('user_webtoon_tags')
+        .where('user_webtoon_id', entry.id)
+        .select('tag_id')
+      const currentIds = new Set(current.map((row: { tag_id: string }) => row.tag_id))
+      tagsChanged =
+        currentIds.size !== tagIds.length || tagIds.some((tagId) => !currentIds.has(tagId))
+    }
+
     const chaptersBefore = entry.chaptersRead
     entry.merge(changes)
     const hasChanged = entry.$dirty.chaptersRead !== undefined
 
+    // Seuls les tags changent : save() n'ecrirait rien (aucun champ sale),
+    // on force donc updated_at.
+    if (tagsChanged && !entry.$isDirty) entry.updatedAt = DateTime.now()
     await entry.save()
     if (hasChanged) {
       await ReadingLog.create(
         { userWebtoonId: entry.id, chaptersBefore, chaptersAfter: entry.chaptersRead },
         { client: trx }
       )
+    }
+    if (tagIds !== undefined && tagsChanged) {
+      await entry.related('tags').sync(tagIds)
     }
     return entry
   })

@@ -10,12 +10,15 @@ export interface ReadingEntryFormValues {
   comment: string
   startedAt: string
   finishedAt: string
+  // Ids des tags coches (etape 18).
+  tagIds: string[]
 }
 
 // Corps de PUT /api/user/list/:id (backend/app/validators/update_user_webtoon.ts).
 // Le formulaire envoie toujours les quatre champs facultatifs : null efface
 // la valeur cote serveur (un null deja nul est sans effet, inutile donc de
-// comparer avec la valeur initiale de l'entree).
+// comparer avec la valeur initiale de l'entree). tagIds remplace la liste
+// complete des tags de l'entree ([] = aucun).
 export interface ReadingEntryPayload {
   status: UserWebtoonStatus
   chaptersRead: number
@@ -23,6 +26,7 @@ export interface ReadingEntryPayload {
   comment: string | null
   startedAt: string | null
   finishedAt: string | null
+  tagIds: string[]
 }
 
 function isBlank(value: string | number) {
@@ -81,6 +85,7 @@ export function toReadingEntryPayload(values: ReadingEntryFormValues): ReadingEn
     comment: comment === '' ? null : comment,
     startedAt: values.startedAt === '' ? null : values.startedAt,
     finishedAt: values.finishedAt === '' ? null : values.finishedAt,
+    tagIds: [...values.tagIds],
   }
 }
 

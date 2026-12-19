@@ -46,12 +46,27 @@ function entry(opts: EntryOptions): UserWebtoon {
     createdAt: opts.createdAt ?? '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     newChapterLikely: false,
+    tags: [],
     webtoon,
   }
 }
 
+function withTagIds(entry: UserWebtoon, ids: string[]): UserWebtoon {
+  return {
+    ...entry,
+    tags: ids.map((id) => ({
+      id,
+      userId: 'u1',
+      name: id,
+      color: 'blue' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })),
+  }
+}
+
 function criteria(over: Partial<ReadingListCriteria> = {}): ReadingListCriteria {
-  return { search: '', status: '', genreId: '', minRating: null, sort: 'title', ...over }
+  return { search: '', status: '', genreId: '', tagId: '', minRating: null, sort: 'title', ...over }
 }
 
 function titles(list: UserWebtoon[]): string[] {
@@ -206,5 +221,34 @@ describe("filterAndSortReadingList : immuabilite de l'entree", () => {
     expect(list).toEqual(snapshot)
     expect(titles(list)).toEqual(['B', 'A'])
     expect(result).not.toBe(list)
+  })
+})
+
+describe('filterAndSortReadingList : tag', () => {
+  const list = () => [
+    withTagIds(entry({ title: 'A', status: 'reading' }), ['relecture']),
+    withTagIds(entry({ title: 'B', status: 'completed' }), ['relecture', 'favori']),
+    entry({ title: 'C', status: 'reading' }),
+  ]
+
+  it('ne garde que les entrees portant le tag', () => {
+    expect(titles(filterAndSortReadingList(list(), criteria({ tagId: 'favori' })))).toEqual(['B'])
+    expect(titles(filterAndSortReadingList(list(), criteria({ tagId: 'relecture' })))).toEqual([
+      'A',
+      'B',
+    ])
+  })
+
+  it('se combine aux autres filtres', () => {
+    expect(
+      titles(filterAndSortReadingList(list(), criteria({ tagId: 'relecture', status: 'reading' })))
+    ).toEqual(['A'])
+    expect(
+      titles(filterAndSortReadingList(list(), criteria({ tagId: 'relecture', search: 'b' })))
+    ).toEqual(['B'])
+  })
+
+  it("'' ne filtre pas", () => {
+    expect(titles(filterAndSortReadingList(list(), criteria({ tagId: '' })))).toEqual(['A', 'B', 'C'])
   })
 })

@@ -80,6 +80,7 @@ function demoEntryOf(webtoon: Webtoon, status: UserWebtoonStatus, chaptersRead: 
     createdAt: webtoon.createdAt,
     updatedAt: webtoon.updatedAt,
     newChapterLikely: false,
+    tags: [],
     webtoon,
   }
 }

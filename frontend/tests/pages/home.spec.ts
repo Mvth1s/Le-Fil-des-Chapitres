@@ -39,6 +39,7 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     newChapterLikely: false,
+    tags: [],
     webtoon: makeWebtoon(n),
   }
 }

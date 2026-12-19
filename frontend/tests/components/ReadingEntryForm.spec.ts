@@ -23,6 +23,7 @@ function makeEntry(
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     newChapterLikely: false,
+    tags: [],
     webtoon: {
       id: 'webtoon-1',
       title: 'Titre',
@@ -135,6 +136,7 @@ describe('ReadingEntryForm', () => {
           comment: 'Top',
           startedAt: null,
           finishedAt: null,
+          tagIds: [],
         },
       ],
     ])
@@ -161,6 +163,7 @@ describe('ReadingEntryForm', () => {
           comment: null,
           startedAt: null,
           finishedAt: null,
+          tagIds: [],
         },
       ],
     ])
@@ -235,5 +238,50 @@ describe('ReadingEntryForm', () => {
     await at(wrapper.findAll('button'), 0).trigger('click')
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('propose les tags en cases a cocher, coche ceux de l entree et emet tagIds', async () => {
+    const tag = (id: string, name: string) => ({
+      id,
+      userId: 'u1',
+      name,
+      color: 'rose' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    const favori = tag('t-1', 'Favori')
+    const relecture = tag('t-2', 'Relecture')
+    const wrapper = mountForm({ tags: [favori, relecture] }, makeEntry({ tags: [relecture] }))
+
+    const fieldset = wrapper.get('fieldset')
+    expect(fieldset.get('legend').text()).toBe('Tags')
+    const boxes = fieldset.findAll('input[type="checkbox"]')
+    expect(boxes.map((box) => box.element.closest('label')?.textContent.trim())).toEqual([
+      'Favori',
+      'Relecture',
+    ])
+    expect(boxes.map((box) => (box.element as HTMLInputElement).checked)).toEqual([false, true])
+
+    await boxes[0]!.setValue(true)
+    await boxes[1]!.setValue(false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    const payload = wrapper.emitted<[{ tagIds: string[] }]>('submit')?.[0]?.[0]
+    expect(payload?.tagIds).toEqual(['t-1'])
+  })
+
+  it('sans tag : message et lien vers la page des tags', () => {
+    const wrapper = mountForm()
+    expect(wrapper.get('fieldset').text()).toContain('Aucun tag pour le moment.')
+    expect(wrapper.find('fieldset a[href="/liste/tags"]').exists()).toBe(true)
+  })
+
+  it('affiche l erreur serveur de tagIds sous le groupe', () => {
+    const wrapper = mountForm({ errors: { tagIds: "Un des tags choisis n'existe pas." } })
+    const fieldset = wrapper.get('fieldset')
+    const describedBy = fieldset.attributes('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(wrapper.get(`[id="${describedBy!}"]`).text()).toBe("Un des tags choisis n'existe pas.")
   })
 })

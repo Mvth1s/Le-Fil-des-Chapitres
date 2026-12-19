@@ -7,11 +7,13 @@ import {
   belongsTo,
   column,
   hasMany,
+  manyToMany,
 } from '@adonisjs/lucid/orm'
-import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
+import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import User from '#models/user'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
+import Tag from '#models/tag'
 
 export const USER_WEBTOON_STATUSES = [
   'reading',
@@ -123,4 +125,13 @@ export default class UserWebtoon extends BaseModel {
   // Journal de progression (etape 14), supprime en cascade avec l'entree.
   @hasMany(() => ReadingLog)
   declare readingLogs: HasMany<typeof ReadingLog>
+
+  // Tags personnels (etape 18). Associations supprimees en cascade avec
+  // l'entree ou avec le tag.
+  @manyToMany(() => Tag, {
+    pivotTable: 'user_webtoon_tags',
+    pivotForeignKey: 'user_webtoon_id',
+    pivotRelatedForeignKey: 'tag_id',
+  })
+  declare tags: ManyToMany<typeof Tag>
 }

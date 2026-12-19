@@ -74,7 +74,7 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 
 ## 5. Schéma de base de données
 
-Sept tables, clés primaires en UUID, colonnes en `snake_case`.
+Neuf tables, clés primaires en UUID (PK composite pour les jonctions), colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
@@ -84,6 +84,8 @@ Sept tables, clés primaires en UUID, colonnes en `snake_case`.
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
 | `user_webtoons` | Liste de lecture | UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
+| `tags` | Tags personnels | `user_id` FK vers `users` en cascade, `name` (40 car. max), `color` (`primary`, `blue`, `rose`, `beige`, `accent` : clés de la charte, jamais d'hex). Index unique (`user_id`, `lower(name)`). 50 tags max par utilisateur. Donnée de l'utilisateur, pas du catalogue. |
+| `user_webtoon_tags` | Jonction tags / liste | PK composite (`user_webtoon_id`, `tag_id`), cascade des deux côtés. Rattachée à `user_webtoons`, jamais à `webtoons`. |
 | `reading_logs` | Historique de progression | Une ligne par changement de `chapters_read` (`chapters_before`, `chapters_after`, `created_at`). FK vers `user_webtoons` en cascade, jamais vers `webtoons`. |
 
 Statuts autorisés (`user_webtoons.status`) :
@@ -151,6 +153,11 @@ PUT    /api/user/list/:id
 PATCH  /api/user/list/:id/progress
 DELETE /api/user/list/:id
 GET    /api/user/list/:id/history
+
+GET    /api/user/tags
+POST   /api/user/tags
+PUT    /api/user/tags/:id
+DELETE /api/user/tags/:id
 
 GET    /api/stats
 GET    /api/stats/activity

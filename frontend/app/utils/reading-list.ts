@@ -14,6 +14,7 @@ export interface ReadingListCriteria {
   search: string
   status: UserWebtoonStatus | '' // '' = tous
   genreId: string // '' = tous
+  tagId: string // '' = tous
   minRating: number | null // null = toutes ; sinon les entrees sans note sont exclues
   sort: ReadingListSort
 }
@@ -51,6 +52,7 @@ export function filterAndSortReadingList(
     if (criteria.genreId && !entry.webtoon.genres.some((genre) => genre.id === criteria.genreId)) {
       return false
     }
+    if (criteria.tagId && !entry.tags.some((tag) => tag.id === criteria.tagId)) return false
     if (minRating !== null && (entry.rating === null || entry.rating < minRating)) return false
     return true
   })
