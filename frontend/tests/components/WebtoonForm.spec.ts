@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import WebtoonForm from '~/components/WebtoonForm.vue'
+import AppCover from '~/components/AppCover.vue'
 import type { Genre, Webtoon } from '~/types/webtoon'
 
 // $fetch (verification de doublon) : auto-import remplace, aucune requete.
@@ -57,6 +58,11 @@ beforeEach(() => {
   fetchMock.mockReset()
   fetchMock.mockResolvedValue([])
 })
+
+// Chaque formulaire est demonte apres son test : sans cela, une saisie
+// faite en temps reel laisse une minuterie de verification de doublon
+// (300 ms) qui appelait $fetch pendant un test suivant (test instable).
+enableAutoUnmount(afterEach)
 
 afterEach(() => {
   vi.useRealTimers()
@@ -130,6 +136,8 @@ describe('WebtoonForm : soumission', () => {
           genreIds: ['genre-romance'],
           alternativeTitles: [],
         },
+        // Couverture (roadmap etape 21) : rien a envoyer ni a retirer.
+        { file: null, remove: false },
       ],
     ])
   })
@@ -451,5 +459,174 @@ describe('WebtoonForm : alerte de doublon', () => {
     await typeTitle(wrapper, '')
     expect(fetchMock).not.toHaveBeenCalled()
     expect(alert(wrapper).exists()).toBe(false)
+  })
+})
+
+// --- Couverture envoyee (roadmap etape 21) ---
+
+const LOCAL_COVER = '/api/covers/0b6f2a52-1c1e-4f53-9d55-5b1c7a8e2f10.webp'
+
+// Source transmise a l'apercu. Pas l'<img> : happy-dom ne charge pas les
+// images, AppCover bascule alors sur la couverture generee.
+function previewProp(wrapper: VueWrapper) {
+  return wrapper.getComponent(AppCover).props('src') as string | null | undefined
+}
+
+function coverModeRadio(wrapper: VueWrapper, mode: 'url' | 'file') {
+  return wrapper.get(`input[type="radio"][value="${mode}"]`)
+}
+
+function fileInput(wrapper: VueWrapper) {
+  return wrapper.get('input[type="file"]')
+}
+
+// happy-dom : input.files n'est pas modifiable par setValue, on le
+// redefinit avant de declencher "change".
+async function chooseFile(wrapper: VueWrapper, file: File) {
+  const input = fileInput(wrapper)
+  Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+  await input.trigger('change')
+  await flushPromises()
+}
+
+function imageFile(size = 1024, type = 'image/png', name = 'couverture.png') {
+  return new File([new Uint8Array(size)], name, { type })
+}
+
+describe('WebtoonForm : couverture par fichier', () => {
+  it('mode URL par defaut, choix accessible par boutons radio', () => {
+    const wrapper = mountForm()
+    expect((coverModeRadio(wrapper, 'url').element as HTMLInputElement).checked).toBe(true)
+    expect(wrapper.find('input[type="file"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Couverture')
+  })
+
+  it('mode fichier : selecteur etiquete, formats acceptes, aide liee', async () => {
+    const wrapper = mountForm()
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    const input = fileInput(wrapper)
+    const label = wrapper.get(`label[for="${input.attributes('id') ?? ''}"]`)
+    expect(label.text()).toBe('Image de couverture')
+    expect(input.attributes('accept')).toBe(COVER_ACCEPT)
+    const hintId = input.attributes('aria-describedby')!
+    expect(wrapper.get(`[id="${hintId}"]`).text()).toContain('4 Mo')
+  })
+
+  it('fichier valide : apercu et emission du fichier, sans coverUrl', async () => {
+    const wrapper = mountForm()
+    await inputs(wrapper)[0]!.setValue('Titre')
+    await inputs(wrapper)[1]!.setValue('Auteur')
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    const file = imageFile()
+    await chooseFile(wrapper, file)
+    await vi.waitFor(() => {
+      expect(previewProp(wrapper)).toMatch(/^data:image\/png;base64,/)
+    })
+
+    await wrapper.get('form').trigger('submit')
+    const [payload, cover] = wrapper.emitted('submit')![0] as [
+      { coverUrl?: string },
+      { file: File | null; remove: boolean },
+    ]
+    expect(payload.coverUrl).toBeUndefined()
+    // Le File lui-meme (pas un proxy reactif) : FormData.append l'exige.
+    expect(cover.file).toBe(file)
+    expect(cover.remove).toBe(false)
+  })
+
+  it('changer de mode oublie le fichier choisi et son apercu', async () => {
+    const wrapper = mountForm()
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    await chooseFile(wrapper, imageFile())
+    await vi.waitFor(() => {
+      expect(previewProp(wrapper)).toMatch(/^data:image\/png;base64,/)
+    })
+
+    await coverModeRadio(wrapper, 'url').setValue(true)
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    expect(previewProp(wrapper)).toBeNull()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Retirer le fichier choisi')).toBe(
+      false
+    )
+
+    await wrapper.get('form').trigger('submit')
+    expect((wrapper.emitted('submit')![0] as unknown[])[1]).toEqual({ file: null, remove: false })
+  })
+
+  it('changer de mode efface aussi le message d erreur du fichier', async () => {
+    const wrapper = mountForm()
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    await chooseFile(wrapper, imageFile(COVER_MAX_BYTES + 1))
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    await coverModeRadio(wrapper, 'url').setValue(true)
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('fichier trop lourd : message clair, rien a envoyer', async () => {
+    const wrapper = mountForm()
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    await chooseFile(wrapper, imageFile(COVER_MAX_BYTES + 1))
+    const alert = wrapper.get('[role="alert"]')
+    expect(alert.text()).toContain('4 Mo')
+    expect(fileInput(wrapper).attributes('aria-invalid')).toBe('true')
+    expect(fileInput(wrapper).attributes('aria-describedby')).toContain(alert.attributes('id'))
+
+    await wrapper.get('form').trigger('submit')
+    expect((wrapper.emitted('submit')![0] as unknown[])[1]).toEqual({ file: null, remove: false })
+  })
+
+  it('fichier non image : refuse cote client', async () => {
+    const wrapper = mountForm()
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    await chooseFile(wrapper, imageFile(10, 'text/plain', 'notes.txt'))
+    expect(wrapper.get('[role="alert"]').text()).toContain("n'est pas une image")
+  })
+
+  it('erreur du serveur (prop errors.cover) affichee sous le selecteur', async () => {
+    const wrapper = mountForm({ errors: { cover: 'Ce fichier dépasse la taille maximale (4 Mo).' } })
+    await coverModeRadio(wrapper, 'file').setValue(true)
+    expect(wrapper.get('[role="alert"]').text()).toBe(
+      'Ce fichier dépasse la taille maximale (4 Mo).'
+    )
+  })
+
+  it('couverture deja envoyee : mode fichier, apercu du chemin local, champ URL vide', async () => {
+    const wrapper = mountForm({ initialValue: { ...EXISTING, coverUrl: LOCAL_COVER } })
+    expect((coverModeRadio(wrapper, 'file').element as HTMLInputElement).checked).toBe(true)
+    expect(previewProp(wrapper)).toBe(LOCAL_COVER)
+
+    await coverModeRadio(wrapper, 'url').setValue(true)
+    expect((coverInput(wrapper).element as HTMLInputElement).value).toBe('')
+    // Champ vide : la couverture envoyee reste affichee (rien ne change).
+    expect(previewProp(wrapper)).toBe(LOCAL_COVER)
+  })
+
+  it('couverture envoyee : la case "Retirer" demande le retrait', async () => {
+    const wrapper = mountForm({ initialValue: { ...EXISTING, coverUrl: LOCAL_COVER } })
+    const checkbox = wrapper
+      .findAll('label.webtoon-form__remove-cover input[type="checkbox"]')
+      .at(0)!
+    await checkbox.setValue(true)
+    expect(previewProp(wrapper)).toBeNull()
+
+    await wrapper.get('form').trigger('submit')
+    const [payload, cover] = wrapper.emitted('submit')![0] as [
+      { coverUrl?: string },
+      { file: File | null; remove: boolean },
+    ]
+    expect(payload.coverUrl).toBeUndefined()
+    expect(cover).toEqual({ file: null, remove: true })
+  })
+
+  it('URL externe existante : reste en mode URL, renvoyee telle quelle', async () => {
+    const wrapper = mountForm({
+      initialValue: { ...EXISTING, coverUrl: 'https://exemple.test/c.jpg' },
+    })
+    expect((coverModeRadio(wrapper, 'url').element as HTMLInputElement).checked).toBe(true)
+    await wrapper.get('form').trigger('submit')
+    const [payload] = wrapper.emitted('submit')![0] as [{ coverUrl?: string }]
+    expect(payload.coverUrl).toBe('https://exemple.test/c.jpg')
   })
 })

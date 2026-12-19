@@ -8,6 +8,7 @@ import {
   type ReleaseFrequency,
   type TitleLanguage,
   type Webtoon,
+  type WebtoonCoverChange,
   type WebtoonFormPayload,
 } from '~/types/webtoon'
 
@@ -27,13 +28,81 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  submit: [payload: WebtoonFormPayload]
+  // cover : fichier a envoyer ou couverture a retirer, traite par la page
+  // apres l'enregistrement du webtoon (roadmap etape 21).
+  submit: [payload: WebtoonFormPayload, cover: WebtoonCoverChange]
 }>()
 
 const title = ref(props.initialValue?.title ?? '')
 const author = ref(props.initialValue?.author ?? '')
 const description = ref(props.initialValue?.description ?? '')
-const coverUrl = ref(props.initialValue?.coverUrl ?? '')
+// Couverture (roadmap etape 21) : URL externe OU fichier envoye. Une
+// couverture deja envoyee (chemin local /api/covers/...) n'apparait pas
+// dans le champ URL : le formulaire s'ouvre alors en mode fichier.
+const initialCoverUrl = props.initialValue?.coverUrl ?? null
+const hasLocalCover = isLocalCoverUrl(initialCoverUrl)
+const coverUrl = ref(hasLocalCover ? '' : (initialCoverUrl ?? ''))
+const coverMode = ref<'url' | 'file'>(hasLocalCover ? 'file' : 'url')
+// shallowRef : ref() envelopperait le File dans un proxy reactif, que
+// FormData.append refuse (ce n'est plus un Blob) et qui fausse ===.
+const coverFile = shallowRef<File | null>(null)
+// Apercu du fichier choisi en URL data: (deja autorisee par la CSP img-src).
+const coverFilePreview = ref<string | null>(null)
+const coverFileMessage = ref('')
+const removeLocalCover = ref(false)
+const coverFileInput = ref<HTMLInputElement | null>(null)
+const coverFieldId = useId()
+const coverAccept = COVER_ACCEPT
+
+function resetCoverFile() {
+  coverFile.value = null
+  coverFilePreview.value = null
+  if (coverFileInput.value) coverFileInput.value.value = ''
+}
+
+function onCoverFileChange(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0] ?? null
+  coverFilePreview.value = null
+  if (!file) {
+    coverFile.value = null
+    coverFileMessage.value = ''
+    return
+  }
+  const message = coverFileError(file)
+  if (message) {
+    resetCoverFile()
+    coverFileMessage.value = message
+    return
+  }
+  coverFileMessage.value = ''
+  coverFile.value = file
+  removeLocalCover.value = false
+  const reader = new FileReader()
+  reader.onload = () => {
+    // Un autre fichier a pu etre choisi pendant la lecture : on l'ignore.
+    if (coverFile.value === file && typeof reader.result === 'string') {
+      coverFilePreview.value = reader.result
+    }
+  }
+  reader.readAsDataURL(file)
+}
+
+// Retire le fichier choisi : le focus revient sur le selecteur.
+function clearCoverFile() {
+  resetCoverFile()
+  coverFileMessage.value = ''
+  coverFileInput.value?.focus()
+}
+
+const coverFileErrorText = computed(() => coverFileMessage.value || props.errors.cover || '')
+
+// Changement URL / fichier : le fichier choisi (et son message) est oublie.
+// Sinon, revenir en mode fichier enverrait un fichier que le selecteur,
+// recree vide par le v-if, n'affiche plus.
+watch(coverMode, () => {
+  resetCoverFile()
+  coverFileMessage.value = ''
+})
 // string | number : AppInput type="number" renvoie un Number via v-model
 // (voir AppInput.vue), meme si le champ demarre vide (string).
 const chaptersTotal = ref<string | number>(
@@ -137,23 +206,32 @@ function toggleGenre(genreId: string) {
 // avertissement non bloquant s'affiche (le backend accepte quand meme http).
 const debouncedCoverUrl = useDebouncedRef(coverUrl, 300)
 const previewSrc = computed(() => {
+  const currentLocalCover = hasLocalCover && !removeLocalCover.value ? initialCoverUrl : null
+  if (coverMode.value === 'file') return coverFilePreview.value ?? currentLocalCover
   const value = debouncedCoverUrl.value.trim()
+  // Champ URL vide : rien ne change a l'enregistrement, la couverture
+  // envoyee reste affichee.
+  if (value === '') return currentLocalCover
   try {
     return new URL(value).protocol === 'https:' ? value : null
   } catch {
     return null
   }
 })
-const isHttpCover = computed(() => /^http:\/\//i.test(debouncedCoverUrl.value.trim()))
+const isHttpCover = computed(
+  () => coverMode.value === 'url' && /^http:\/\//i.test(debouncedCoverUrl.value.trim())
+)
 
 function handleSubmit() {
   const filledRows = alternativeTitles.value.filter((row) => row.title.trim() !== '')
   submittedRowKeys.value = filledRows.map((row) => row.key)
-  emit('submit', {
+  const urlMode = coverMode.value === 'url'
+  const payload: WebtoonFormPayload = {
     title: title.value,
     author: author.value,
     description: description.value.trim() === '' ? undefined : description.value.trim(),
-    coverUrl: coverUrl.value.trim() === '' ? undefined : coverUrl.value.trim(),
+    // Mode fichier : coverUrl absent, la couverture est envoyee a part.
+    coverUrl: !urlMode || coverUrl.value.trim() === '' ? undefined : coverUrl.value.trim(),
     chaptersTotal:
       String(chaptersTotal.value).trim() === '' ? undefined : Number(chaptersTotal.value),
     link: link.value.trim() === '' ? undefined : link.value.trim(),
@@ -165,6 +243,10 @@ function handleSubmit() {
       title: row.title.trim(),
       language: row.language,
     })),
+  }
+  emit('submit', payload, {
+    file: urlMode ? null : coverFile.value,
+    remove: !urlMode && !coverFile.value && hasLocalCover && removeLocalCover.value,
   })
 }
 </script>
@@ -211,14 +293,66 @@ function handleSubmit() {
         </p>
       </div>
 
-      <AppInput
-        v-model="coverUrl"
-        label="URL de la couverture"
-        type="url"
-        placeholder="https://..."
-        hint="Adresse https d'une image (jpg, png, webp). Laisse vide pour une couverture générée."
-        :error="errors.coverUrl"
-      />
+      <fieldset class="webtoon-form__field webtoon-form__fieldset">
+        <legend class="webtoon-form__label">Couverture</legend>
+        <div class="webtoon-form__choices">
+          <label class="webtoon-form__choice">
+            <input v-model="coverMode" type="radio" :name="`${coverFieldId}-mode`" value="url">
+            Adresse web
+          </label>
+          <label class="webtoon-form__choice">
+            <input v-model="coverMode" type="radio" :name="`${coverFieldId}-mode`" value="file">
+            Fichier
+          </label>
+        </div>
+        <AppInput
+          v-if="coverMode === 'url'"
+          v-model="coverUrl"
+          label="URL de la couverture"
+          type="url"
+          placeholder="https://..."
+          hint="Adresse https d'une image (jpg, png, webp). Laisse vide pour une couverture générée."
+          :error="errors.coverUrl"
+        />
+        <div v-else class="webtoon-form__field">
+          <label :for="`${coverFieldId}-file`" class="webtoon-form__label">Image de couverture</label>
+          <input
+            :id="`${coverFieldId}-file`"
+            ref="coverFileInput"
+            type="file"
+            :accept="coverAccept"
+            class="webtoon-form__file"
+            :aria-invalid="!!coverFileErrorText"
+            :aria-describedby="
+              coverFileErrorText
+                ? `${coverFieldId}-hint ${coverFieldId}-error`
+                : `${coverFieldId}-hint`
+            "
+            @change="onCoverFileChange"
+          >
+          <p :id="`${coverFieldId}-hint`" class="webtoon-form__hint">
+            JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus. L'image est convertie en WebP
+            (600 px de large) à l'enregistrement.
+          </p>
+          <p
+            v-if="coverFileErrorText"
+            :id="`${coverFieldId}-error`"
+            class="webtoon-form__error"
+            role="alert"
+          >
+            {{ coverFileErrorText }}
+          </p>
+          <div v-if="coverFile">
+            <AppButton variant="ghost" size="sm" @click="clearCoverFile">
+              Retirer le fichier choisi
+            </AppButton>
+          </div>
+          <label v-else-if="hasLocalCover" class="webtoon-form__choice webtoon-form__remove-cover">
+            <input v-model="removeLocalCover" type="checkbox">
+            Retirer la couverture envoyée
+          </label>
+        </div>
+      </fieldset>
       <AppInput
         v-model="chaptersTotal"
         label="Nombre de chapitres"
@@ -481,7 +615,8 @@ function handleSubmit() {
 
 /* Puce de genre (.chip du catalogue) contenant une vraie case a cocher :
    etat coche = fond dore + gras + case cochee (pas la couleur seule). */
-.webtoon-form__genre {
+.webtoon-form__genre,
+.webtoon-form__choice {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -498,22 +633,73 @@ function handleSubmit() {
     background-color 120ms ease;
 }
 
-.webtoon-form__genre:hover {
+.webtoon-form__genre:hover,
+.webtoon-form__choice:hover {
   border-color: var(--color-accent-shade);
 }
 
-.webtoon-form__genre:has(input:checked) {
+.webtoon-form__genre:has(input:checked),
+.webtoon-form__choice:has(input:checked) {
   background-color: var(--color-accent);
   border-color: var(--color-accent-shade);
   color: var(--color-on-accent);
   font-weight: 700;
 }
 
-.webtoon-form__genre input {
+.webtoon-form__genre input,
+.webtoon-form__choice input {
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: var(--color-focus);
+}
+
+/* Choix URL / fichier : memes puces que les genres (radio natif visible). */
+.webtoon-form__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.webtoon-form__remove-cover {
+  align-self: flex-start;
+}
+
+/* Selecteur de fichier natif (accessible clavier et lecteur d'ecran), bouton
+   aux couleurs de la charte. */
+.webtoon-form__file {
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--color-text);
+  max-width: 100%;
+}
+
+.webtoon-form__file::file-selector-button {
+  margin-right: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-primary-shade);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.webtoon-form__file::file-selector-button:hover {
+  background-color: var(--color-primary-tint);
+}
+
+.webtoon-form__file:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.webtoon-form__file[aria-invalid='true']::file-selector-button {
+  border-color: var(--color-rose-shade);
 }
 
 .webtoon-form__preview {
