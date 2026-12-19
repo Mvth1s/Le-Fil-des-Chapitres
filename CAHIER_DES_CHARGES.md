@@ -134,13 +134,14 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Genres (optionnel, sélection multiple parmi une liste prédéfinie + possibilité d'en créer)
 - Nombre total de chapitres (optionnel, modifiable ultérieurement)
 - Lien de lecture (optionnel)
-- Image de couverture (optionnel, URL ou upload)
+- Image de couverture (optionnel) : URL `https` externe, ou fichier envoyé depuis l'appareil (JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus), converti en WebP
 - Description / Synopsis (optionnel)
 - Statut de publication (par défaut `En cours de parution`), jour et fréquence de parution (optionnels)
 
 **Règles métier :**
 - Le titre doit être unique dans le catalogue
 - Au moins un champ (titre) doit être renseigné pour créer l'entrée
+- Couverture envoyée (étape 21) : le type est contrôlé sur le contenu du fichier, pas sur son extension (un fichier texte renommé en `.jpg` est refusé). L'image est convertie en WebP, 600 px de large au plus (1 200 px de haut), sans agrandissement ni métadonnées, pour environ 100 Ko. À la création, le fichier part après l'enregistrement du webtoon ; si son envoi échoue, le webtoon est gardé et la couverture se renvoie depuis la page de modification. Une nouvelle couverture remplace et supprime l'ancienne.
 
 ---
 
@@ -277,6 +278,7 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Import d'un export JSON en deux temps : aperçu des ajouts, mises à jour, titres inchangés, conflits et erreurs, puis confirmation
 - En cas de titre déjà présent dans la liste, la progression la plus avancée est gardée
 - Rien n'est modifié si une seule entrée est en erreur ; un second import du même fichier ne change rien
+- Les couvertures envoyées (fichiers) ne sont pas dans l'export : seul leur chemin y figure, ignoré à l'import (avertissement). Les URL externes sont exportées et réimportées
 
 ---
 
@@ -422,7 +424,7 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 | `title` | VARCHAR(255) | NOT NULL, UNIQUE | Titre du webtoon |
 | `author` | VARCHAR(255) | NOT NULL | Nom de l'auteur |
 | `description` | TEXT | NULLABLE | Synopsis ou description |
-| `cover_url` | VARCHAR(500) | NULLABLE | URL de l'image de couverture |
+| `cover_url` | VARCHAR(500) | NULLABLE | URL `https` externe, ou chemin d'une couverture envoyée (`/api/covers/<uuid>.webp`) |
 | `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres ; pour une série non terminée, chapitres parus connus (mis à jour à la main, informatif, dépassable par la progression) ou NULL |
 | `link` | VARCHAR(500) | NULLABLE | Lien vers la plateforme de lecture |
 | `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre (anti-doublon), remplie par le modèle |
@@ -621,7 +623,7 @@ Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à 
 
 ### Couvertures générées
 
-Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dégradés sont construits sur les teintes de la charte (sauge, bleu, rose, beige, quatre mélanges et un dégradé nuit dorée). Le choix est déterministe : un hash de l'identifiant du webtoon donne toujours le même dégradé. `cover_url` n'accepte que des URL externes.
+Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dégradés sont construits sur les teintes de la charte (sauge, bleu, rose, beige, quatre mélanges et un dégradé nuit dorée). Le choix est déterministe : un hash de l'identifiant du webtoon donne toujours le même dégradé. `cover_url` contient une URL `https` externe ou le chemin d'une couverture envoyée (étape 21), affichés de la même façon.
 
 ### Typographie
 
@@ -683,6 +685,22 @@ Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 - Violation d'unicité levée par PostgreSQL (code `23505`, requêtes concurrentes qui passent toutes deux le validator) : traduite en `422` au même format que les erreurs VineJS (`rule: database.unique`, champ `title` ou `alternativeTitles`), jamais en `500`.
 - Rythme de parution : `GET` renvoie `publicationStatus`, `releaseDay` et `releaseFrequency`. `POST` et `PUT` les acceptent, tous optionnels (`POST` : `ongoing`, `null`, `null` par défaut ; `PUT` : absent = inchangé). `releaseDay` (entier de 0 = lundi à 6 = dimanche) et `releaseFrequency` acceptent `null` pour effacer ; `publicationStatus: null` est traité comme absent. `422` pour une valeur hors liste, un jour hors 0 à 6 ou décimal.
 - `check-duplicate` : égal = mêmes formes normalisées ; proche = l'une contient l'autre, la plus courte faisant au moins 4 caractères. Réponse : `[{ id, title, matchedTitle }]` (`matchedTitle` : titre principal ou alternatif qui correspond), égalités d'abord puis par titre. `422` si `title` est absent ou si `excludeId` n'est pas un UUID.
+
+#### Couvertures (étape 21)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/webtoons/:id/cover` | Envoyer une couverture (multipart, champ `cover`), `200` avec le webtoon |
+| `DELETE` | `/api/webtoons/:id/cover` | Retirer la couverture (`cover_url` à NULL, fichier local supprimé), `204` |
+| `GET` | `/api/covers/:file` | Contenu d'une couverture envoyée (`image/webp`) |
+
+Règles de contrat des couvertures :
+
+- `POST .../cover` : `404` si le webtoon est inconnu ou en corbeille ; `413` au-delà de 4 Mo (sous le plafond de 4,5 Mo que Vercel impose au corps des requêtes) ; `422` si le champ `cover` manque, si le contenu n'est pas une image JPEG, PNG, WebP, GIF ou AVIF (contrôle par le contenu, extension et `Content-Type` ignorés) ou s'il dépasse 16 mégapixels (SVG et document balisé refusés dès les premiers octets). Une seule conversion à la fois (file d'attente en mémoire, 256 Mo de RAM). Conversion en WebP (600 px de large au plus, 1 200 px de haut, sans agrandissement, orientation EXIF appliquée puis métadonnées retirées, qualité réduite par paliers pour viser 100 Ko), nom `<uuid>.webp`, écriture atomique dans `COVERS_DIR`. `cover_url` devient `/api/covers/<uuid>.webp` ; l'ancien fichier local est supprimé après la validation en base ; si la mise à jour en base échoue, le nouveau fichier est supprimé.
+- `DELETE .../cover` : idempotent (`204` même sans couverture) ; `404` si le webtoon est inconnu ou en corbeille.
+- `GET /api/covers/:file` : nom contraint à `<uuid>.webp` (sinon `404`, aucune traversée de chemin), `404` si le fichier n'existe pas. En-têtes `Content-Type: image/webp`, `Cache-Control: public, max-age=31536000, immutable` (réécrit en `private` par le proxy Nitro, derrière la Basic Auth) et `X-Content-Type-Options: nosniff`.
+- `coverUrl` en `POST /api/webtoons` : URL `https` uniquement. En `PUT` : URL `https`, ou le chemin local **actuel** du webtoon (lu sous verrou de ligne dans la transaction) renvoyé tel quel (`422`, règle `localCover`, pour tout autre chemin local). Remplacer une couverture locale par une URL externe supprime le fichier.
+- Mise en corbeille : le fichier est gardé (restauration). Suppression définitive (`DELETE /api/trash/:id` ou purge après 30 jours) : le fichier est supprimé.
 
 #### Corbeille
 
@@ -801,6 +819,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - Les variables sensibles sont stockées dans un fichier **`.env`** non versionné, présent dans le `.gitignore`
 - Trois comptes PostgreSQL distincts : `_owner` (migrations, GRANT, bootstrap ; mot de passe uniquement dans l'environnement GitHub `production`), `_app` (DML seul, utilisé par le backend), `_ro` (lecture seule, consultation et sauvegardes)
 - Instance publique protégée : proxy Nitro, HTTP Basic Auth sur le frontend, en-tête `X-Api-Key` exigé par le backend en production (voir section 7)
+- Envoi de couvertures : seule route multipart, 4 Mo au plus, type contrôlé sur le contenu, limite de pixels, conversion systématique en WebP sous un nom généré, fichiers servis uniquement par un nom `<uuid>.webp`
 - En-têtes de sécurité HTTP et CORS en liste blanche
 - `npm audit` et gitleaks bloquants en CI, dependabot activé
 - Les entrées utilisateur sont **validées et assainies** côté serveur avant traitement

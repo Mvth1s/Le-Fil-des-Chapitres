@@ -7,6 +7,7 @@ import type { UserWebtoonStatus } from '#models/user_webtoon'
 import type { PublicationStatus } from '#models/webtoon'
 import { TAG_COLORS, TAGS_PER_USER_LIMIT, type TagColor } from '#models/tag'
 import { normalizeTitle } from '#services/title_normalizer'
+import { isLocalCoverUrl } from '#services/cover_storage'
 import type { importDataValidator } from '#validators/import_data'
 
 /*
@@ -354,6 +355,14 @@ export async function planImport(
           if (id) genreIds.push(id)
           else warnings.push(`Genre inconnu ignoré : ${slug}.`)
         }
+        // Couverture envoyee (roadmap etape 21) : l'image n'est pas dans
+        // l'export, le chemin local ne designe aucun fichier de cette
+        // instance (ou celui d'un autre webtoon). Il est ignore (null).
+        if (isLocalCoverUrl(entry.webtoon.coverUrl)) {
+          warnings.push(
+            "Couverture envoyée non incluse dans l'export : ignorée, à renvoyer depuis la fiche."
+          )
+        }
         newWebtoon = { id: randomUUID(), genreIds }
       }
       if (resolution === 'restore' && target) restoreIds.add(target.id)
@@ -503,7 +512,8 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
         normalized_title: normalizeTitle(webtoon.title),
         author: webtoon.author,
         description: webtoon.description ?? null,
-        cover_url: webtoon.coverUrl ?? null,
+        // Chemin local ignore (voir planImport) : seule une URL externe est gardee.
+        cover_url: isLocalCoverUrl(webtoon.coverUrl) ? null : (webtoon.coverUrl ?? null),
         chapters_total: webtoon.chaptersTotal ?? null,
         link: webtoon.link ?? null,
         publication_status: webtoon.publicationStatus ?? 'ongoing',

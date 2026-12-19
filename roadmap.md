@@ -44,7 +44,7 @@
 | 18 | Tags personnalisés | `feature/custom-tags` | [x] |
 | 19 | Corbeille (suppression douce) | `feature/soft-delete` | [x] |
 | 20 | Import / export JSON et CSV | `feature/import-export` | [x] |
-| 21 | Upload des couvertures | `feature/cover-upload` | [ ] |
+| 21 | Upload des couvertures | `feature/cover-upload` | [x] |
 | 22 | Mode clair / sombre | `style/theme-switch` | [ ] |
 | 23 | Application installable (PWA) | `feature/pwa` | [ ] |
 
@@ -480,6 +480,21 @@ Terminé quand :
 - Une couverture envoyée survit à un nouveau déploiement.
 - Un fichier non image renommé en `.jpg` est refusé (422).
 - L'espace disque utilisé est vérifié dans l'interface alwaysdata après les tests.
+
+Décisions prises (validées par Mvth1s) :
+- Règle de `CLAUDE.md` section 11 remplacée : couvertures en WebP dans le dossier
+  partagé, budget ~100 Ko, non couvertes par l'export.
+- `sharp` 0.35.6 (version exacte, binaire précompilé linux-x64 glibc). Stockage dans
+  `<APP_DIR>/shared/covers`, pointé par la variable `COVERS_DIR` du site (pas de lien
+  symbolique). Nettoyage : release en service, précédente et 3 plus récentes gardées.
+- Import d'un chemin local exporté : accepté puis ignoré (`coverUrl` à null,
+  avertissement), voir `docs/FORMAT_EXPORT.md`.
+
+> **Statut.** Code, tests (Japa, Vitest, Playwright) et documentation faits ; le
+> refus du faux `.jpg` (422) est couvert par les tests. **Restent à faire par
+> Mvth1s** : ajouter `COVERS_DIR` sur le site alwaysdata avant la mise en production,
+> puis vérifier sur alwaysdata qu'une couverture envoyée survit à un nouveau
+> déploiement et contrôler l'espace disque utilisé (`docs/DEPLOIEMENT.md`, section 4.4).
 
 ---
 

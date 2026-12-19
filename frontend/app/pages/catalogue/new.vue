@@ -1,25 +1,50 @@
 <script setup lang="ts">
-import type { Genre, WebtoonFormPayload } from '~/types/webtoon'
+import type { Genre, WebtoonCoverChange, WebtoonFormPayload } from '~/types/webtoon'
 
 const apiBase = useApiBase()
 const router = useRouter()
+const toast = useToast()
+const { uploadCover } = useCoverUpload()
 const errors = ref<Record<string, string>>({})
 const submitting = ref(false)
+const uploading = ref(false)
+const submitLabel = computed(() =>
+  uploading.value ? 'Envoi de la couverture...' : 'Ajouter au catalogue'
+)
 
 const { data: genres } = await useFetch<Genre[]>(`${apiBase}/genres`, { key: 'genres' })
 
-async function handleSubmit(payload: WebtoonFormPayload) {
+// La couverture envoyee a besoin de l'id du webtoon : elle part APRES la
+// creation (roadmap etape 21). Si son envoi echoue, le webtoon existe deja :
+// on va sur sa fiche avec un message, la couverture se renvoie depuis la
+// page de modification.
+async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChange) {
   errors.value = {}
   submitting.value = true
   try {
-    const webtoon = await $fetch<{ id: string }>(`${apiBase}/webtoons`, {
-      method: 'POST',
-      body: payload,
-    })
+    let webtoon: { id: string }
+    try {
+      webtoon = await $fetch<{ id: string }>(`${apiBase}/webtoons`, {
+        method: 'POST',
+        body: payload,
+      })
+    } catch (error) {
+      errors.value = extractValidationErrors(error)
+      return
+    }
+    if (cover.file) {
+      uploading.value = true
+      try {
+        await uploadCover(webtoon.id, cover.file)
+      } catch (error) {
+        toast.error(
+          `Webtoon ajouté, mais la couverture n'a pas été envoyée : ${coverUploadErrorMessage(error)} Tu peux la renvoyer depuis « Modifier ».`
+        )
+      }
+    }
     await router.push(`/catalogue/${webtoon.id}`)
-  } catch (error) {
-    errors.value = extractValidationErrors(error)
   } finally {
+    uploading.value = false
     submitting.value = false
   }
 }
@@ -35,7 +60,7 @@ async function handleSubmit(payload: WebtoonFormPayload) {
     />
     <WebtoonForm
       :genres="genres ?? []"
-      submit-label="Ajouter au catalogue"
+      :submit-label="submitLabel"
       :errors="errors"
       :submitting="submitting"
       @submit="handleSubmit"

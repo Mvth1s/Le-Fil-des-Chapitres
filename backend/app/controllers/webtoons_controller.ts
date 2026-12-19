@@ -6,12 +6,14 @@ import Genre from '#models/genre'
 import type { WebtoonTitleLanguage } from '#models/webtoon_title'
 import GenreNotFoundException from '#exceptions/genre_not_found_exception'
 import RestoreTitleTakenException from '#exceptions/restore_title_taken_exception'
+import LocalCoverNotAllowedException from '#exceptions/local_cover_not_allowed_exception'
 import { createWebtoonValidator } from '#validators/create_webtoon'
 import { updateWebtoonValidator } from '#validators/update_webtoon'
 import { checkDuplicateWebtoonValidator } from '#validators/check_duplicate_webtoon'
 import { findPossibleDuplicates } from '#services/duplicate_finder'
 import { normalizeTitle } from '#services/title_normalizer'
 import { uniqueViolationErrors } from '#services/unique_violation'
+import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 
 export default class WebtoonsController {
@@ -95,8 +97,8 @@ export default class WebtoonsController {
 
   async update({ params, request, response }: HttpContext) {
     // Un webtoon en corbeille n'est pas modifiable (404) : il faut d'abord
-    // le restaurer.
-    const webtoon = await findActiveOrFail(params.id)
+    // le restaurer. Verifie aussi avant la validation (qui interroge la base).
+    await findActiveOrFail(params.id)
 
     const payload = await request.validateUsing(updateWebtoonValidator, {
       meta: { webtoonId: params.id },
@@ -111,7 +113,7 @@ export default class WebtoonsController {
     // Les autres champs sont optionnels : seuls ceux reellement envoyes
     // sont appliques, pour ne pas ecraser silencieusement une valeur
     // existante par null quand le payload ne les mentionne pas.
-    webtoon.merge({
+    const changes = {
       title: fields.title,
       author: fields.author,
       ...(fields.description !== undefined && { description: fields.description }),
@@ -123,34 +125,60 @@ export default class WebtoonsController {
       }),
       ...(fields.releaseDay !== undefined && { releaseDay: fields.releaseDay }),
       ...(fields.releaseFrequency !== undefined && { releaseFrequency: fields.releaseFrequency }),
-    })
+    }
 
+    let webtoon: Webtoon
+    let previousCoverUrl: string | null = null
     try {
-      await db.transaction(async (trx) => {
-        webtoon.useTransaction(trx)
-        await webtoon.save()
+      webtoon = await db.transaction(async (trx) => {
+        // Ligne verrouillee (meme verrou que l'envoi de couverture,
+        // CoversController#store) : la couverture actuelle est lue ici, un
+        // envoi simultane passe avant ou apres, jamais au milieu. 404 si le
+        // webtoon est parti en corbeille entre-temps.
+        const locked = await Webtoon.query({ client: trx })
+          .apply((scopes) => scopes.active())
+          .where('id', params.id)
+          .forUpdate()
+          .firstOrFail()
+        previousCoverUrl = locked.coverUrl
+
+        // Couverture envoyee (roadmap etape 21) : le chemin local n'est
+        // accepte que s'il est deja celui du webtoon (formulaire renvoye tel
+        // quel). Une nouvelle couverture locale passe par
+        // POST /api/webtoons/:id/cover.
+        if (isLocalCoverUrl(fields.coverUrl) && fields.coverUrl !== previousCoverUrl) {
+          throw new LocalCoverNotAllowedException()
+        }
+
+        locked.merge(changes)
+        await locked.save()
 
         // genreIds absent du payload : on ne touche pas aux genres existants.
         // genreIds present (meme vide) : on remplace l'association complete.
         if (genreIds !== undefined) {
-          await webtoon.related('genres').sync(genreIds)
+          await locked.related('genres').sync(genreIds)
         }
 
         // Meme convention pour alternativeTitles : absent = inchange, present
         // (meme vide) = remplacement complet de la liste.
         if (alternativeTitles !== undefined) {
-          await webtoon.related('alternativeTitles').query().delete()
-          const titles = dedupeAlternativeTitles(webtoon.title, alternativeTitles)
+          await locked.related('alternativeTitles').query().delete()
+          const titles = dedupeAlternativeTitles(locked.title, alternativeTitles)
           if (titles.length > 0) {
-            await webtoon.related('alternativeTitles').createMany(titles)
+            await locked.related('alternativeTitles').createMany(titles)
           }
         }
+        return locked
       })
     } catch (error) {
       const body = uniqueViolationErrors(error)
       if (body) return response.unprocessableEntity(body)
       throw error
     }
+
+    // Couverture locale remplacee (URL externe) : son fichier est supprime,
+    // apres la validation de la transaction seulement.
+    if (webtoon.coverUrl !== previousCoverUrl) await deleteLocalCover(previousCoverUrl)
 
     await loadRelations(webtoon)
     return response.ok(webtoon)
@@ -163,6 +191,8 @@ export default class WebtoonsController {
    * masques partout, et reviennent a l'identique a la restauration.
    * Suppression definitive : DELETE /api/trash/:id ou purge apres 30 jours.
    * Un webtoon deja en corbeille repond 404, comme un id inconnu.
+   * Une couverture envoyee est gardee (restauration possible) ; son fichier
+   * part avec la suppression definitive (TrashController, services/trash.ts).
    */
   async destroy({ params, response }: HttpContext) {
     const webtoon = await findActiveOrFail(params.id)

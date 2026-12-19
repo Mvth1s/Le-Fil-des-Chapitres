@@ -149,6 +149,9 @@ POST   /api/webtoons
 PUT    /api/webtoons/:id
 DELETE /api/webtoons/:id
 POST   /api/webtoons/:id/restore
+POST   /api/webtoons/:id/cover
+DELETE /api/webtoons/:id/cover
+GET    /api/covers/:file
 
 GET    /api/trash
 DELETE /api/trash/:id
@@ -271,10 +274,16 @@ Offres gratuites, usage personnel. Cible de l'étape 11 de la roadmap ; guide pa
 
 Contraintes à ne jamais oublier :
 - **Déploiement backend** par le workflow `deploy-backend.yml` (SSH + rsync, releases et
-  lien `current`, migrations et `grants.sql` exécutés en `_owner`, puis redémarrage).
+  lien `current`, migrations et `grants.sql` exécutés en `_owner`, puis redémarrage ;
+  garde la release courante, la précédente et les 3 plus récentes).
 - **Droits de `_app`.** Ne jamais revalider les droits de l'utilisateur `_app` dans
   l'interface alwaysdata (cela réinitialise les GRANT) ; si c'est fait, relancer le workflow.
-- **Pas de stockage d'images.** `cover_url` accepte uniquement des URL externes.
+- **Couvertures envoyées** (étape 21). Converties en WebP (600 px de large, budget
+  ~100 Ko) sous un nom `<uuid>.webp`, dans `COVERS_DIR` : en production le dossier partagé
+  `<APP_DIR>/shared/covers`, hors des releases (variable du site alwaysdata). `cover_url`
+  vaut alors `/api/covers/<uuid>.webp` ; une URL `https` externe reste acceptée. Images
+  non couvertes par l'export JSON (sauvegarde à part). Seule route multipart :
+  `POST /api/webtoons/:id/cover` (4 Mo, sous le plafond de 4,5 Mo de Vercel).
 - **Variables d'environnement.** Gérées séparément sur chaque plateforme, jamais versionnées.
 
 ---

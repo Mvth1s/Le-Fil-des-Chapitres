@@ -12,6 +12,12 @@
 #   releases/<sha court>-<numero de run>/   build complet + node_modules
 #   current -> releases/<...>               cible de la commande du site :
 #                                           node <APP_DIR>/current/bin/server.js
+#   shared/covers/                          couvertures envoyees (roadmap
+#                                           etape 21), HORS des releases :
+#                                           un deploiement ne les efface pas.
+#                                           Le site la recoit par sa variable
+#                                           COVERS_DIR (interface alwaysdata,
+#                                           chemin absolu de ce dossier).
 #
 # Noms figes (environnement GitHub "production", Settings > Environments) :
 #   Secrets :
@@ -152,8 +158,11 @@ jobs:
 
       - name: Build backend
         # Aucun secret ici. Les dependances de production sont installees sur
-        # le runner (aucun module natif : pg, scrypt de Node) pour ne pas
-        # dependre de npm ni de la RAM (256 Mo) du serveur.
+        # le runner pour ne pas dependre de npm ni de la RAM (256 Mo) du
+        # serveur. Seul module natif : sharp (roadmap etape 21), dont npm
+        # installe le binaire precompile de la plateforme du runner
+        # (@img/sharp-linux-x64, glibc 2.28 ou plus), la meme que le serveur
+        # alwaysdata (Debian x64) : rien n'est compile.
         # grants.sql n'est pas copie par "node ace build" : on l'ajoute.
         if: steps.check.outputs.ready == 'true'
         working-directory: backend
@@ -263,7 +272,8 @@ jobs:
               DB_PORT 5432 \
               DB_DATABASE "$DB_NAME" \
               DB_USER "$DB_OWNER_USER" \
-              DB_PASSWORD "$DB_OWNER_PASSWORD"
+              DB_PASSWORD "$DB_OWNER_PASSWORD" \
+              COVERS_DIR "$APP_DIR/shared/covers"
             # Non exportees : passees uniquement a la commande qui les utilise.
             printf '%s=%q\n' \
               app_dir "$APP_DIR" \
@@ -287,6 +297,12 @@ jobs:
               *) echo "Node.js 24 requis sur le serveur, trouve $node_version" >&2; exit 1 ;;
             esac
 
+            # 0. Dossier partage des couvertures (roadmap etape 21), cree au
+            # premier deploiement, jamais vide ni deplace ensuite. Doit etre
+            # inscriptible par le site (meme utilisateur que ce script).
+            mkdir -p -- "$COVERS_DIR"
+            [ -w "$COVERS_DIR" ] || { echo "$COVERS_DIR non inscriptible" >&2; exit 1; }
+
             # 1. Schema, en _owner (seul compte autorise au DDL).
             node ace migration:run --force
 
@@ -308,14 +324,29 @@ jobs:
             mv -T "$app_dir/current.tmp" "$app_dir/current"
             touch "$release_dir"
 
-            # 5. Quota disque de 1 Go (base comprise) : on ne garde que la
-            # release en service et la cible precedente de current (rollback).
-            # Pas de tri par date : une release recente mais echouee (jamais
-            # basculee) serait gardee a la place de la release de repli.
+            # 5. Nettoyage des anciennes releases (quota disque de 1 Go, base
+            # et couvertures comprises). Sont TOUJOURS gardees : la cible
+            # actuelle de current (relue ici, jamais supprimee) et la cible
+            # precedente (rollback), meme si une release recente mais
+            # echouee (jamais basculee) est plus recente qu'elle. En plus, les
+            # 3 releases les plus recentes (date du dossier, mise a jour par
+            # le touch ci-dessus a chaque bascule). Tout le reste est supprime.
+            # Les couvertures sont dans shared/, jamais dans une release.
+            current_target=$(readlink "$app_dir/current")
+            # Noms des releases (sha court et numero de run, sans espace) du
+            # plus recent au plus ancien ; seules les 3 premieres sont gardees.
+            mapfile -t by_date < <(ls -1t -- "$app_dir/releases")
+            recent=("${by_date[@]:0:3}")
             for old_dir in "${app_dir:?}"/releases/*/; do
               old=$(basename "$old_dir")
-              [ "$old" = "$release" ] && continue
+              [ "$old" = "${current_target##*/}" ] && continue
               [ -n "$previous" ] && [ "$old" = "${previous##*/}" ] && continue
+              keep=false
+              for kept in "${recent[@]}"; do
+                [ "$kept" = "$old" ] && keep=true
+              done
+              [ "$keep" = true ] && continue
+              echo "release supprimee : $old"
               rm -rf -- "${app_dir:?}/releases/$old"
             done
           }

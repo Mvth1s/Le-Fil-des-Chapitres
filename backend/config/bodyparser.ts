@@ -33,9 +33,11 @@ const bodyParserConfig = defineConfig({
   },
 
   /**
-   * Multipart disabled: no upload exists (cover_url only accepts external
-   * URLs, CLAUDE.md section 11). An empty "types" list means no request is
-   * ever treated as multipart, so nothing is written to the tmp folder.
+   * Multipart disabled here: an empty "types" list means no request is
+   * treated as multipart, so nothing is written to the tmp folder. The
+   * only upload route (POST /api/webtoons/:id/cover, roadmap step 21) gets
+   * its own parser with multipart enabled and a 5 MB limit, see
+   * app/middleware/body_parser_middleware.ts.
    */
   multipart: {
     autoProcess: false,

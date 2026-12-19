@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import Webtoon from '#models/webtoon'
 import { purgeDateOf, purgeExpiredTrash } from '#services/trash'
+import { deleteLocalCover } from '#services/cover_storage'
 
 /**
  * Corbeille (roadmap etape 19) : webtoons supprimes par
@@ -35,16 +36,20 @@ export default class TrashController {
    * DELETE /api/webtoons/:id). Cascade reelle par les cles etrangeres.
    * Meme verrou de ligne que la restauration : les deux operations
    * simultanees s'executent l'une apres l'autre, la seconde repond 404.
+   * Le fichier d'une couverture envoyee (roadmap etape 21) est supprime
+   * apres la validation de la transaction.
    */
   async destroy({ params, response }: HttpContext) {
-    await db.transaction(async (trx) => {
+    const coverUrl = await db.transaction(async (trx) => {
       const webtoon = await Webtoon.query({ client: trx })
         .apply((scopes) => scopes.trashed())
         .where('id', params.id)
         .forUpdate()
         .firstOrFail()
       await webtoon.delete()
+      return webtoon.coverUrl
     })
+    await deleteLocalCover(coverUrl)
     return response.noContent()
   }
 }

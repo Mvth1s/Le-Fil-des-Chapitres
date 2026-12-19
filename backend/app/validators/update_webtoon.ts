@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
-import { HTTP_URL, HTTPS_URL } from '#validators/url_options'
+import { HTTP_URL } from '#validators/url_options'
+import { coverUrlSchema } from '#validators/cover_url_rule'
 import { releaseScheduleRules } from '#validators/release_schedule_rules'
 import { alternativeTitlesRule, isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 import { normalizeTitle } from '#services/title_normalizer'
@@ -41,7 +42,9 @@ export const updateWebtoonValidator = vine.compile(
       }),
     author: vine.string().trim().minLength(1),
     description: vine.string().trim().optional(),
-    coverUrl: vine.string().trim().url(HTTPS_URL).optional(),
+    // URL https, ou chemin local actuel renvoye tel quel par le formulaire
+    // (roadmap etape 21, voir cover_url_rule.ts et le controleur).
+    coverUrl: coverUrlSchema().optional(),
     chaptersTotal: vine.number().positive().optional(),
     link: vine.string().trim().url(HTTP_URL).optional(),
     genreIds: vine.array(vine.string().uuid()).optional(),

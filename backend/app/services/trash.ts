@@ -1,11 +1,13 @@
 import { DateTime } from 'luxon'
 import Webtoon from '#models/webtoon'
+import { deleteLocalCovers } from '#services/cover_storage'
 
 /*
 | Corbeille (roadmap etape 19). Un webtoon supprime reste
 | TRASH_RETENTION_DAYS jours en corbeille, puis il est supprime
 | definitivement (cascade reelle : entrees de liste, historique, tags
-| d'entree, titres alternatifs, genres associes).
+| d'entree, titres alternatifs, genres associes), fichier de couverture
+| envoyee compris (roadmap etape 21).
 |
 | Pas de tache planifiee : le backend alwaysdata se met en veille. La purge
 | tourne au demarrage du backend (start/trash_purge.ts) et a chaque
@@ -30,6 +32,9 @@ export async function purgeExpiredTrash(now: DateTime = DateTime.now()): Promise
     .apply((scopes) => scopes.trashed())
     .where('deletedAt', '<=', cutoff.toJSDate())
     .delete()
-    .returning('id')
+    .returning(['id', 'cover_url'])
+  // Apres le DELETE (deja valide, hors transaction) : un fichier n'est
+  // jamais supprime pour un webtoon qui serait reste en base.
+  await deleteLocalCovers(purged.map((row: { cover_url: string | null }) => row.cover_url))
   return purged.length
 }

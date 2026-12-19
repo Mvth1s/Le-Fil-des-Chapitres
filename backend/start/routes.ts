@@ -18,6 +18,7 @@ const StatsController = () => import('#controllers/stats_controller')
 const TagsController = () => import('#controllers/tags_controller')
 const TrashController = () => import('#controllers/trash_controller')
 const UserDataController = () => import('#controllers/user_data_controller')
+const CoversController = () => import('#controllers/covers_controller')
 
 /*
 | Public health check (UptimeRobot, alwaysdata), outside /api so it needs
@@ -45,6 +46,16 @@ router
     router.put('/webtoons/:id', [WebtoonsController, 'update'])
     router.delete('/webtoons/:id', [WebtoonsController, 'destroy'])
     router.post('/webtoons/:id/restore', [WebtoonsController, 'restore'])
+
+    // Couvertures envoyees (roadmap etape 21). L'envoi est la seule route
+    // multipart, 4 Mo au plus (app/middleware/body_parser_middleware.ts).
+    router.post('/webtoons/:id/cover', [CoversController, 'store'])
+    router.delete('/webtoons/:id/cover', [CoversController, 'destroy'])
+    // Nom contraint a <uuid>.webp : tout autre nom (traversee comprise) ne
+    // correspond a aucune route (404) et n'atteint jamais le disque.
+    router
+      .get('/covers/:file', [CoversController, 'show'])
+      .where('file', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/)
 
     // Corbeille (roadmap etape 19).
     router.get('/trash', [TrashController, 'index'])

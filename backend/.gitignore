@@ -23,3 +23,6 @@ yarn-error.log
 
 # Platform specific
 .DS_Store
+
+# Couvertures envoyees en local (COVERS_DIR par defaut, roadmap etape 21)
+storage

@@ -75,6 +75,8 @@ export default defineConfig({
     () => import('#start/kernel'),
     // Purge de la corbeille au demarrage du serveur HTTP (roadmap etape 19).
     { file: () => import('#start/trash_purge'), environment: ['web'] },
+    // Fichiers temporaires abandonnes des couvertures (roadmap etape 21).
+    { file: () => import('#start/cover_tmp_cleanup'), environment: ['web'] },
   ],
 
   /*

@@ -4,7 +4,8 @@ import { USER_WEBTOON_STATUSES } from '#models/user_webtoon'
 import { PUBLICATION_STATUSES, RELEASE_FREQUENCIES } from '#models/webtoon'
 import { WEBTOON_TITLE_LANGUAGES } from '#models/webtoon_title'
 import { TAG_NAME_MAX_LENGTH, TAGS_PER_USER_LIMIT } from '#models/tag'
-import { HTTP_URL, HTTPS_URL } from '#validators/url_options'
+import { HTTP_URL } from '#validators/url_options'
+import { coverUrlSchema } from '#validators/cover_url_rule'
 import { ratingSchema } from '#validators/rating_rule'
 import { MAX_ALTERNATIVE_TITLES } from '#validators/webtoon_title_rules'
 
@@ -76,7 +77,11 @@ const webtoonSchema = vine.object({
   title: vine.string().trim().minLength(1).maxLength(255),
   author: vine.string().trim().minLength(1).maxLength(255),
   description: vine.string().trim().maxLength(10_000).nullable().optional(),
-  coverUrl: vine.string().trim().maxLength(500).url(HTTPS_URL).nullable().optional(),
+  // URL https externe, ou chemin d'une couverture envoyee
+  // (/api/covers/<uuid>.webp, roadmap etape 21) tel qu'exporte. Le chemin
+  // local est accepte pour qu'un export se reimporte, puis ignore par le
+  // service d'import (l'image n'est pas dans l'export).
+  coverUrl: coverUrlSchema().nullable().optional(),
   link: vine.string().trim().maxLength(500).url(HTTP_URL).nullable().optional(),
   chaptersTotal: vine
     .number()

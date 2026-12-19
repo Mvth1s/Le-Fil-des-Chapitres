@@ -26,6 +26,24 @@ modification des lignes, les webtoons du catalogue absents de la liste, les imag
 
 Nom du fichier : `le-fil-des-chapitres-AAAA-MM-JJ.json` (ou `.csv`), date du jour à Paris.
 
+### 1.1 Couvertures envoyées (étape 21)
+
+Les **images ne sont pas dans l'export**, ni en JSON ni en CSV. Pour une couverture
+envoyée depuis l'application, `coverUrl` contient seulement son chemin sur l'instance
+(`/api/covers/<uuid>.webp`). Une URL `https://` externe est exportée telle quelle.
+
+À l'import, un chemin `/api/covers/<uuid>.webp` est accepté (un export se réimporte
+toujours) mais **ignoré** : un webtoon créé par l'import reçoit `coverUrl = null` et
+l'aperçu affiche l'avertissement « Couverture envoyée non incluse dans l'export :
+ignorée, à renvoyer depuis la fiche. ». Raison : le chemin ne désigne aucun fichier
+d'une autre instance, et sur la même instance il pourrait désigner le fichier d'un
+autre webtoon (sa suppression effacerait alors l'image des deux). Un webtoon déjà
+présent dans le catalogue n'est jamais modifié par l'import, sa couverture reste.
+Tout autre chemin (relatif, autre extension) est refusé comme avant.
+
+Sauvegarder les images : copier le dossier `COVERS_DIR` (`docs/DEPLOIEMENT.md`,
+section 4.4).
+
 ---
 
 ## 2. JSON, version 1
@@ -63,7 +81,7 @@ tags par nom.
 | `title` | chaîne | oui | 1 à 255 caractères. Sert à retrouver le webtoon (voir 4.1). |
 | `author` | chaîne | oui | 1 à 255 caractères. |
 | `description` | chaîne ou `null` | non | 10 000 caractères au plus. |
-| `coverUrl` | chaîne ou `null` | non | URL `https://` uniquement, 500 caractères au plus. |
+| `coverUrl` | chaîne ou `null` | non | URL `https://` (500 caractères au plus), ou chemin d'une couverture envoyée `/api/covers/<uuid>.webp`. Voir 1.1. |
 | `link` | chaîne ou `null` | non | URL `http://` ou `https://`, 500 caractères au plus. |
 | `chaptersTotal` | entier ou `null` | non | De 1 à 1 000 000. |
 | `genres` | tableau de chaînes | non | Slugs des genres (`action`, `romance`, `tranche-de-vie`...), 50 au plus. |

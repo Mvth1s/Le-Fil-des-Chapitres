@@ -173,6 +173,7 @@ openssl rand -hex 32   # API_KEY (64 caractères)
 | `DB_USER` | `<compte>_app` | Jamais `_owner` |
 | `DB_PASSWORD` | mot de passe de `_app` | |
 | `NODE_OPTIONS` | `--max-old-space-size=128` | Plafond mémoire de Node. Pic mesuré 157 Mo sur 256 Mo : voir `docs/release-0.1.0.md`, hypothèse H1 |
+| `COVERS_DIR` | `<APP_DIR>/shared/covers` (chemin absolu, ex. `/home/<compte>/lfdc/shared/covers`) | Couvertures envoyées (étape 21). Obligatoire et absolu en production : sans elle, le backend refuse de démarrer. Même `<APP_DIR>` que la variable GitHub `ALWAYSDATA_APP_DIR` |
 
 `HOST` et `PORT` sont fournis par alwaysdata : ne pas les définir.
 
@@ -184,6 +185,34 @@ tourne avec `_app` seulement. Si une variable obligatoire manque, le backend ref
 de démarrer en production.
 
 Toute modification du site ou de l'environnement redémarre le site.
+
+### 4.4 Couvertures envoyées (étape 21)
+
+Les couvertures envoyées depuis l'application sont converties en WebP (600 px de large,
+environ 100 Ko) et stockées dans `<APP_DIR>/shared/covers`, **hors** du dossier
+`releases/` : un déploiement ne les efface pas. Le workflow crée ce dossier s'il manque
+(étape 0 du script distant) et vérifie qu'il est inscriptible ; il ne le vide jamais.
+Choix retenu : la variable `COVERS_DIR` du site pointe directement sur ce dossier
+(pas de lien symbolique dans chaque release). Le workflow passe la même valeur aux
+commandes `node ace` du déploiement.
+
+**À faire avant la première mise en production de l'étape 21** : ajouter `COVERS_DIR`
+dans les variables du site (section 4.3). Sans elle, le site ne redémarre pas après le
+déploiement et le health check du workflow échoue (rollback décrit en 11.2).
+
+Points à vérifier sur alwaysdata après le premier envoi :
+
+- sharp utilise un binaire précompilé Linux x64 qui exige glibc 2.28 ou plus
+  (`ldd --version` en SSH ; Debian 11 et 12 conviennent). Le build se fait sur le runner
+  GitHub, rien n'est compilé sur le serveur ;
+- une couverture envoyée s'affiche toujours après un nouveau déploiement ;
+- l'espace disque utilisé (interface alwaysdata, **Disques**) : environ 100 Ko par
+  couverture, quota de 1 Go partagé avec la base et les releases.
+
+Taille maximale : 4 Mo (frontend, proxy et backend), choisie pour rester sous le
+plafond de 4,5 Mo que Vercel impose au corps d'une requête avant le proxy. Les couvertures ne sont pas dans l'export JSON
+(`docs/FORMAT_EXPORT.md`) : pour les sauvegarder, copier le dossier
+(`scp -r <utilisateur-ssh>@ssh-<compte>.alwaysdata.net:<APP_DIR>/shared/covers .`).
 
 ## 5. Jeton API et identifiant du site
 
@@ -489,7 +518,9 @@ printf 'user = "%s account=%s:"\n' "$TOKEN" "$ACCOUNT" \
     https://api.alwaysdata.com/v1/site/<ALWAYSDATA_SITE_ID>/restart/
 ```
 
-Seules la release en service et la précédente sont conservées. Pour annuler une
+Le workflow conserve la release en service, la précédente (cible de `current` avant la
+bascule) et les 3 releases les plus récentes ; les autres sont supprimées à chaque
+déploiement. Le dossier `shared/covers` n'est jamais touché. Pour annuler une
 migration, écrire une nouvelle migration corrective (jamais de retour arrière
 manuel sur la production).
 
@@ -532,7 +563,8 @@ pg_dump -h postgresql-<compte>.alwaysdata.net -U <compte>_ro -d <compte>_lfdc \
 ```
 
 Récupérer le fichier avec `scp`, le stocker hors dépôt. Le quota de 1 Go inclut la base
-et les fichiers.
+et les fichiers. Les couvertures envoyées (`<APP_DIR>/shared/covers`) ne sont ni dans
+ce dump ni dans l'export JSON : les copier à part (section 4.4).
 
 ---
 
@@ -544,6 +576,7 @@ et les fichiers.
 | `TZ=UTC` | oui | | | oui (backend) |
 | `LOG_LEVEL=info` | oui | | | oui (backend) |
 | `NODE_OPTIONS` | oui | | | |
+| `COVERS_DIR` | oui (`<APP_DIR>/shared/covers`) | | | non (défaut `backend/storage/covers` ; fixé par docker-compose) |
 | `APP_KEY` | oui | | | oui |
 | `API_KEY` | oui | | | facultatif |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE` | oui | | `DB_HOST`, `DB_NAME` | oui |

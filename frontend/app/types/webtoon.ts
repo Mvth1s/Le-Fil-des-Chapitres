@@ -77,6 +77,15 @@ export interface WebtoonFormPayload {
   alternativeTitles: Array<{ title: string; language: TitleLanguage }>
 }
 
+// Couverture choisie dans le formulaire (roadmap etape 21), traitee par la
+// page APRES l'enregistrement du webtoon : file = fichier a envoyer
+// (POST /api/webtoons/:id/cover), remove = retirer la couverture envoyee
+// (DELETE /api/webtoons/:id/cover). Les deux a null / false : rien a faire.
+export interface WebtoonCoverChange {
+  file: File | null
+  remove: boolean
+}
+
 // Element de GET /api/trash (roadmap etape 19) : webtoon en corbeille, avec
 // la date de suppression definitive automatique (deletedAt + 30 jours).
 export interface TrashedWebtoon extends Webtoon {
