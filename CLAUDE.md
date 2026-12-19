@@ -168,6 +168,9 @@ POST   /api/user/tags
 PUT    /api/user/tags/:id
 DELETE /api/user/tags/:id
 
+GET    /api/user/export
+POST   /api/user/import
+
 GET    /api/stats
 GET    /api/stats/activity
 ```

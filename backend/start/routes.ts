@@ -17,6 +17,7 @@ const UserListController = () => import('#controllers/user_list_controller')
 const StatsController = () => import('#controllers/stats_controller')
 const TagsController = () => import('#controllers/tags_controller')
 const TrashController = () => import('#controllers/trash_controller')
+const UserDataController = () => import('#controllers/user_data_controller')
 
 /*
 | Public health check (UptimeRobot, alwaysdata), outside /api so it needs
@@ -63,6 +64,11 @@ router
     router.post('/user/tags', [TagsController, 'store'])
     router.put('/user/tags/:id', [TagsController, 'update'])
     router.delete('/user/tags/:id', [TagsController, 'destroy'])
+
+    // Import / export (roadmap etape 20). Le corps de l'import peut aller
+    // jusqu'a 2 Mo (app/middleware/body_parser_middleware.ts).
+    router.get('/user/export', [UserDataController, 'export'])
+    router.post('/user/import', [UserDataController, 'import'])
 
     router.get('/stats', [StatsController, 'index'])
     router.get('/stats/activity', [StatsController, 'activity'])

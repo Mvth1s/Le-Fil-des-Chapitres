@@ -264,6 +264,7 @@ async function handleRemove() {
     >
       <template #actions>
         <AppButton to="/liste/tags" variant="outline" size="sm">Gérer mes tags</AppButton>
+        <AppButton to="/liste/donnees" variant="outline" size="sm">Mes données</AppButton>
       </template>
     </AppPageHeader>
 

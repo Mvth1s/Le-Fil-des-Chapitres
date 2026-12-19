@@ -32,7 +32,9 @@ server.use([
  * The router middleware stack runs middleware on all the HTTP
  * requests with a registered route.
  */
-router.use([() => import('@adonisjs/core/bodyparser_middleware')])
+// Bodyparser du framework, enveloppe pour une limite JSON propre a l'import
+// de donnees (roadmap etape 20, voir app/middleware/body_parser_middleware.ts).
+router.use([() => import('#middleware/body_parser_middleware')])
 
 /**
  * Named middleware collection must be explicitly assigned to

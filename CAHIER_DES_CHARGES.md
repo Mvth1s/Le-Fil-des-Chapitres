@@ -265,6 +265,19 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Genres les plus lus (top 3)
 - Webtoons les mieux notés (top 5)
 
+### 6.5 Mes données (Phase 2)
+
+#### US-12 - Exporter et importer mes données
+
+> En tant qu'utilisateur, je veux exporter ma liste de lecture et pouvoir la réimporter afin de ne jamais perdre mes données et de les consulter dans un tableur.
+
+**Fonctionnalités :**
+- Export JSON complet (titres lus, progression, notes, commentaires, dates, tags, historique), réimportable
+- Export CSV d'une ligne par titre, lisible dans Excel ou LibreOffice Calc (UTF-8, séparateur point-virgule)
+- Import d'un export JSON en deux temps : aperçu des ajouts, mises à jour, titres inchangés, conflits et erreurs, puis confirmation
+- En cas de titre déjà présent dans la liste, la progression la plus avancée est gardée
+- Rien n'est modifié si une seule entrée est en erreur ; un second import du même fichier ne change rien
+
 ---
 
 ## 7. Architecture technique
@@ -643,6 +656,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag) |
 | `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue) |
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
+| `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
 
 ### Endpoints API (AdonisJS)
@@ -723,6 +737,21 @@ Règles de contrat de la liste de lecture :
 - 50 tags au plus par utilisateur : `422` (code `E_TAG_LIMIT_REACHED`) au-delà ; le comptage est sérialisé par utilisateur.
 - Un tag d'un autre utilisateur répond `404` en `PUT` et `DELETE` et n'apparaît jamais dans `GET`.
 - Réponses `POST` (`201`) et `PUT` (`200`) : le tag avec `entriesCount`. `DELETE` : `204`.
+
+#### Données (import / export)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/user/export` | Télécharger la liste de lecture (`format=json` par défaut, ou `csv`) |
+| `POST` | `/api/user/import` | Importer un export JSON (`mode=preview` par défaut, ou `apply`) |
+
+Règles de contrat (étape 20, format détaillé dans `docs/FORMAT_EXPORT.md`) :
+
+- `GET /api/user/export` : pièce jointe (`Content-Disposition: attachment`, fichier `le-fil-des-chapitres-AAAA-MM-JJ.json` ou `.csv`, date de Paris). Entrées visibles de l'utilisateur seulement (pas la corbeille). JSON versionné `{ version: 1, exportedAt, entries, tags }` : fiche du webtoon (genres par slug, titres alternatifs, rythme de parution), progression, noms des tags et historique de chaque entrée. CSV : une ligne par entrée, UTF-8 avec BOM, séparateur `;`, formules neutralisées ; non réimportable. `422` pour un autre `format`.
+- `POST /api/user/import` : JSON uniquement, corps de 2 Mo au plus (`413`), 2 000 entrées au plus, validation stricte (`422` au format VineJS, dates futures comprises : `startedAt` / `finishedAt` après aujourd'hui à Paris, historique à plus de 5 minutes dans le futur). `preview` n'écrit rien et renvoie `{ mode, applied, summary, toCreate, toUpdate, unchanged, conflicts, errors, tagsToCreate }` (`200`, erreurs comprises). `apply` refait l'analyse puis applique dans une seule transaction : `200` (`applied: true`), `422` avec le même rapport si une entrée est en erreur (rien n'est écrit), `409` si les données ont changé pendant l'import.
+- Correspondance par titre normalisé (principal ou alternatif) parmi les webtoons actifs ; à défaut, un webtoon en corbeille est restauré (à l'application seulement ; son entrée existante compte alors comme une mise à jour, jamais comme inchangée), sinon le webtoon est créé (genres inconnus ignorés et signalés). Un webtoon existant n'est jamais modifié.
+- Titre déjà dans la liste : la progression la plus avancée (`chaptersRead` le plus grand) est gardée avec son statut, sa note, son commentaire et ses dates ; à égalité, l'existant. Tags ajoutés (union). Borne des séries `finished` : erreur sur l'entrée. Passage en `completed` si l'import change `chaptersRead` d'une entrée existante.
+- Historique : lignes du fichier réinsérées pour les entrées créées ; une ligne ajoutée si l'import change la progression d'une entrée existante. Tags recréés par nom sans casse, couleur hors charte remplacée par `primary`, limite de 50 (erreur globale). Un second import du même fichier ne change rien.
 
 #### Genres
 

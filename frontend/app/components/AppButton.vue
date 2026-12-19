@@ -15,6 +15,9 @@ const props = withDefaults(
     // ouvert dans un nouvel onglet.
     to?: string
     href?: string
+    // Avec href : lien de telechargement du meme site (export de donnees,
+    // roadmap etape 20), ouvert sur place et non dans un nouvel onglet.
+    download?: boolean
   }>(),
   {
     variant: 'primary',
@@ -23,12 +26,14 @@ const props = withDefaults(
     disabled: false,
     to: undefined,
     href: undefined,
+    download: false,
   }
 )
 
 const tag = computed(() => (props.to ? NuxtLink : props.href ? 'a' : 'button'))
 const tagAttrs = computed(() => {
   if (props.to) return { to: props.to }
+  if (props.href && props.download) return { href: props.href, download: '' }
   if (props.href) return { href: props.href, target: '_blank', rel: 'noopener noreferrer' }
   return { type: props.type, disabled: props.disabled }
 })

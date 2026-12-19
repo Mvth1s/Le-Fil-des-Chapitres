@@ -348,6 +348,12 @@ describe('page liste : tags', () => {
     expect(wrapper.find('a[href="/liste/tags"]').text()).toBe('Gérer mes tags')
   })
 
+  it('lien "Mes données" vers l import / export', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage()
+    expect(wrapper.find('a[href="/liste/donnees"]').text()).toBe('Mes données')
+  })
+
   it('pas de filtre par tag tant que l utilisateur n a aucun tag', async () => {
     state.entries = SAMPLE()
     const wrapper = await mountPage()
