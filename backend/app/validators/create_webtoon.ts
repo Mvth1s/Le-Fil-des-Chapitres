@@ -25,7 +25,9 @@ export const createWebtoonValidator = vine.compile(
       .minLength(1)
       .maxLength(255)
       .unique(async (db, value) => {
-        const row = await db.from('webtoons').where('title', value).first()
+        // Les webtoons en corbeille sont ignores (index unique partiel,
+        // roadmap etape 19).
+        const row = await db.from('webtoons').where('title', value).whereNull('deleted_at').first()
         return !row && !(await isNormalizedTitleTaken(db, value))
       }),
     author: vine.string().trim().minLength(1),

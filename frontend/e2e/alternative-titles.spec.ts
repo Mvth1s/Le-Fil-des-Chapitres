@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 // Roadmap etape 16 : titre alternatif retrouve par la recherche du
 // catalogue, et alerte "existe peut-etre deja" sur un titre existant.
@@ -10,7 +10,7 @@ const alternativeTitle = `Élégie Coréenne ${suffix}`
 let createdId: string | null = null
 
 test.afterEach(async ({ page }) => {
-  if (createdId) await page.request.delete(`/api/webtoons/${createdId}`)
+  if (createdId) await deleteWebtoonForever(page, createdId)
   createdId = null
 })
 

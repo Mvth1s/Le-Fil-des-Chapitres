@@ -23,6 +23,7 @@ const {
 const deleting = ref(false)
 const confirmOpen = ref(false)
 const toast = useToast()
+const { restore } = useWebtoonRestore()
 
 async function handleDelete() {
   // Garde contre le double clic : le bouton utilise aria-disabled (et non
@@ -30,12 +31,20 @@ async function handleDelete() {
   if (deleting.value) return
   deleting.value = true
   try {
+    // Suppression douce (roadmap etape 19) : le webtoon part en corbeille,
+    // sa progression est conservee. "Annuler" le restaure immediatement.
+    const title = webtoon.value?.title
     await $fetch(`${apiBase}/webtoons/${webtoonId}`, { method: 'DELETE' })
     confirmOpen.value = false
-    toast.success('Webtoon supprime du catalogue.')
+    toast.success('Déplacé dans la corbeille.', {
+      label: 'Annuler',
+      handler: async () => {
+        await restore(webtoonId, title)
+      },
+    })
     await router.push('/catalogue')
   } catch {
-    toast.error('La suppression a echoue. Reessaie dans un instant.')
+    toast.error('La suppression a échoué. Réessaie dans un instant.')
   } finally {
     deleting.value = false
   }
@@ -248,8 +257,9 @@ async function handleAddToList() {
     <AppModal v-model:open="confirmOpen" :persistent="deleting">
       <template #title>Supprimer ce webtoon ?</template>
       <p>
-        {{ webtoon?.title }} sera retire definitivement du catalogue, ainsi que des listes de
-        lecture qui le contiennent.
+        {{ webtoon?.title }} sera déplacé dans la corbeille et disparaîtra du catalogue et de ta
+        liste de lecture. Tu pourras le restaurer avec ta progression depuis la corbeille, qui
+        indique sa date de suppression définitive.
       </p>
       <template #actions>
         <AppButton

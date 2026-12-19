@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// A monter une seule fois (app.vue). Les regions live existent des le rendu
+// A monter une seule fois (app.vue), hors des pages : un toast survit au
+// changement de page (ex. "Deplace dans la corbeille" apres la redirection
+// vers le catalogue). Les regions live existent des le rendu
 // initial : un lecteur d'ecran n'annonce que les changements d'une region
 // deja presente dans le DOM.
-const { toasts, dismiss, pause, resume } = useToast()
+const { toasts, dismiss, runAction, pause, resume } = useToast()
 
 // focusout vers un autre element de la zone ne doit pas relancer les minuteurs.
 function onFocusout(event: FocusEvent) {
@@ -49,7 +51,17 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
       class="app-toast__region"
     >
       <div v-for="toast in successToasts" :key="toast.id" class="app-toast is-success">
-        <p class="app-toast__message">{{ toast.message }}</p>
+        <p :id="`app-toast-message-${toast.id}`" class="app-toast__message">{{ toast.message }}</p>
+        <!-- aria-describedby : "Annuler" est annonce avec le message qu'il annule. -->
+        <button
+          v-if="toast.actionLabel"
+          type="button"
+          class="app-toast__action"
+          :aria-describedby="`app-toast-message-${toast.id}`"
+          @click="runAction(toast.id)"
+        >
+          {{ toast.actionLabel }}
+        </button>
         <button
           type="button"
           class="app-toast__close"
@@ -133,6 +145,25 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
   cursor: pointer;
 }
 
+.app-toast__action {
+  flex-shrink: 0;
+  min-height: 24px;
+  padding: 0 var(--spacing-xs);
+  background: transparent;
+  border: none;
+  /* --color-text souligne de --color-accent, comme les liens du site :
+     contraste AA garanti par le texte, pas par la couleur d'accent. */
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.app-toast__action:focus-visible,
 .app-toast__close:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;

@@ -20,7 +20,13 @@ import {
 | Un jour = jour civil a Paris : created_at (timestamptz) est converti par
 | AT TIME ZONE avant d'etre tronque au jour. Un log a 23h30 UTC en hiver
 | appartient donc au jour suivant.
+|
+| Corbeille (roadmap etape 19) : les entrees dont le webtoon est en
+| corbeille, et leurs reading_logs, sont exclues de toutes les statistiques
+| (scope UserWebtoon.visible, ou ACTIVE_WEBTOON_JOIN en SQL brut). Elles
+| reviennent dans les chiffres a la restauration.
 */
+const ACTIVE_WEBTOON_JOIN = 'JOIN webtoons w ON w.id = uw.webtoon_id AND w.deleted_at IS NULL'
 const POSITIVE_DELTA = 'GREATEST(rl.chapters_after - rl.chapters_before, 0)'
 const PARIS_DAY = `(rl.created_at AT TIME ZONE '${ACTIVITY_TIMEZONE}')::date`
 
@@ -32,13 +38,18 @@ export default class StatsController {
   async index({ response }: HttpContext) {
     const user = await getCurrentUser()
 
-    const [totalRow] = await UserWebtoon.query().where('userId', user.id).count('* as total')
+    const [totalRow] = await UserWebtoon.query()
+      .apply((scopes) => scopes.visible())
+      .where('userId', user.id)
+      .count('* as total')
 
     const [chaptersRow] = await UserWebtoon.query()
+      .apply((scopes) => scopes.visible())
       .where('userId', user.id)
       .sum('chapters_read as total')
 
     const statusRows = await UserWebtoon.query()
+      .apply((scopes) => scopes.visible())
       .where('userId', user.id)
       .groupBy('status')
       .select('status')
@@ -52,6 +63,8 @@ export default class StatsController {
     const topGenres = await db
       .from('user_webtoons')
       .where('user_webtoons.user_id', user.id)
+      .join('webtoons', 'webtoons.id', 'user_webtoons.webtoon_id')
+      .whereNull('webtoons.deleted_at')
       .join('webtoon_genres', 'webtoon_genres.webtoon_id', 'user_webtoons.webtoon_id')
       .join('genres', 'genres.id', 'webtoon_genres.genre_id')
       .groupBy('genres.id', 'genres.name', 'genres.slug')
@@ -63,10 +76,13 @@ export default class StatsController {
     const [distinctRow] = await db
       .from('user_webtoons')
       .where('user_webtoons.user_id', user.id)
+      .join('webtoons', 'webtoons.id', 'user_webtoons.webtoon_id')
+      .whereNull('webtoons.deleted_at')
       .join('webtoon_genres', 'webtoon_genres.webtoon_id', 'user_webtoons.webtoon_id')
       .countDistinct('webtoon_genres.genre_id as total')
 
     const topRated = await UserWebtoon.query()
+      .apply((scopes) => scopes.visible())
       .where('userId', user.id)
       .whereNotNull('rating')
       .preload('webtoon')
@@ -107,6 +123,7 @@ export default class StatsController {
               SUM(${POSITIVE_DELTA})::int AS chapters
          FROM reading_logs rl
          JOIN user_webtoons uw ON uw.id = rl.user_webtoon_id
+         ${ACTIVE_WEBTOON_JOIN}
         WHERE uw.user_id = ?
           AND rl.created_at >= CAST(? AS date)::timestamp AT TIME ZONE ?
           AND rl.created_at < (CAST(? AS date) + 1)::timestamp AT TIME ZONE ?
@@ -127,6 +144,7 @@ export default class StatsController {
          SELECT ${PARIS_DAY} AS day
            FROM reading_logs rl
            JOIN user_webtoons uw ON uw.id = rl.user_webtoon_id
+           ${ACTIVE_WEBTOON_JOIN}
           WHERE uw.user_id = ?
           GROUP BY 1
          HAVING SUM(${POSITIVE_DELTA}) > 0
@@ -149,6 +167,7 @@ export default class StatsController {
       `SELECT COALESCE(SUM(${POSITIVE_DELTA}), 0)::int AS total
          FROM reading_logs rl
          JOIN user_webtoons uw ON uw.id = rl.user_webtoon_id
+         ${ACTIVE_WEBTOON_JOIN}
         WHERE uw.user_id = ?
           AND rl.created_at >= date_trunc('month', now() AT TIME ZONE ?) AT TIME ZONE ?`,
       [user.id, ACTIVITY_TIMEZONE, ACTIVITY_TIMEZONE]

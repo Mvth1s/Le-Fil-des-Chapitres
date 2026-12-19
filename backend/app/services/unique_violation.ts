@@ -8,7 +8,8 @@
  * Renvoie null pour toute autre erreur (a relancer telle quelle).
  */
 const FIELD_BY_CONSTRAINT: Record<string, string> = {
-  webtoons_title_unique: 'title',
+  // Index unique partiel (WHERE deleted_at IS NULL), roadmap etape 19.
+  webtoons_title_active_unique: 'title',
   webtoon_titles_webtoon_id_normalized_title_unique: 'alternativeTitles',
 }
 

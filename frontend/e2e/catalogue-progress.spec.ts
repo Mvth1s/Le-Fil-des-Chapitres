@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 // Issue #76 : +1 chapitre directement depuis le catalogue, sur un titre
 // "a lire", en vue grille puis en vue liste.
@@ -7,7 +7,7 @@ const title = `E2E catalogue ${String(Date.now())}`
 let createdId: string | null = null
 
 test.afterEach(async ({ page }) => {
-  if (createdId) await page.request.delete(`/api/webtoons/${createdId}`)
+  if (createdId) await deleteWebtoonForever(page, createdId)
   createdId = null
 })
 

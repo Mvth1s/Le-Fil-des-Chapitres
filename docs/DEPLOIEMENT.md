@@ -493,6 +493,12 @@ Seules la release en service et la précédente sont conservées. Pour annuler u
 migration, écrire une nouvelle migration corrective (jamais de retour arrière
 manuel sur la production).
 
+Corbeille (étape 19) : le `down` de la migration `add_deleted_at_to_webtoons_table`
+**vide la corbeille** (suppression définitive des webtoons en corbeille, avec leurs
+entrées de liste et leur historique) avant de recréer la contrainte UNIQUE sur
+`title`. Revenir à une release antérieure à l'étape 19 sans annuler la migration fait
+réapparaître les webtoons en corbeille dans le catalogue et la liste.
+
 Frontend : dans Vercel, **Deployments**, choisir un déploiement précédent réussi,
 **Promote to Production** (ou *Instant Rollback*).
 

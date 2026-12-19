@@ -43,13 +43,14 @@ function makeEntry(status: UserWebtoonStatus, chaptersRead: number, rating: numb
 
 // Donnees servies par le faux useFetch et faux $fetch (vi.hoisted : la
 // fabrique de mockNuxtImport est remontee en tete de fichier).
-const { state, fetchMock } = vi.hoisted(() => ({
+const { state, fetchMock, refreshNuxtDataMock } = vi.hoisted(() => ({
   state: {
     webtoon: null as Webtoon | null,
     webtoonError: null as { statusCode: number } | null,
     list: [] as UserWebtoon[],
   },
   fetchMock: vi.fn(),
+  refreshNuxtDataMock: vi.fn(),
 }))
 
 mockNuxtImport('useFetch', () => (url: string) =>
@@ -65,12 +66,15 @@ mockNuxtImport('useFetch', () => (url: string) =>
   )
 )
 mockNuxtImport('$fetch', () => fetchMock)
+mockNuxtImport('refreshNuxtData', () => refreshNuxtDataMock)
 
 beforeEach(() => {
   state.webtoon = WEBTOON
   state.webtoonError = null
   state.list = []
   fetchMock.mockReset()
+  refreshNuxtDataMock.mockReset()
+  useToast().toasts.value = []
 })
 
 afterEach(() => {
@@ -257,6 +261,59 @@ describe('page detail : parution', () => {
     const meta = wrapper.get('.detail__publication').text()
     expect(meta).toBe('Terminée')
     expect(wrapper.get('.detail__meta').text()).toContain('10 chapitres au total')
+  })
+})
+
+describe('page detail : suppression (corbeille)', () => {
+  function confirmButton() {
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')
+    const button = Array.from(dialog?.querySelectorAll<HTMLElement>('button') ?? []).find(
+      (b) => b.textContent.trim() === 'Supprimer'
+    )
+    if (!button) throw new Error('bouton de confirmation introuvable')
+    return button
+  }
+
+  it('la confirmation annonce la corbeille et la duree de conservation', async () => {
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('déplacé dans la corbeille')
+    expect(dialog?.textContent).toContain('date de suppression définitive')
+  })
+
+  it('DELETE puis toast "Déplacé dans la corbeille." avec Annuler qui restaure', async () => {
+    fetchMock.mockResolvedValue(undefined)
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    confirmButton().click()
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/webtoon-1', { method: 'DELETE' })
+    const { toasts, runAction } = useToast()
+    const toast = toasts.value.find((t) => t.message === 'Déplacé dans la corbeille.')
+    expect(toast?.actionLabel).toBe('Annuler')
+
+    await runAction(toast!.id)
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/webtoon-1/restore', { method: 'POST' })
+    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['webtoons-list', 'user-list'])
+    expect(toasts.value.map((t) => t.message)).toContain('Solo Leveling a été restauré.')
+  })
+
+  it('echec du DELETE : toast d erreur, pas de toast de corbeille', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('reseau'))
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    confirmButton().click()
+    await flushPromises()
+
+    const messages = useToast().toasts.value.map((t) => t.message)
+    expect(messages).not.toContain('Déplacé dans la corbeille.')
+    expect(useToast().toasts.value.some((t) => t.type === 'error')).toBe(true)
   })
 })
 

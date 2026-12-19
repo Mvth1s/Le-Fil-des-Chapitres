@@ -79,7 +79,7 @@ Neuf tables, clés primaires en UUID (PK composite pour les jonctions), colonnes
 | Table | Rôle | Points clés |
 |---|---|---|
 | `users` | Comptes | Un seul enregistrement en phase 1. Mot de passe hashé bcrypt. |
-| `webtoons` | Catalogue global | `title` UNIQUE NOT NULL, `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). |
+| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
@@ -108,7 +108,12 @@ dernière progression (dernier `reading_logs`, sinon `updated_at` de l'entrée).
 
 Anti-doublon : `normalized_title` = titre sans casse, accents, apostrophes ni ponctuation
 (`backend/app/services/title_normalizer.ts`, seule implémentation). Un titre principal ou
-alternatif ne peut pas avoir la même forme normalisée qu'un titre d'un autre webtoon (422).
+alternatif ne peut pas avoir la même forme normalisée qu'un titre d'un autre webtoon actif (422).
+
+Corbeille : `DELETE /api/webtoons/:id` remplit `deleted_at` (suppression douce). Toute lecture
+de webtoons passe par le scope Lucid `Webtoon.active` (ou `trashed`), toute lecture d'entrées
+de liste par `UserWebtoon.visible` ; le SQL brut répète `deleted_at IS NULL`. Purge
+(`backend/app/services/trash.ts`) au démarrage et à chaque `GET /api/trash`.
 
 ---
 
@@ -143,6 +148,10 @@ GET    /api/webtoons/:id
 POST   /api/webtoons
 PUT    /api/webtoons/:id
 DELETE /api/webtoons/:id
+POST   /api/webtoons/:id/restore
+
+GET    /api/trash
+DELETE /api/trash/:id
 
 GET    /api/genres
 

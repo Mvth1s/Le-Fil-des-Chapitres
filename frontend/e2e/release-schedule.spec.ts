@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 /*
  * Rythme de parution (roadmap etape 17). Le badge "Nouveau chapitre
@@ -12,7 +12,7 @@ const stamp = String(Date.now())
 const createdIds: string[] = []
 
 test.afterEach(async ({ page }) => {
-  for (const id of createdIds.splice(0)) await page.request.delete(`/api/webtoons/${id}`)
+  for (const id of createdIds.splice(0)) await deleteWebtoonForever(page, id)
 })
 
 async function createInList(

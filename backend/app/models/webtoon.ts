@@ -7,6 +7,7 @@ import {
   column,
   hasMany,
   manyToMany,
+  scope,
 } from '@adonisjs/lucid/orm'
 import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import Genre from '#models/genre'
@@ -66,6 +67,27 @@ export default class Webtoon extends BaseModel {
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
+
+  // Corbeille (roadmap etape 19) : NULL = actif, sinon date de mise en
+  // corbeille. Purge definitive apres TRASH_RETENTION_DAYS
+  // (services/trash.ts).
+  @column.dateTime()
+  declare deletedAt: DateTime | null
+
+  /*
+  | Scopes de la corbeille, a utiliser PARTOUT ou des webtoons sont lus :
+  | Webtoon.query().apply((scopes) => scopes.active()). Colonne qualifiee
+  | (webtoons.deleted_at) : le scope reste correct dans une requete avec
+  | jointure ou dans un whereHas. Les requetes SQL brutes (stats, anti-
+  | doublon) repetent la meme condition "deleted_at IS NULL".
+  */
+  static active = scope((query) => {
+    query.whereNull('webtoons.deleted_at')
+  })
+
+  static trashed = scope((query) => {
+    query.whereNotNull('webtoons.deleted_at')
+  })
 
   @beforeCreate()
   static assignUuid(webtoon: Webtoon) {

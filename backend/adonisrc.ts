@@ -70,7 +70,12 @@ export default defineConfig({
   | List of modules to import before starting the application.
   |
   */
-  preloads: [() => import('#start/routes'), () => import('#start/kernel')],
+  preloads: [
+    () => import('#start/routes'),
+    () => import('#start/kernel'),
+    // Purge de la corbeille au demarrage du serveur HTTP (roadmap etape 19).
+    { file: () => import('#start/trash_purge'), environment: ['web'] },
+  ],
 
   /*
   |--------------------------------------------------------------------------

@@ -14,3 +14,16 @@ export async function gotoHydrated(page: Page, url: string) {
     return !!root?.__vue_app__
   })
 }
+
+/**
+ * Nettoyage d'un webtoon cree par un test (roadmap etape 19) : depuis la
+ * corbeille, DELETE /api/webtoons/:id ne supprime plus rien, il met le
+ * webtoon en corbeille. La suppression definitive (DELETE /api/trash/:id)
+ * evite que la base locale se remplisse de webtoons en corbeille. Les deux
+ * appels sont tolerants : le webtoon peut deja etre en corbeille ou absent
+ * (404), selon l'endroit ou le test s'est arrete.
+ */
+export async function deleteWebtoonForever(page: Page, id: string) {
+  await page.request.delete(`/api/webtoons/${id}`)
+  await page.request.delete(`/api/trash/${id}`)
+}

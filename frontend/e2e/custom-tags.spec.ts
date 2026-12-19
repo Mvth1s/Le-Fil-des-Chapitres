@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 // Etape 18 : creer un tag, l'assigner a une entree, filtrer la liste par ce
 // tag, puis supprimer le tag : l'entree reste dans la liste, sans le tag.
@@ -10,8 +10,8 @@ const tagName = `E2E tag ${stamp}`
 const webtoonIds: string[] = []
 
 test.afterEach(async ({ page }) => {
-  // Supprimer le webtoon retire aussi l'entree de liste (cascade).
-  for (const id of webtoonIds.splice(0)) await page.request.delete(`/api/webtoons/${id}`)
+  // La suppression definitive du webtoon retire aussi l'entree de liste (cascade).
+  for (const id of webtoonIds.splice(0)) await deleteWebtoonForever(page, id)
   const tags = (await (await page.request.get('/api/user/tags')).json()) as Array<{
     id: string
     name: string
