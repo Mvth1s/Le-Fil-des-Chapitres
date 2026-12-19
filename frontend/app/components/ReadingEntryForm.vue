@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Tag } from '~/types/tag'
 import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 
 // Formulaire d'edition d'une entree de la liste de lecture (US-07), affiche
@@ -7,11 +8,14 @@ import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 const props = withDefaults(
   defineProps<{
     entry: UserWebtoon
+    // Tags de l'utilisateur proposes a l'assignation (etape 18).
+    tags?: Tag[]
     errors?: Record<string, string>
     globalError?: string
     submitting?: boolean
   }>(),
   {
+    tags: () => [],
     errors: () => ({}),
     globalError: '',
     submitting: false,
@@ -35,12 +39,14 @@ const values = reactive<ReadingEntryFormValues>({
   comment: props.entry.comment ?? '',
   startedAt: toDateInputValue(props.entry.startedAt),
   finishedAt: toDateInputValue(props.entry.finishedAt),
+  tagIds: props.entry.tags.map((tag) => tag.id),
 })
 
 const clientErrors = ref<Record<string, string>>({})
 const shownErrors = computed(() => ({ ...props.errors, ...clientErrors.value }))
 
 const commentId = useId()
+const tagsLegendId = useId()
 const chaptersTotal = props.entry.webtoon.chaptersTotal
 // Borne seulement pour une serie terminee (etape 17) : sinon le total est
 // le nombre de chapitres parus connus, que le lecteur peut depasser.
@@ -134,6 +140,31 @@ async function handleSubmit() {
       />
     </div>
 
+    <!-- Cases a cocher natives dans un fieldset : selection multiple
+         accessible au clavier, chaque tag annonce par son nom. -->
+    <fieldset
+      class="reading-entry-form__tags"
+      :aria-describedby="shownErrors.tagIds ? `${tagsLegendId}-error` : undefined"
+    >
+      <legend :id="tagsLegendId" class="reading-entry-form__label">Tags</legend>
+      <p v-if="tags.length === 0" class="reading-entry-form__hint">
+        Aucun tag pour le moment.
+        <NuxtLink to="/liste/tags" class="reading-entry-form__link">Créer un tag</NuxtLink>
+      </p>
+      <label v-for="tag in tags" :key="tag.id" class="reading-entry-form__tag">
+        <input
+          v-model="values.tagIds"
+          type="checkbox"
+          :value="tag.id"
+          class="reading-entry-form__checkbox"
+        >
+        <TagPill :name="tag.name" :color="tag.color" />
+      </label>
+      <p v-if="shownErrors.tagIds" :id="`${tagsLegendId}-error`" class="reading-entry-form__error">
+        {{ shownErrors.tagIds }}
+      </p>
+    </fieldset>
+
     <div class="reading-entry-form__actions">
       <AppButton
         variant="outline"
@@ -216,6 +247,53 @@ async function handleSubmit() {
 .reading-entry-form__dates > * {
   flex: 1;
   min-width: 160px;
+}
+
+.reading-entry-form__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reading-entry-form__tags > legend {
+  width: 100%;
+  margin-bottom: var(--spacing-xs);
+  padding: 0;
+}
+
+.reading-entry-form__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  cursor: pointer;
+}
+
+.reading-entry-form__checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-focus);
+}
+
+.reading-entry-form__checkbox:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.reading-entry-form__hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-soft);
+}
+
+.reading-entry-form__link {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-underline-offset: var(--spacing-xs);
 }
 
 .reading-entry-form__actions {

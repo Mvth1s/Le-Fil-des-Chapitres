@@ -20,3 +20,16 @@ export function uniqueViolationErrors(error: unknown) {
     errors: [{ message: 'The title has already been taken', rule: 'database.unique', field }],
   }
 }
+
+/**
+ * Meme traduction pour le nom d'un tag (etape 18) : seule la violation de
+ * l'index tags_user_id_lower_name_unique devient une 422 sur `name`, avec
+ * le message du validator (tag_rules.ts). Toute autre erreur : null.
+ */
+export function tagNameTakenErrors(error: unknown) {
+  const { code, constraint } = (error ?? {}) as { code?: string; constraint?: string }
+  if (code !== '23505' || constraint !== 'tags_user_id_lower_name_unique') return null
+  return {
+    errors: [{ message: 'Tu as déjà un tag avec ce nom.', rule: 'database.unique', field: 'name' }],
+  }
+}

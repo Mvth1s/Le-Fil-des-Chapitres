@@ -39,6 +39,8 @@ const webtoon = computed(() => ('webtoon' in props.item ? props.item.webtoon : p
 const total = computed(() => webtoon.value.chaptersTotal)
 const newChapterLikely = computed(() => !!entry.value?.newChapterLikely)
 const isHiatus = computed(() => webtoon.value.publicationStatus === 'hiatus')
+// Tags personnels de l'entree (etape 18), absents pour un webtoon du catalogue.
+const tags = computed(() => entry.value?.tags ?? [])
 const progress = computed(() =>
   entry.value ? progressPercent(entry.value.chaptersRead, total.value) : null
 )
@@ -86,6 +88,12 @@ const canIncrement = computed(
       <div v-if="webtoon.genres.length > 0" class="wt-card__genres">
         <AppGenreTag v-for="genre in webtoon.genres.slice(0, 2)" :key="genre.id" :name="genre.name" />
       </div>
+
+      <ul v-if="tags.length > 0" class="wt-card__tags" aria-label="Tags">
+        <li v-for="tag in tags" :key="tag.id">
+          <TagPill :name="tag.name" :color="tag.color" />
+        </li>
+      </ul>
 
       <div v-if="progress !== null" class="wt-card__progress" aria-hidden="true">
         <div class="wt-card__progress-bar" :style="{ width: `${progress}%` }" />
@@ -210,6 +218,15 @@ const canIncrement = computed(
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
+}
+
+.wt-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .wt-card__progress {

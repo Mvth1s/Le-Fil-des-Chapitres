@@ -41,7 +41,7 @@
 | 15 | Statistiques d'activité (calendrier, série) | `feature/activity-stats` | [x] |
 | 16 | Titres alternatifs et anti-doublon | `feature/alternative-titles` | [x] |
 | 17 | Rythme de parution et "à jour" | `feature/release-schedule` | [x] |
-| 18 | Tags personnalisés | `feature/custom-tags` | [ ] |
+| 18 | Tags personnalisés | `feature/custom-tags` | [x] |
 | 19 | Corbeille (suppression douce) | `feature/soft-delete` | [ ] |
 | 20 | Import / export JSON et CSV | `feature/import-export` | [ ] |
 | 21 | Upload des couvertures | `feature/cover-upload` | [ ] |

@@ -1,19 +1,18 @@
 <script setup lang="ts">
+import type { TagWithCount } from '~/types/tag'
 import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 import { filterAndSortReadingList, type ReadingListSort } from '~/utils/reading-list'
 
 const apiBase = useApiBase()
 const toast = useToast()
-const {
-  data: entries,
-  pending,
-  error,
-  refresh,
-} = await useFetch<UserWebtoon[]>(`${apiBase}/user/list`, {
-  // Cle stable, independante de l'URL (voir catalogue/index.vue) : partagee
-  // entre le SSR et l'hydratation.
-  key: 'user-list',
-})
+// Requetes en parallele. Cles stables, independantes de l'URL (voir
+// catalogue/index.vue) : partagees entre le SSR et l'hydratation, et avec
+// pages/liste/tags.vue. Un echec du chargement des tags ne bloque pas la
+// liste : le filtre par tag est simplement masque.
+const [{ data: entries, pending, error, refresh }, { data: userTags }] = await Promise.all([
+  useFetch<UserWebtoon[]>(`${apiBase}/user/list`, { key: 'user-list' }),
+  useFetch<TagWithCount[]>(`${apiBase}/user/tags`, { key: 'user-tags' }),
+])
 
 // Onglets de statut (decision V7), dans l'ordre du UI kit. '' = tous.
 const tabs: Array<{ value: UserWebtoonStatus | ''; label: string; empty: string }> = [
@@ -39,6 +38,8 @@ const tabCounts = computed(() => {
 const search = ref('')
 const debouncedSearch = useDebouncedRef(search, 300)
 const genreFilter = ref('')
+// Tag personnel (etape 18), '' = tous ; se combine aux autres filtres.
+const tagFilter = ref('')
 // Chaine dans le select ('' = toutes les notes), convertie en nombre pour le filtre.
 const minRatingFilter = ref('')
 const sort = ref<ReadingListSort>('title')
@@ -76,11 +77,23 @@ const genreFilterOptions = computed(() => {
   ]
 })
 
+// Tous les tags de l'utilisateur, meme sans entree : un tag tout juste cree
+// doit pouvoir etre choisi (la vue vide propose alors de reinitialiser).
+const tagFilterOptions = computed(() => [
+  { value: '', label: 'Tous les tags' },
+  ...(userTags.value ?? []).map((tag) => ({ value: tag.id, label: tag.name })),
+])
+
+// Tags proposes dans la modale d'edition. Repli sur les tags de l'entree si
+// la liste n'a pas pu etre chargee : ils restent coches et donc conserves.
+const formTags = computed(() => userTags.value ?? editTarget.value?.tags ?? [])
+
 const filteredEntries = computed(() =>
   filterAndSortReadingList(entries.value ?? [], {
     search: debouncedSearch.value,
     status: statusFilter.value,
     genreId: genreFilter.value,
+    tagId: tagFilter.value,
     minRating: minRatingFilter.value === '' ? null : Number(minRatingFilter.value),
     sort: sort.value,
   })
@@ -88,12 +101,20 @@ const filteredEntries = computed(() =>
 
 // L'onglet n'est pas un filtre a reinitialiser : c'est la vue choisie.
 const hasActiveFilters = computed(
-  () => !!(search.value || genreFilter.value || minRatingFilter.value || sort.value !== 'title')
+  () =>
+    !!(
+      search.value ||
+      genreFilter.value ||
+      tagFilter.value ||
+      minRatingFilter.value ||
+      sort.value !== 'title'
+    )
 )
 
 function resetFilters() {
   search.value = ''
   genreFilter.value = ''
+  tagFilter.value = ''
   minRatingFilter.value = ''
   sort.value = 'title'
 }
@@ -240,7 +261,11 @@ async function handleRemove() {
       eyebrow="Ton fil"
       title="Ma liste"
       subtitle="Ta progression, tes statuts, tes notes. Le bouton +1 chapitre met à jour ton avancée en un clic ; ouvre une carte pour modifier le reste."
-    />
+    >
+      <template #actions>
+        <AppButton to="/liste/tags" variant="outline" size="sm">Gérer mes tags</AppButton>
+      </template>
+    </AppPageHeader>
 
     <p v-if="pending" class="text-secondary">Chargement de la liste...</p>
 
@@ -272,7 +297,11 @@ async function handleRemove() {
         </button>
       </div>
 
-      <section class="filters" aria-label="Recherche, filtres et tri">
+      <section
+        class="filters"
+        :class="{ 'filters--tags': userTags?.length }"
+        aria-label="Recherche, filtres et tri"
+      >
         <div class="search">
           <label for="list-search" class="sr-only">Rechercher par titre ou auteur</label>
           <svg
@@ -298,6 +327,12 @@ async function handleRemove() {
           >
         </div>
         <AppSelect v-model="genreFilter" label="Genre" :options="genreFilterOptions" />
+        <AppSelect
+          v-if="userTags?.length"
+          v-model="tagFilter"
+          label="Tag"
+          :options="tagFilterOptions"
+        />
         <AppSelect v-model="minRatingFilter" label="Note minimale" :options="minRatingOptions" />
         <AppSelect v-model="sort" label="Trier par" :options="sortOptions" />
       </section>
@@ -345,6 +380,7 @@ async function handleRemove() {
         <ReadingEntryForm
           :key="editTarget.id"
           :entry="editTarget"
+          :tags="formTags"
           :errors="editErrors"
           :global-error="editGlobalError"
           :submitting="saving"
@@ -547,9 +583,14 @@ async function handleRemove() {
   text-underline-offset: var(--space-1);
 }
 
+.filters--tags {
+  grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(140px, 1fr));
+}
+
 @media (max-width: 1023px) {
-  .filters {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .filters,
+  .filters--tags {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .search {

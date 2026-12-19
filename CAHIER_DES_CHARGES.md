@@ -374,6 +374,11 @@ webtoons : aussi publication_status, release_day, release_frequency (rythme de p
 webtoons 1 ──── n webtoon_titles (titres alternatifs)
   webtoon_titles : id, webtoon_id (FK), title, language, normalized_title,
                    created_at, updated_at
+
+users 1 ──── n tags (tags personnels)
+user_webtoons n ──── n tags (via user_webtoon_tags)
+  tags : id, user_id (FK), name, color, created_at, updated_at
+  user_webtoon_tags : user_webtoon_id (FK), tag_id (FK)
 ```
 
 ### Détail des tables
@@ -486,6 +491,32 @@ webtoons 1 ──── n webtoon_titles (titres alternatifs)
 | `created_at` | TIMESTAMPTZ | NOT NULL | Date du changement |
 
 > Une ligne par appel qui change réellement `chapters_read` (hausse ou baisse), écrite dans la même transaction que la mise à jour de l'entrée. Rattachée à `user_webtoons`, jamais à `webtoons` (donnée de suivi personnelle). Index sur (`user_webtoon_id`, `created_at`, `id`) pour l'historique paginé.
+
+---
+
+#### Table `tags` (tags personnels)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `id` | UUID | PK, NOT NULL | Identifiant unique |
+| `user_id` | UUID | FK → users.id, NOT NULL, ON DELETE CASCADE | Propriétaire du tag |
+| `name` | VARCHAR(40) | NOT NULL | Nom du tag (ex : "Relecture") |
+| `color` | ENUM | NOT NULL | `primary` / `blue` / `rose` / `beige` / `accent` (couleurs de la charte) |
+| `created_at` | TIMESTAMP | NOT NULL | Date de création |
+| `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+
+> Index unique sur (`user_id`, `lower(name)`) : un nom une seule fois par utilisateur, sans tenir compte de la casse ("Relecture" et "relecture" sont le même tag). 50 tags au plus par utilisateur. Donnée de l'utilisateur : aucun lien avec `webtoons`.
+
+---
+
+#### Table `user_webtoon_tags` (jonction tags / liste de lecture)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `user_webtoon_id` | UUID | FK → user_webtoons.id, ON DELETE CASCADE | Entrée de la liste de lecture |
+| `tag_id` | UUID | FK → tags.id, ON DELETE CASCADE | Tag attribué |
+
+> Clé primaire composite : (`user_webtoon_id`, `tag_id`), index sur `tag_id`. Supprimer un tag le retire des entrées sans toucher aux entrées ; retirer une entrée de la liste efface ses associations sans toucher aux tags. Le tag et l'entrée appartiennent au même utilisateur (vérifié par l'API).
 
 ---
 
@@ -602,7 +633,8 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/catalogue/ajouter` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
 | `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste", historique de lecture si le titre est dans la liste |
 | `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant |
-| `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression et filtres |
+| `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag) |
+| `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
 
 ### Endpoints API (AdonisJS)
@@ -636,7 +668,7 @@ Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 | `GET` | `/api/user/list` | Récupère la liste de lecture de l'utilisateur |
 | `GET` | `/api/user/list/to-read-this-week` | Entrées avec un nouveau chapitre probable (`newChapterLikely`), triées par jour de parution (lundi d'abord) puis par titre |
 | `POST` | `/api/user/list` | Ajouter un webtoon à la liste |
-| `PUT` | `/api/user/list/:id` | Modifier une entrée (statut, chapitres, note, commentaire, dates) |
+| `PUT` | `/api/user/list/:id` | Modifier une entrée (statut, chapitres, note, commentaire, dates, tags) |
 | `PATCH` | `/api/user/list/:id/progress` | Mise à jour rapide de la progression (+1 chapitre) |
 | `DELETE` | `/api/user/list/:id` | Retirer un webtoon de la liste |
 | `GET` | `/api/user/list/:id/history` | Historique de progression d'une entrée, paginé (`page`, `limit` de 1 à 50, 10 par défaut), du plus récent au plus ancien |
@@ -649,7 +681,23 @@ Règles de contrat de la liste de lecture :
 - Passage automatique en `completed` : quand `chaptersRead` atteint `chapters_total` et que le webtoon est `finished` uniquement. Une série `ongoing`, `hiatus` ou `cancelled` garde le statut envoyé ou existant. La règle n'est évaluée que quand `chaptersRead` change : un webtoon qui passe ensuite à `finished` ne termine pas rétroactivement les lecteurs déjà à jour.
 - `finished_at` est renseigné automatiquement au passage au statut `completed` (y compris par atteinte de `chapters_total` d'une série terminée), s'il n'est pas déjà fourni.
 - `newChapterLikely` (booléen, sur chaque entrée de `GET /api/user/list`, `to-read-this-week` et des réponses `POST`, `PUT` et `PATCH .../progress`) : vrai si l'entrée est `reading`, le webtoon `ongoing`, le lecteur à jour (`chapters_total` connu et atteint), le jour et la fréquence de parution connus, et qu'une parution est attendue strictement après le jour de la dernière progression (dernier `reading_logs` de l'entrée, sinon `updated_at` de l'entrée), aujourd'hui compris, en jours civils `Europe/Paris`. `weekly` : un jour de parution passé ; `biweekly` : au moins 14 jours écoulés ; `monthly` : premier jour de parution du mois passé ; `irregular` : jamais. Un `+1` (la dernière progression devient aujourd'hui) fait disparaître le signal.
+- Tags : chaque entrée de `GET /api/user/list`, `to-read-this-week` et des réponses `POST`, `PUT` et `PATCH .../progress` porte `tags: [{ id, userId, name, color, createdAt, updatedAt }]`, triés par nom sans casse (`[]` si aucun). `POST` et `PUT` acceptent `tagIds` (tableau d'UUID distincts, 50 au plus) : remplacement complet des tags de l'entrée ; en `PUT`, absent = inchangé, `[]` = aucun tag. `422` (champ `tagIds`, code `E_INVALID_TAG_IDS`) si un id n'est pas un tag de l'utilisateur ; rien n'est alors modifié.
 - Historique (`reading_logs`) : chaque appel `POST`, `PUT` ou `PATCH .../progress` qui change réellement `chaptersRead` écrit une ligne `chaptersBefore -> chaptersAfter` dans la même transaction (une ligne par appel, baisses comprises ; `POST` à 0 chapitre n'écrit rien). Pas d'historique rétroactif. Les lignes sont supprimées avec l'entrée. Réponse de `GET .../history` : `{ meta, data }` (paginator Lucid, clés en camelCase).
+
+#### Tags personnels
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/user/tags` | Tags de l'utilisateur, triés par nom sans casse, avec `entriesCount` (nombre d'entrées qui les portent) |
+| `POST` | `/api/user/tags` | Créer un tag (`name`, `color`) |
+| `PUT` | `/api/user/tags/:id` | Renommer un tag et/ou changer sa couleur (champ absent = inchangé) |
+| `DELETE` | `/api/user/tags/:id` | Supprimer un tag (retiré des entrées, entrées intactes) |
+
+- `name` : 1 à 40 caractères après suppression des espaces de début et de fin, unique par utilisateur sans tenir compte de la casse (`422`, `rule: database.unique`, y compris en cas de requêtes concurrentes). Renommer un tag en changeant seulement sa casse est permis.
+- `color` : `primary`, `blue`, `rose`, `beige` ou `accent` (couleurs de la charte), jamais d'hexadécimal (`422`).
+- 50 tags au plus par utilisateur : `422` (code `E_TAG_LIMIT_REACHED`) au-delà ; le comptage est sérialisé par utilisateur.
+- Un tag d'un autre utilisateur répond `404` en `PUT` et `DELETE` et n'apparaît jamais dans `GET`.
+- Réponses `POST` (`201`) et `PUT` (`200`) : le tag avec `entriesCount`. `DELETE` : `204`.
 
 #### Genres
 

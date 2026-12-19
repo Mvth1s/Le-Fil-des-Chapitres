@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { GENRE_TONE_COLORS, type GenreTone } from '~/utils/genre-colors'
+import { TAG_COLORS } from '~/types/tag'
+import { tagColorVars } from '~/utils/tags'
 
 // Les valeurs sont lues dans main.css pour que le test suive le CSS reel
 // (et detecte une derive entre les tokens CSS et les constantes TS).
@@ -86,6 +88,24 @@ describe('GENRE_TONE_COLORS', () => {
   it.each(Object.keys(expectedBg) as GenreTone[])('%s text reaches 4.5:1 on its background', (tone) => {
     const { fg, bg } = GENRE_TONE_COLORS[tone]
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(TEXT_MIN)
+  })
+})
+
+// Pastilles des tags personnels (etape 18) : nom en --color-text sur la
+// teinte claire de la couleur choisie.
+describe('tag pills', () => {
+  it.each([...TAG_COLORS])('%s uses palette tokens only', (color) => {
+    expect(tagColorVars(color)).toEqual({
+      dot: `var(--color-${color})`,
+      bg: `var(--color-${color}-tint)`,
+    })
+    expect(() => token(`color-${color}`)).not.toThrow()
+  })
+
+  it.each([...TAG_COLORS])('text reaches 4.5:1 on the %s tint', (color) => {
+    expect(contrast(token('color-text'), token(`color-${color}-tint`))).toBeGreaterThanOrEqual(
+      TEXT_MIN
+    )
   })
 })
 

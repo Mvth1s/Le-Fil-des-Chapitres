@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { uniqueViolationErrors } from '#services/unique_violation'
+import { tagNameTakenErrors, uniqueViolationErrors } from '#services/unique_violation'
 
 test.group('uniqueViolationErrors', () => {
   test('traduit 23505 en erreur Vine sur le champ de la contrainte', ({ assert }) => {
@@ -24,5 +24,25 @@ test.group('uniqueViolationErrors', () => {
     assert.isNull(uniqueViolationErrors({ code: '23503' }))
     assert.isNull(uniqueViolationErrors(new Error('boom')))
     assert.isNull(uniqueViolationErrors(undefined))
+  })
+})
+
+test.group('tagNameTakenErrors', () => {
+  test('traduit la violation de l index des tags en 422 sur name', ({ assert }) => {
+    assert.deepEqual(
+      tagNameTakenErrors({ code: '23505', constraint: 'tags_user_id_lower_name_unique' }),
+      {
+        errors: [
+          { message: 'Tu as déjà un tag avec ce nom.', rule: 'database.unique', field: 'name' },
+        ],
+      }
+    )
+  })
+
+  test('renvoie null pour une autre contrainte ou une autre erreur', ({ assert }) => {
+    assert.isNull(tagNameTakenErrors({ code: '23505', constraint: 'webtoons_title_unique' }))
+    assert.isNull(tagNameTakenErrors({ code: '23503' }))
+    assert.isNull(tagNameTakenErrors(new Error('boom')))
+    assert.isNull(tagNameTakenErrors(undefined))
   })
 })

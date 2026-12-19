@@ -246,6 +246,7 @@ describe('page catalogue : filtres et affichage', () => {
         createdAt: '2026-01-02T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
         newChapterLikely: false,
+        tags: [],
         webtoon: WEBTOON_1_ACTION,
       },
     ]
@@ -280,6 +281,7 @@ function makeEntry(
     createdAt: '2026-01-02T00:00:00.000Z',
     updatedAt: '2026-01-02T00:00:00.000Z',
     newChapterLikely: false,
+    tags: [],
     webtoon,
     ...overrides,
   }
