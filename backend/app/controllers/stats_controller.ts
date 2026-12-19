@@ -35,8 +35,9 @@ const PARIS_DAY = `(rl.created_at AT TIME ZONE '${ACTIVITY_TIMEZONE}')::date`
  * complet suivi d'un calcul en memoire (voir consignes backend du projet).
  */
 export default class StatsController {
-  async index({ response }: HttpContext) {
-    const user = await getCurrentUser()
+  async index(ctx: HttpContext) {
+    const { response } = ctx
+    const user = await getCurrentUser(ctx)
 
     const [totalRow] = await UserWebtoon.query()
       .apply((scopes) => scopes.visible())
@@ -111,8 +112,9 @@ export default class StatsController {
    *   garde sa vraie longueur).
    * - chaptersThisMonth : mois civil courant a Paris, independant de la plage.
    */
-  async activity({ request, response }: HttpContext) {
-    const user = await getCurrentUser()
+  async activity(ctx: HttpContext) {
+    const { request, response } = ctx
+    const user = await getCurrentUser(ctx)
     const payload = await request.validateUsing(activityRangeValidator)
     const { from, to } = resolveActivityRange(payload)
 

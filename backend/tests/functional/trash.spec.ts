@@ -9,7 +9,7 @@ import Tag from '#models/tag'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
 import WebtoonTitle from '#models/webtoon_title'
-import { getCurrentUser } from '#services/current_user'
+import { testUser } from '#tests/helpers/auth'
 import { purgeExpiredTrash, TRASH_RETENTION_DAYS } from '#services/trash'
 
 /**
@@ -24,7 +24,7 @@ function isolateEachTest(group: Group) {
     return () => db.rollbackGlobalTransaction()
   })
   group.each.setup(async () => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     await UserWebtoon.query().where('userId', user.id).delete()
     await Tag.query().where('userId', user.id).delete()
     await Webtoon.query().whereNotNull('deleted_at').delete()
@@ -33,7 +33,7 @@ function isolateEachTest(group: Group) {
 
 /** Webtoon (genre romance) dans la liste : 12 chapitres en 2 progressions, note 8, un tag. */
 async function createListedWebtoon(title: string) {
-  const user = await getCurrentUser()
+  const user = await testUser()
   const romance = await Genre.findByOrFail('slug', 'romance')
   const webtoon = await Webtoon.create({ title, author: 'Test', chaptersTotal: 40 })
   await webtoon.related('genres').attach([romance.id])
@@ -84,7 +84,7 @@ test.group('Corbeille - suppression douce', (group) => {
   }) => {
     const { webtoon, entry } = await createListedWebtoon('Quorbelin Un')
 
-    const response = await client.delete(`/api/webtoons/${webtoon.id}`)
+    const response = await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
     response.assertStatus(204)
 
     const stored = await Webtoon.findOrFail(webtoon.id)
@@ -99,20 +99,23 @@ test.group('Corbeille - suppression douce', (group) => {
     assert,
   }) => {
     const { webtoon } = await createListedWebtoon('Quorbelin Deux')
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
 
-    const list = await client.get('/api/webtoons')
+    const list = await client.get('/api/webtoons').loginAs(await testUser())
     assert.notInclude(
       (list.body() as { id: string }[]).map((item) => item.id),
       webtoon.id
     )
-    await expectStatus(client.get(`/api/webtoons/${webtoon.id}`), 404)
+    await expectStatus(client.get(`/api/webtoons/${webtoon.id}`).loginAs(await testUser()), 404)
     await expectStatus(
-      client.put(`/api/webtoons/${webtoon.id}`).json({ title: 'Quorbelin X', author: 'T' }),
+      client
+        .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
+        .json({ title: 'Quorbelin X', author: 'T' }),
       404
     )
     // Deja en corbeille : 404, comme un id inconnu.
-    await expectStatus(client.delete(`/api/webtoons/${webtoon.id}`), 404)
+    await expectStatus(client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser()), 404)
   })
 
   test('les entrees du webtoon sont masquees de la liste et inaccessibles (404)', async ({
@@ -121,22 +124,34 @@ test.group('Corbeille - suppression douce', (group) => {
   }) => {
     const { webtoon, entry } = await createListedWebtoon('Quorbelin Trois')
     const kept = await createListedWebtoon('Quorbelin Trois Bis')
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
 
-    const list = await client.get('/api/user/list')
+    const list = await client.get('/api/user/list').loginAs(await testUser())
     list.assertStatus(200)
     assert.deepEqual(
       (list.body() as { id: string }[]).map((item) => item.id),
       [kept.entry.id]
     )
 
-    await expectStatus(client.put(`/api/user/list/${entry.id}`).json({ rating: 2 }), 404)
     await expectStatus(
-      client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 13 }),
+      client
+        .put(`/api/user/list/${entry.id}`)
+        .loginAs(await testUser())
+        .json({ rating: 2 }),
       404
     )
-    await expectStatus(client.get(`/api/user/list/${entry.id}/history`), 404)
-    await expectStatus(client.delete(`/api/user/list/${entry.id}`), 404)
+    await expectStatus(
+      client
+        .patch(`/api/user/list/${entry.id}/progress`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 13 }),
+      404
+    )
+    await expectStatus(
+      client.get(`/api/user/list/${entry.id}/history`).loginAs(await testUser()),
+      404
+    )
+    await expectStatus(client.delete(`/api/user/list/${entry.id}`).loginAs(await testUser()), 404)
     // Rien n'a bouge.
     const stored = await UserWebtoon.findOrFail(entry.id)
     assert.equal(stored.chaptersRead, 12)
@@ -144,7 +159,7 @@ test.group('Corbeille - suppression douce', (group) => {
   })
 
   test('to-read-this-week ignore les webtoons en corbeille', async ({ client, assert }) => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     const yesterday = DateTime.now().setZone('Europe/Paris').minus({ days: 1 }).weekday - 1
     const webtoon = await Webtoon.create({
       title: 'Quorbelin Semaine',
@@ -165,11 +180,11 @@ test.group('Corbeille - suppression douce', (group) => {
       .where('id', entry.id)
       .update({ updated_at: DateTime.now().minus({ days: 10 }).toSQL() })
 
-    const before = await client.get('/api/user/list/to-read-this-week')
+    const before = await client.get('/api/user/list/to-read-this-week').loginAs(await testUser())
     assert.lengthOf(before.body(), 1)
 
-    await client.delete(`/api/webtoons/${webtoon.id}`)
-    const after = await client.get('/api/user/list/to-read-this-week')
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
+    const after = await client.get('/api/user/list/to-read-this-week').loginAs(await testUser())
     after.assertStatus(200)
     assert.lengthOf(after.body(), 0)
   })
@@ -180,6 +195,7 @@ test.group('Corbeille - suppression douce', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'plan_to_read' })
     response.assertStatus(404)
   })
@@ -191,15 +207,18 @@ test.group('Corbeille - suppression douce', (group) => {
     const { webtoon, entry, tag } = await createListedWebtoon('Quorbelin Tag')
     const other = await createListedWebtoon('Quorbelin Tag Bis')
     await other.entry.related('tags').attach([tag.id])
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
 
-    const index = await client.get('/api/user/tags')
+    const index = await client.get('/api/user/tags').loginAs(await testUser())
     const found = (index.body() as { id: string; entriesCount: number }[]).find(
       (item) => item.id === tag.id
     )
     assert.equal(found?.entriesCount, 1)
 
-    const update = await client.put(`/api/user/tags/${tag.id}`).json({ color: 'blue' })
+    const update = await client
+      .put(`/api/user/tags/${tag.id}`)
+      .loginAs(await testUser())
+      .json({ color: 'blue' })
     update.assertStatus(200)
     assert.equal(update.body().entriesCount, 1)
     // L'association reste en base pour la restauration.
@@ -216,11 +235,11 @@ test.group('Corbeille - statistiques', (group) => {
     assert,
   }) => {
     const { webtoon } = await createListedWebtoon('Quorbelin Stats')
-    const before = await client.get('/api/stats')
+    const before = await client.get('/api/stats').loginAs(await testUser())
     assert.equal(before.body().totalWebtoons, 1)
 
-    await client.delete(`/api/webtoons/${webtoon.id}`)
-    const response = await client.get('/api/stats')
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
+    const response = await client.get('/api/stats').loginAs(await testUser())
     response.assertStatus(200)
     assert.deepEqual(response.body(), {
       totalWebtoons: 0,
@@ -237,13 +256,13 @@ test.group('Corbeille - statistiques', (group) => {
     assert,
   }) => {
     const { webtoon } = await createListedWebtoon('Quorbelin Activite')
-    const before = await client.get('/api/stats/activity')
+    const before = await client.get('/api/stats/activity').loginAs(await testUser())
     assert.equal(before.body().totalChapters, 12)
     assert.equal(before.body().chaptersThisMonth, 12)
     assert.equal(before.body().longestStreak, 1)
 
-    await client.delete(`/api/webtoons/${webtoon.id}`)
-    const after = await client.get('/api/stats/activity')
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
+    const after = await client.get('/api/stats/activity').loginAs(await testUser())
     after.assertStatus(200)
     assert.deepEqual(after.body().days, [])
     assert.equal(after.body().totalChapters, 0)
@@ -258,13 +277,16 @@ test.group('Corbeille - titres et anti-doublon', (group) => {
 
   test('un titre en corbeille peut etre recree, principal ou alternatif', async ({ client }) => {
     const { webtoon } = await createListedWebtoon('Quorbelin Titre')
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
 
-    const response = await client.post('/api/webtoons').json({
-      title: 'Quorbelin Titre',
-      author: 'Test',
-      alternativeTitles: [{ title: 'Quorbelin Titre Alt', language: 'en' }],
-    })
+    const response = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: 'Quorbelin Titre',
+        author: 'Test',
+        alternativeTitles: [{ title: 'Quorbelin Titre Alt', language: 'en' }],
+      })
     response.assertStatus(201)
   })
 
@@ -272,12 +294,16 @@ test.group('Corbeille - titres et anti-doublon', (group) => {
     const { webtoon } = await createListedWebtoon('Quorbelin Doublon')
     const before = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: 'quorbelin doublon' })
     assert.lengthOf(before.body(), 1)
 
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
     for (const title of ['quorbelin doublon', 'Quorbelin Doublon Alt']) {
-      const after = await client.get('/api/webtoons/check-duplicate').qs({ title })
+      const after = await client
+        .get('/api/webtoons/check-duplicate')
+        .loginAs(await testUser())
+        .qs({ title })
       after.assertStatus(200)
       assert.lengthOf(after.body(), 0)
     }
@@ -298,7 +324,7 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
     await trashAt(older, olderAt)
     await trashAt(newer, DateTime.now().minus({ hours: 1 }))
 
-    const response = await client.get('/api/trash')
+    const response = await client.get('/api/trash').loginAs(await testUser())
     response.assertStatus(200)
     const body = response.body() as { id: string; deletedAt: string; purgeAt: string }[]
     assert.deepEqual(
@@ -317,17 +343,21 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
     assert,
   }) => {
     const { webtoon, entry, tag } = await createListedWebtoon('Quorbelin Retour')
-    const listBefore = await bodyOf(client.get('/api/user/list'))
-    const historyBefore = await bodyOf(client.get(`/api/user/list/${entry.id}/history`))
-    const statsBefore = await bodyOf(client.get('/api/stats'))
+    const listBefore = await bodyOf(client.get('/api/user/list').loginAs(await testUser()))
+    const historyBefore = await bodyOf(
+      client.get(`/api/user/list/${entry.id}/history`).loginAs(await testUser())
+    )
+    const statsBefore = await bodyOf(client.get('/api/stats').loginAs(await testUser()))
 
-    await client.delete(`/api/webtoons/${webtoon.id}`)
-    const response = await client.post(`/api/webtoons/${webtoon.id}/restore`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
+    const response = await client
+      .post(`/api/webtoons/${webtoon.id}/restore`)
+      .loginAs(await testUser())
     response.assertStatus(200)
     assert.isNull(response.body().deletedAt)
     assert.lengthOf(response.body().alternativeTitles, 1)
 
-    const listAfter = await bodyOf(client.get('/api/user/list'))
+    const listAfter = await bodyOf(client.get('/api/user/list').loginAs(await testUser()))
     assert.deepEqual(listAfter, listBefore)
     assert.equal(listAfter[0].chaptersRead, 12)
     assert.equal(listAfter[0].rating, 8)
@@ -335,16 +365,24 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
       listAfter[0].tags.map((item: { id: string }) => item.id),
       [tag.id]
     )
-    assert.deepEqual(await bodyOf(client.get(`/api/user/list/${entry.id}/history`)), historyBefore)
-    assert.deepEqual(await bodyOf(client.get('/api/stats')), statsBefore)
-    await expectStatus(client.get(`/api/webtoons/${webtoon.id}`), 200)
+    assert.deepEqual(
+      await bodyOf(client.get(`/api/user/list/${entry.id}/history`).loginAs(await testUser())),
+      historyBefore
+    )
+    assert.deepEqual(await bodyOf(client.get('/api/stats').loginAs(await testUser())), statsBefore)
+    await expectStatus(client.get(`/api/webtoons/${webtoon.id}`).loginAs(await testUser()), 200)
   })
 
   test('restaurer un webtoon absent de la corbeille renvoie 404', async ({ client }) => {
     const active = await Webtoon.create({ title: 'Quorbelin Pas Supprime', author: 'Test' })
-    await expectStatus(client.post(`/api/webtoons/${active.id}/restore`), 404)
     await expectStatus(
-      client.post('/api/webtoons/00000000-0000-0000-0000-000000000000/restore'),
+      client.post(`/api/webtoons/${active.id}/restore`).loginAs(await testUser()),
+      404
+    )
+    await expectStatus(
+      client
+        .post('/api/webtoons/00000000-0000-0000-0000-000000000000/restore')
+        .loginAs(await testUser()),
       404
     )
   })
@@ -354,11 +392,13 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
     assert,
   }) => {
     const webtoon = await Webtoon.create({ title: 'Quorbelin Repris', author: 'Test' })
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
     // Meme titre une fois normalise (casse, accent).
     await Webtoon.create({ title: 'quorbelin REPRÎS', author: 'Autre' })
 
-    const response = await client.post(`/api/webtoons/${webtoon.id}/restore`)
+    const response = await client
+      .post(`/api/webtoons/${webtoon.id}/restore`)
+      .loginAs(await testUser())
     response.assertStatus(409)
     assert.include(response.body().errors[0].message, 'Quorbelin Repris')
     const stored = await Webtoon.findOrFail(webtoon.id)
@@ -370,14 +410,16 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
     assert,
   }) => {
     const { webtoon } = await createListedWebtoon('Quorbelin Alterne')
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
     const other = await Webtoon.create({ title: 'Quorbelin Autre', author: 'Test' })
     await other.related('alternativeTitles').create({
       title: 'Quorbelin Alterne Alt',
       language: 'fr',
     })
 
-    const response = await client.post(`/api/webtoons/${webtoon.id}/restore`)
+    const response = await client
+      .post(`/api/webtoons/${webtoon.id}/restore`)
+      .loginAs(await testUser())
     response.assertStatus(409)
     assert.include(response.body().errors[0].message, 'Quorbelin Alterne Alt')
   })
@@ -387,9 +429,9 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
     assert,
   }) => {
     const { webtoon, entry, tag } = await createListedWebtoon('Quorbelin Fin')
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
 
-    const response = await client.delete(`/api/trash/${webtoon.id}`)
+    const response = await client.delete(`/api/trash/${webtoon.id}`).loginAs(await testUser())
     response.assertStatus(204)
     assert.isNull(await Webtoon.find(webtoon.id))
     assert.isNull(await UserWebtoon.find(entry.id))
@@ -397,7 +439,10 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
     assert.lengthOf(await WebtoonTitle.query().where('webtoonId', webtoon.id), 0)
     // Le tag lui-meme survit : il appartient a l'utilisateur.
     assert.isNotNull(await Tag.find(tag.id))
-    await expectStatus(client.post(`/api/webtoons/${webtoon.id}/restore`), 404)
+    await expectStatus(
+      client.post(`/api/webtoons/${webtoon.id}/restore`).loginAs(await testUser()),
+      404
+    )
   })
 
   test('DELETE /api/trash/:id refuse un webtoon actif ou inconnu (404)', async ({
@@ -405,10 +450,13 @@ test.group('Corbeille - liste, restauration, suppression definitive', (group) =>
     assert,
   }) => {
     const active = await Webtoon.create({ title: 'Quorbelin Actif Bis', author: 'Test' })
-    await expectStatus(client.delete(`/api/trash/${active.id}`), 404)
+    await expectStatus(client.delete(`/api/trash/${active.id}`).loginAs(await testUser()), 404)
     assert.isNotNull(await Webtoon.find(active.id))
-    await expectStatus(client.delete('/api/trash/00000000-0000-0000-0000-000000000000'), 404)
-    await expectStatus(client.delete('/api/trash/abc'), 404)
+    await expectStatus(
+      client.delete('/api/trash/00000000-0000-0000-0000-000000000000').loginAs(await testUser()),
+      404
+    )
+    await expectStatus(client.delete('/api/trash/abc').loginAs(await testUser()), 404)
   })
 })
 
@@ -438,7 +486,7 @@ test.group('Corbeille - purge automatique', (group) => {
     await trashAt(webtoon, DateTime.now().minus({ days: TRASH_RETENTION_DAYS + 1 }))
     await trashAt(kept, DateTime.now().minus({ days: 1 }))
 
-    const response = await client.get('/api/trash')
+    const response = await client.get('/api/trash').loginAs(await testUser())
     response.assertStatus(200)
     assert.deepEqual(
       (response.body() as { id: string }[]).map((item) => item.id),

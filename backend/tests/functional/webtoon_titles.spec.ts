@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { testUser } from '#tests/helpers/auth'
 import Webtoon from '#models/webtoon'
 import WebtoonTitle from '#models/webtoon_title'
 
@@ -18,14 +19,17 @@ test.group('Webtoons API - titres alternatifs', (group) => {
   group.each.teardown(cleanup)
 
   test('POST cree les titres alternatifs et GET les renvoie', async ({ client, assert }) => {
-    const created = await client.post('/api/webtoons').json({
-      title: `${PREFIX} Un`,
-      author: 'Test',
-      alternativeTitles: [
-        { title: 'Zorvalique Coreen', language: 'ko' },
-        { title: 'Zorvalique Anglais', language: 'en' },
-      ],
-    })
+    const created = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: `${PREFIX} Un`,
+        author: 'Test',
+        alternativeTitles: [
+          { title: 'Zorvalique Coreen', language: 'ko' },
+          { title: 'Zorvalique Anglais', language: 'en' },
+        ],
+      })
     created.assertStatus(201)
     const body = created.body() as WebtoonBody
     assert.deepEqual(
@@ -38,25 +42,28 @@ test.group('Webtoons API - titres alternatifs', (group) => {
     assert.notProperty(body, 'normalizedTitle')
     assert.notProperty(body.alternativeTitles[0], 'normalizedTitle')
 
-    const shown = await client.get(`/api/webtoons/${body.id}`)
+    const shown = await client.get(`/api/webtoons/${body.id}`).loginAs(await testUser())
     shown.assertStatus(200)
     assert.lengthOf((shown.body() as WebtoonBody).alternativeTitles, 2)
 
-    const list = await client.get('/api/webtoons')
+    const list = await client.get('/api/webtoons').loginAs(await testUser())
     const inList = (list.body() as WebtoonBody[]).find((webtoon) => webtoon.id === body.id)
     assert.lengthOf(inList!.alternativeTitles, 2)
   })
 
   test('POST ignore les doublons au sein du meme webtoon', async ({ client, assert }) => {
-    const created = await client.post('/api/webtoons').json({
-      title: `${PREFIX} Deux`,
-      author: 'Test',
-      alternativeTitles: [
-        { title: 'zorvalique deux', language: 'fr' },
-        { title: 'Brumevent', language: 'en' },
-        { title: 'BRUMÉVENT', language: 'fr' },
-      ],
-    })
+    const created = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: `${PREFIX} Deux`,
+        author: 'Test',
+        alternativeTitles: [
+          { title: 'zorvalique deux', language: 'fr' },
+          { title: 'Brumevent', language: 'en' },
+          { title: 'BRUMÉVENT', language: 'fr' },
+        ],
+      })
     created.assertStatus(201)
     const titles = (created.body() as WebtoonBody).alternativeTitles
     assert.deepEqual(
@@ -66,11 +73,14 @@ test.group('Webtoons API - titres alternatifs', (group) => {
   })
 
   test('POST refuse une langue hors liste', async ({ client }) => {
-    const response = await client.post('/api/webtoons').json({
-      title: `${PREFIX} Langue`,
-      author: 'Test',
-      alternativeTitles: [{ title: 'Zorvalique Klingon', language: 'tlh' }],
-    })
+    const response = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: `${PREFIX} Langue`,
+        author: 'Test',
+        alternativeTitles: [{ title: 'Zorvalique Klingon', language: 'tlh' }],
+      })
     response.assertStatus(422)
   })
 
@@ -80,15 +90,19 @@ test.group('Webtoons API - titres alternatifs', (group) => {
 
     const unchanged = await client
       .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
       .json({ title: webtoon.title, author: 'Test' })
     unchanged.assertStatus(200)
     assert.lengthOf((unchanged.body() as WebtoonBody).alternativeTitles, 1)
 
-    const replaced = await client.put(`/api/webtoons/${webtoon.id}`).json({
-      title: webtoon.title,
-      author: 'Test',
-      alternativeTitles: [{ title: 'Nouveau titre zv', language: 'ja' }],
-    })
+    const replaced = await client
+      .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
+      .json({
+        title: webtoon.title,
+        author: 'Test',
+        alternativeTitles: [{ title: 'Nouveau titre zv', language: 'ja' }],
+      })
     replaced.assertStatus(200)
     assert.deepEqual(
       (replaced.body() as WebtoonBody).alternativeTitles.map(({ title }) => title),
@@ -97,6 +111,7 @@ test.group('Webtoons API - titres alternatifs', (group) => {
 
     const emptied = await client
       .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
       .json({ title: webtoon.title, author: 'Test', alternativeTitles: [] })
     emptied.assertStatus(200)
     assert.lengthOf((emptied.body() as WebtoonBody).alternativeTitles, 0)
@@ -110,11 +125,11 @@ test.group('Webtoons API - titres alternatifs', (group) => {
     await webtoon.related('alternativeTitles').create({ title: 'Titre cascade zv', language: 'en' })
 
     // Corbeille (etape 19) : les titres restent tant que le webtoon y est.
-    const trashed = await client.delete(`/api/webtoons/${webtoon.id}`)
+    const trashed = await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
     trashed.assertStatus(204)
     assert.lengthOf(await WebtoonTitle.query().where('webtoon_id', webtoon.id), 1)
 
-    const response = await client.delete(`/api/trash/${webtoon.id}`)
+    const response = await client.delete(`/api/trash/${webtoon.id}`).loginAs(await testUser())
     response.assertStatus(204)
     assert.lengthOf(await WebtoonTitle.query().where('webtoon_id', webtoon.id), 0)
   })
@@ -139,12 +154,16 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
 
   test('POST et PUT refusent un titre de plus de 255 caracteres', async ({ client }) => {
     const tooLong = `${PREFIX} ${'x'.repeat(256 - PREFIX.length - 1)}`
-    const created = await client.post('/api/webtoons').json({ title: tooLong, author: 'Test' })
+    const created = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({ title: tooLong, author: 'Test' })
     created.assertStatus(422)
 
     const webtoon = await Webtoon.create({ title: `${PREFIX} Long`, author: 'Test' })
     const updated = await client
       .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
       .json({ title: tooLong, author: 'Test' })
     updated.assertStatus(422)
   })
@@ -155,8 +174,12 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
   }) => {
     // Les deux requetes peuvent passer le validator avant l'INSERT de
     // l'autre : la contrainte UNIQUE tranche (23505 traduit en 422).
+    const user = await testUser()
     const send = () =>
-      client.post('/api/webtoons').json({ title: `${PREFIX} Course`, author: 'Test' })
+      client
+        .post('/api/webtoons')
+        .loginAs(user)
+        .json({ title: `${PREFIX} Course`, author: 'Test' })
     const responses = await Promise.all([send(), send()])
     const statuses = responses.map((r) => r.status()).sort()
     assert.deepEqual(statuses, [201, 422])
@@ -167,6 +190,7 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
 
     const response = await client
       .post('/api/webtoons')
+      .loginAs(await testUser())
       .json({ title: `${PREFIX.toUpperCase()} - heroine!`, author: 'Test' })
     response.assertStatus(422)
   })
@@ -179,6 +203,7 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
 
     const response = await client
       .post('/api/webtoons')
+      .loginAs(await testUser())
       .json({ title: 'zorvalique  traduit', author: 'Test' })
     response.assertStatus(422)
   })
@@ -186,11 +211,14 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
   test("POST refuse un titre alternatif egal au titre d'un autre", async ({ client, assert }) => {
     await Webtoon.create({ title: `${PREFIX} Existant`, author: 'Test' })
 
-    const response = await client.post('/api/webtoons').json({
-      title: `${PREFIX} Nouveau`,
-      author: 'Test',
-      alternativeTitles: [{ title: 'ZORVALIQUE EXISTANT', language: 'en' }],
-    })
+    const response = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: `${PREFIX} Nouveau`,
+        author: 'Test',
+        alternativeTitles: [{ title: 'ZORVALIQUE EXISTANT', language: 'en' }],
+      })
     response.assertStatus(422)
     assert.equal(
       (response.body() as { errors: { field: string }[] }).errors[0].field,
@@ -203,11 +231,14 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
     await other.related('alternativeTitles').create({ title: 'Zorvalique Pris', language: 'fr' })
     const webtoon = await Webtoon.create({ title: `${PREFIX} Edite`, author: 'Test' })
 
-    const response = await client.put(`/api/webtoons/${webtoon.id}`).json({
-      title: webtoon.title,
-      author: 'Test',
-      alternativeTitles: [{ title: 'zorvalique pris', language: 'en' }],
-    })
+    const response = await client
+      .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
+      .json({
+        title: webtoon.title,
+        author: 'Test',
+        alternativeTitles: [{ title: 'zorvalique pris', language: 'en' }],
+      })
     response.assertStatus(422)
   })
 
@@ -216,15 +247,19 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
     await webtoon.related('alternativeTitles').create({ title: 'Zorvalique Moi', language: 'fr' })
     await Webtoon.create({ title: `${PREFIX} Voisin`, author: 'Test' })
 
-    const kept = await client.put(`/api/webtoons/${webtoon.id}`).json({
-      title: 'Zorvalique MOI',
-      author: 'Test',
-      alternativeTitles: [{ title: `${PREFIX} Soi`, language: 'fr' }],
-    })
+    const kept = await client
+      .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
+      .json({
+        title: 'Zorvalique MOI',
+        author: 'Test',
+        alternativeTitles: [{ title: `${PREFIX} Soi`, language: 'fr' }],
+      })
     kept.assertStatus(200)
 
     const taken = await client
       .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
       .json({ title: `${PREFIX} voisin!`, author: 'Test' })
     taken.assertStatus(422)
   })
@@ -238,6 +273,7 @@ test.group('Webtoons API - anti-doublon (422)', (group) => {
 
     const response = await client
       .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
       .json({ title: webtoon.title, author: 'Nouvel auteur' })
     response.assertStatus(200)
   })
@@ -254,6 +290,7 @@ test.group('Webtoons API - check-duplicate', (group) => {
 
     const response = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: 'zorvalique ECUME' })
     response.assertStatus(200)
     assert.deepEqual(response.body(), [
@@ -269,6 +306,7 @@ test.group('Webtoons API - check-duplicate', (group) => {
 
     const response = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: 'grivolune etoilee' })
     assert.deepEqual(response.body(), [
       { id: webtoon.id, title: webtoon.title, matchedTitle: 'Grivolune Étoilée' },
@@ -281,6 +319,7 @@ test.group('Webtoons API - check-duplicate', (group) => {
     // Le titre saisi contient un titre existant.
     const longer = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: 'Zorvalique Saison 2' })
     assert.deepEqual(
       (longer.body() as Duplicate[]).map(({ id }) => id),
@@ -288,7 +327,10 @@ test.group('Webtoons API - check-duplicate', (group) => {
     )
 
     // Le titre saisi est contenu dans un titre existant.
-    const shorter = await client.get('/api/webtoons/check-duplicate').qs({ title: 'valique sai' })
+    const shorter = await client
+      .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
+      .qs({ title: 'valique sai' })
     assert.deepEqual(
       (shorter.body() as Duplicate[]).map(({ id }) => id),
       [webtoon.id]
@@ -298,7 +340,10 @@ test.group('Webtoons API - check-duplicate', (group) => {
   test('ignore les inclusions de moins de 4 caracteres', async ({ client, assert }) => {
     await Webtoon.create({ title: `${PREFIX} Court`, author: 'Test' })
 
-    const response = await client.get('/api/webtoons/check-duplicate').qs({ title: 'zor' })
+    const response = await client
+      .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
+      .qs({ title: 'zor' })
     assert.deepEqual(response.body(), [])
   })
 
@@ -307,6 +352,7 @@ test.group('Webtoons API - check-duplicate', (group) => {
 
     const response = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: webtoon.title, excludeId: webtoon.id })
     assert.deepEqual(response.body(), [])
   })
@@ -319,6 +365,7 @@ test.group('Webtoons API - check-duplicate', (group) => {
 
     const response = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: `${PREFIX} serie` })
     const body = response.body() as Duplicate[]
     assert.lengthOf(body, 5)
@@ -341,6 +388,7 @@ test.group('Webtoons API - check-duplicate', (group) => {
 
     const response = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: `${PREFIX} masse` })
     const body = response.body() as Duplicate[]
     assert.lengthOf(body, 5)
@@ -348,11 +396,12 @@ test.group('Webtoons API - check-duplicate', (group) => {
   })
 
   test('valide les parametres', async ({ client }) => {
-    const missing = await client.get('/api/webtoons/check-duplicate')
+    const missing = await client.get('/api/webtoons/check-duplicate').loginAs(await testUser())
     missing.assertStatus(422)
 
     const badId = await client
       .get('/api/webtoons/check-duplicate')
+      .loginAs(await testUser())
       .qs({ title: 'x', excludeId: 'abc' })
     badId.assertStatus(422)
   })

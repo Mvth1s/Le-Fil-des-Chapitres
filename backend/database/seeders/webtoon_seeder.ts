@@ -5,7 +5,8 @@ import Genre from '#models/genre'
 import db from '@adonisjs/lucid/services/db'
 import UserWebtoon, { type UserWebtoonStatus } from '#models/user_webtoon'
 import type { PublicationStatus, ReleaseFrequency } from '#models/webtoon'
-import { getCurrentUser } from '#services/current_user'
+import { DEV_USERNAME } from '#database/seeders/user_seeder'
+import User from '#models/user'
 
 /**
  * Donnees de demonstration pour que l'accueil, la liste et les statistiques
@@ -198,7 +199,8 @@ export default class extends BaseSeeder {
   static environment = ['development']
 
   async run() {
-    const user = await getCurrentUser()
+    // Liste de demonstration du compte de dev (user_seeder.ts).
+    const user = await User.findByOrFail('username', DEV_USERNAME)
 
     for (const { genreNames, entry, ...fields } of WEBTOONS) {
       const webtoon = await Webtoon.updateOrCreate(

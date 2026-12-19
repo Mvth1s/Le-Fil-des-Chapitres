@@ -165,7 +165,7 @@ openssl rand -hex 32   # API_KEY (64 caractères)
 | `NODE_ENV` | `production` | Active les contrôles de démarrage (secrets obligatoires) |
 | `TZ` | `UTC` | |
 | `LOG_LEVEL` | `info` | |
-| `APP_KEY` | sortie de `openssl rand -hex 16` | Chiffrement AdonisJS |
+| `APP_KEY` | sortie de `openssl rand -hex 16` | Chiffrement AdonisJS ; signe aussi le cookie et les données de session (étape 24) : la changer déconnecte tous les comptes |
 | `API_KEY` | sortie de `openssl rand -hex 32` | Même valeur que `NUXT_API_KEY` sur Vercel |
 | `DB_HOST` | `postgresql-<compte>.alwaysdata.net` | |
 | `DB_PORT` | `5432` | |
@@ -176,6 +176,10 @@ openssl rand -hex 32   # API_KEY (64 caractères)
 | `COVERS_DIR` | `<APP_DIR>/shared/covers` (chemin absolu, ex. `/home/<compte>/lfdc/shared/covers`) | Couvertures envoyées (étape 21). Obligatoire et absolu en production : sans elle, le backend refuse de démarrer. Même `<APP_DIR>` que la variable GitHub `ALWAYSDATA_APP_DIR` |
 
 `HOST` et `PORT` sont fournis par alwaysdata : ne pas les définir.
+
+Authentification (étape 24) : **aucune variable de plus**. Les sessions sont stockées dans
+la table `sessions` (créée par les migrations du workflow) et leur cookie est signé avec
+`APP_KEY`. Pas de service d'e-mail, donc pas de variable SMTP.
 
 > **Mémoire.** La limite de 256 Mo est par compte, pas par site. Pendant un déploiement, les migrations tournent à côté du site (le workflow les limite). Si le site est tué pendant un déploiement, relancer le workflow (`gh workflow run deploy-backend.yml --ref main`) ou arrêter le site avant de déployer.
 
@@ -403,6 +407,65 @@ larges : la supprimer avec `_owner` et revoir la section 2.
 
 Contrôle inverse (le backend peut écrire) : le parcours de la section 10.
 
+### 8.3 Comptes utilisateurs : mot de passe du propriétaire, invitations (étape 24)
+
+Depuis l'étape 24, toute route `/api` exige une session : il faut un compte avec un mot de
+passe connu pour utiliser l'application. Il n'y a ni envoi d'e-mail ni endpoint
+d'administration : tout passe par `node ace` en SSH, sur la release en service.
+
+**Compte du propriétaire.** Il a été créé au premier déploiement par `bootstrap_seeder.ts`,
+avec le pseudo `APP_OWNER_USERNAME` et le mot de passe `APP_OWNER_PASSWORD` (secrets de
+l'environnement GitHub `production`), **sans adresse e-mail**. Deux cas :
+
+- le mot de passe `APP_OWNER_PASSWORD` est connu : se connecter directement sur
+  `/connexion` avec le pseudo et ce mot de passe ;
+- il est inconnu ou doit changer : créer un lien de réinitialisation par le pseudo
+  (procédure ci-dessous), puis ouvrir le lien et choisir le mot de passe dans la page.
+
+Le mot de passe n'est jamais écrit dans une commande, un fichier ou un secret : seul le lien
+passe par le terminal, et il expire après une heure.
+
+**Environnement de `node ace` en SSH.** Le shell SSH ne reçoit pas les variables du site.
+`node ace` en production exige les mêmes variables que le site ; `APP_KEY` et `API_KEY`
+peuvent être jetables (les commandes de compte ne s'en servent pas, comme dans le workflow
+de déploiement) ; le compte `_app` suffit (DML).
+
+```bash
+ssh <utilisateur-ssh>@ssh-<compte>.alwaysdata.net
+cd <APP_DIR>/current
+export NODEJS_VERSION=24 NODE_ENV=production TZ=UTC LOG_LEVEL=warn PORT=3333 HOST=127.0.0.1 \
+  NODE_OPTIONS=--max-old-space-size=96 \
+  DB_HOST=postgresql-<compte>.alwaysdata.net DB_PORT=5432 \
+  DB_DATABASE=<compte>_lfdc DB_USER=<compte>_app \
+  COVERS_DIR=<APP_DIR>/shared/covers
+export APP_KEY="$(openssl rand -hex 16)" API_KEY="$(openssl rand -hex 32)"
+# Mot de passe de _app, saisi sans echo et hors de l'historique du shell.
+read -rs DB_PASSWORD && export DB_PASSWORD
+```
+
+Puis, dans le même shell :
+
+```bash
+# Lien de reinitialisation (1 heure, usage unique), par pseudo ou par e-mail.
+node ace user:reset-password <pseudo ou e-mail> --base-url=https://<url-vercel>
+
+# Invitation a l'inscription (7 jours, usage unique), eventuellement reservee a une adresse.
+node ace user:invite --base-url=https://<url-vercel> [--email=<adresse>]
+```
+
+Chaque commande affiche le lien complet. Le transmettre soi-même, par un canal privé
+(message direct, pas un canal public). Fermer la session SSH ensuite (`exit`) : les
+variables disparaissent avec elle.
+
+Remarques :
+- tant que la Basic Auth globale est active (retrait à l'étape 28), une personne invitée a
+  aussi besoin de ses identifiants pour ouvrir le lien ;
+- le compte du propriétaire n'a pas d'e-mail : il se connecte par son pseudo (l'ajout d'un
+  e-mail viendra avec la page profil, étape 26) ;
+- une réinitialisation ferme toutes les sessions ouvertes du compte ;
+- tant que la limitation de débit de l'étape 27 n'est pas en place, ne pas inviter d'autres
+  personnes : c'est un prérequis à l'ouverture de l'instance.
+
 ## 9. Frontend sur Vercel
 
 ### 9.1 Compte et import
@@ -457,10 +520,13 @@ Protection** de Vercel peut être activée en option (selon l'offre).
 | Basic Auth | Ouvrir l'URL Vercel dans un navigateur privé | Fenêtre d'identifiants ; refus sans bons identifiants |
 | Santé du backend | `curl -i https://<compte>.alwaysdata.net/health` | `200` `{"status":"ok"}` |
 | Backend sans clé | `curl -i https://<compte>.alwaysdata.net/api/genres` | `401` `{"message":"Unauthorized"}` |
-| Backend avec clé | `curl -i -H "X-Api-Key: <API_KEY>" https://<compte>.alwaysdata.net/api/genres` | `200`, 14 genres |
+| Backend avec clé, sans session | `curl -i -H "X-Api-Key: <API_KEY>" https://<compte>.alwaysdata.net/api/genres` | `401` `{"message":"Unauthorized"}` (session exigée depuis l'étape 24) |
+| Page sans session | Ouvrir `https://<url-vercel>/liste` (identifiants Basic Auth fournis, aucune session) | Redirection vers `/connexion?redirect=/liste` |
+| Connexion | Se connecter avec le compte du propriétaire (section 8.3) | Retour sur la page demandée, pseudo et « Se déconnecter » dans l'en-tête ; cookie `lfdc_session` `HttpOnly`, `Secure`, `SameSite=Lax` (outils de développement du navigateur) |
+| Déconnexion | Bouton « Se déconnecter » | Retour sur `/connexion` ; `/liste` redirige de nouveau vers la connexion |
 | En-têtes de sécurité | `curl -sI -u <user>:<mdp> https://<url-vercel>/` | `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY` |
 
-Parcours fonctionnel complet, dans le navigateur, une fois connecté :
+Parcours fonctionnel complet, dans le navigateur, une fois connecté (section 8.3) :
 
 1. Catalogue : ajouter un webtoon avec un nombre total de chapitres (par exemple 2) et le
    statut de publication `Terminée` (seule une série terminée passe en `completed`).
@@ -635,7 +701,7 @@ ce dump ni dans l'export JSON : les copier à part (section 4.4).
 | `LOG_LEVEL=info` | oui | | | oui (backend) |
 | `NODE_OPTIONS` | oui | | | |
 | `COVERS_DIR` | oui (`<APP_DIR>/shared/covers`) | | | non (défaut `backend/storage/covers` ; fixé par docker-compose) |
-| `APP_KEY` | oui | | | oui |
+| `APP_KEY` (signe aussi les sessions, étape 24) | oui | | | oui |
 | `API_KEY` | oui | | | facultatif |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE` | oui | | `DB_HOST`, `DB_NAME` | oui |
 | `DB_USER`, `DB_PASSWORD` (`_app`) | oui | | `DB_APP_USER` (nom seul) | oui |

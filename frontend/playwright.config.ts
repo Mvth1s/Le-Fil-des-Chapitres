@@ -12,7 +12,19 @@ import { defineConfig, devices } from '@playwright/test'
  * - E2E_BASE_URL : URL du frontend (par defaut http://localhost:3000)
  * - E2E_BASIC_AUTH_USER / E2E_BASIC_AUTH_PASSWORD : identifiants Basic Auth
  *   quand le frontend tourne en mode build (obligatoires dans ce cas).
+ * - E2E_BACKEND_DIR : dossier du backend ou lancer `node ace user:invite`
+ *   (par defaut ../backend). Les variables du backend (DB_*, APP_KEY...)
+ *   doivent etre dans l'environnement, comme pour le backend lui-meme.
+ * - E2E_INVITE_COMMAND : commande complete qui remplace `node ace user:invite
+ *   --json` (avec docker compose : `docker compose exec -T backend node ace
+ *   user:invite --json`).
+ *
+ * Authentification (roadmap etape 24) : le projet "setup" (e2e/auth.setup.ts)
+ * cree un compte par le parcours d'invitation et enregistre sa session dans
+ * STORAGE_STATE ; le projet "chromium" la reutilise pour tous les tests.
  */
+export const STORAGE_STATE = 'e2e/.auth/user.json'
+
 const user = process.env.E2E_BASIC_AUTH_USER
 const password = process.env.E2E_BASIC_AUTH_PASSWORD
 
@@ -34,5 +46,12 @@ export default defineConfig({
     trace: process.env.CI ? 'off' : 'retain-on-failure',
     screenshot: process.env.CI ? 'off' : 'only-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'setup', testMatch: /auth\.setup\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
+      dependencies: ['setup'],
+    },
+  ],
 })

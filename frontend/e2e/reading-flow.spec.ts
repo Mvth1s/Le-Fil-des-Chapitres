@@ -17,10 +17,14 @@ test.afterEach(async ({ page }) => {
 
 // Lit la tuile "Termines" de la page statistiques. Comparer avant / apres
 // suppose que personne d'autre n'utilise la meme base pendant le test.
+// Depuis l'etape 24, chaque execution utilise un compte neuf (auth.setup.ts) :
+// sa liste peut etre vide, la page affiche alors son etat vide (0 termine).
 async function completedCount(page: Page): Promise<number> {
   await gotoHydrated(page, '/statistiques')
   const value = page.locator('.stat', { hasText: 'Terminés' }).locator('dd')
-  await expect(value).toBeVisible()
+  const empty = page.locator('.empty')
+  await expect(value.or(empty)).toBeVisible()
+  if (await empty.isVisible()) return 0
   return Number((await value.innerText()).replace(/\D/g, ''))
 }
 

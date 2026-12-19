@@ -18,7 +18,9 @@ const corsConfig = defineConfig({
   methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
   headers: ['Accept', 'Content-Type', 'X-Api-Key'],
   exposeHeaders: [],
-  // No cookie or session in phase 1.
+  // The session cookie (step 24) never crosses origins: the browser sends
+  // it to the Nitro proxy (same origin), which forwards it server side.
+  // Cross-origin credentials stay disabled.
   credentials: false,
   maxAge: 90,
 })

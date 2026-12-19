@@ -11,7 +11,7 @@ import db from '@adonisjs/lucid/services/db'
 import Tag from '#models/tag'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
-import { getCurrentUser } from '#services/current_user'
+import { testUser } from '#tests/helpers/auth'
 import {
   COVER_MAX_INPUT_BYTES,
   COVER_MAX_INPUT_PIXELS,
@@ -126,6 +126,7 @@ test.group('Couvertures - envoi', (group) => {
     const webtoon = await createWebtoon('Plumevaux envoi')
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(1200, 1600, 'png'), { filename: 'couverture.png' })
 
     response.assertStatus(200)
@@ -153,6 +154,7 @@ test.group('Couvertures - envoi', (group) => {
     const webtoon = await createWebtoon('Plumevaux petite')
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(300, 400, 'jpeg'), { filename: 'petite.jpg' })
 
     response.assertStatus(200)
@@ -170,6 +172,7 @@ test.group('Couvertures - envoi', (group) => {
       .toBuffer()
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', rotated, { filename: 'photo.jpg' })
 
     response.assertStatus(200)
@@ -185,6 +188,7 @@ test.group('Couvertures - envoi', (group) => {
       const webtoon = await createWebtoon(`Plumevaux format ${format}`)
       const response = await client
         .post(`/api/webtoons/${webtoon.id}/cover`)
+        .loginAs(await testUser())
         // Nom sans extension parlante : seul le contenu compte.
         .file('cover', await photo(90, 120, format), { filename: 'image.bin' })
       response.assertStatus(200)
@@ -195,6 +199,7 @@ test.group('Couvertures - envoi', (group) => {
     const webtoon = await createWebtoon('Plumevaux faux jpg')
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', Buffer.from('ceci n est pas une image\n'.repeat(50)), {
         filename: 'faux.jpg',
         contentType: 'image/jpeg',
@@ -221,6 +226,7 @@ test.group('Couvertures - envoi', (group) => {
     ]) {
       const response = await client
         .post(`/api/webtoons/${webtoon.id}/cover`)
+        .loginAs(await testUser())
         .file('cover', content, { filename: 'image.png', contentType: 'image/png' })
       response.assertStatus(422)
     }
@@ -237,6 +243,7 @@ test.group('Couvertures - envoi', (group) => {
     ]) {
       const response = await client
         .post(`/api/webtoons/${webtoon.id}/cover`)
+        .loginAs(await testUser())
         .file('cover', pngHeaderOnly(width, height), { filename: 'bombe.png' })
       response.assertStatus(422)
       assert.match(response.body().errors[0].message, /16 megapixels/)
@@ -248,6 +255,7 @@ test.group('Couvertures - envoi', (group) => {
     const webtoon = await createWebtoon('Plumevaux sans fichier')
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('autre', await photo(30, 40), { filename: 'a.png' })
     response.assertStatus(422)
   })
@@ -257,6 +265,7 @@ test.group('Couvertures - envoi', (group) => {
     // Juste au-dessus de la limite : controle du controleur.
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', Buffer.alloc(COVER_MAX_INPUT_BYTES + 1), { filename: 'gros.png' })
     response.assertStatus(413)
     assert.match(response.body().message, /4 MB/)
@@ -264,6 +273,7 @@ test.group('Couvertures - envoi', (group) => {
     // Bien au-dela : coupe par le bodyparser pendant la lecture.
     const huge = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', Buffer.alloc(8 * 1024 * 1024), { filename: 'enorme.png' })
     huge.assertStatus(413)
 
@@ -278,6 +288,7 @@ test.group('Couvertures - envoi', (group) => {
     // Une premiere partie fichier complete, puis une seconde trop grosse.
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('autre', Buffer.alloc(1024 * 1024), { filename: 'a.bin' })
       .file('cover', Buffer.alloc(COVER_MAX_INPUT_BYTES), { filename: 'b.png' })
     response.assertStatus(413)
@@ -290,6 +301,7 @@ test.group('Couvertures - envoi', (group) => {
   }) => {
     const response = await client
       .post('/api/webtoons/00000000-0000-4000-8000-000000000000/cover')
+      .loginAs(await testUser())
       .file('cover', await photo(30, 40), { filename: 'a.png' })
       .file('autre', await photo(30, 40), { filename: 'b.png' })
       .file('liste[]', Buffer.from('x'), { filename: 'c.txt' })
@@ -305,6 +317,7 @@ test.group('Couvertures - envoi', (group) => {
     const webtoon = await createWebtoon('Plumevaux parties')
     const response = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(30, 40), { filename: 'a.png' })
       .file('autre', Buffer.from('reste'), { filename: 'b.txt' })
     response.assertStatus(200)
@@ -322,6 +335,7 @@ test.group('Couvertures - envoi', (group) => {
       webtoons.map(async (webtoon) =>
         client
           .post(`/api/webtoons/${webtoon.id}/cover`)
+          .loginAs(await testUser())
           .file('cover', await photo(400, 600), { filename: 'a.png' })
       )
     )
@@ -332,6 +346,7 @@ test.group('Couvertures - envoi', (group) => {
   test('webtoon inconnu ou en corbeille : 404', async ({ client, assert }) => {
     const unknown = await client
       .post('/api/webtoons/00000000-0000-4000-8000-000000000000/cover')
+      .loginAs(await testUser())
       .file('cover', await photo(30, 40), { filename: 'a.png' })
     unknown.assertStatus(404)
 
@@ -340,6 +355,7 @@ test.group('Couvertures - envoi', (group) => {
     await webtoon.save()
     const trashed = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(30, 40), { filename: 'a.png' })
     trashed.assertStatus(404)
 
@@ -350,9 +366,11 @@ test.group('Couvertures - envoi', (group) => {
     const webtoon = await createWebtoon('Plumevaux remplacement')
     const first = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
     const second = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80, 'jpeg'), { filename: 'b.jpg' })
 
     second.assertStatus(200)
@@ -364,6 +382,7 @@ test.group('Couvertures - envoi', (group) => {
     const webtoon = await createWebtoon('Plumevaux temporaire')
     await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
     const files = await filesInDir()
     assert.lengthOf(files, 1)
@@ -378,9 +397,10 @@ test.group('Couvertures - lecture', (group) => {
     const webtoon = await createWebtoon('Plumevaux lecture')
     const upload = await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
 
-    const response = await client.get(upload.body().coverUrl)
+    const response = await client.get(upload.body().coverUrl).loginAs(await testUser())
     response.assertStatus(200)
     response.assertHeader('content-type', 'image/webp')
     response.assertHeader('cache-control', 'public, max-age=31536000, immutable')
@@ -401,7 +421,7 @@ test.group('Couvertures - lecture', (group) => {
       '%2e%2e%2Fstart%2Fenv.ts',
       '00000000-0000-4000-8000-00000000000.webp',
     ]) {
-      const response = await client.get(`/api/covers/${name}`)
+      const response = await client.get(`/api/covers/${name}`).loginAs(await testUser())
       response.assertStatus(404)
     }
   })
@@ -417,18 +437,23 @@ test.group('Couvertures - retrait et mises a jour', (group) => {
     const webtoon = await createWebtoon('Plumevaux retrait')
     await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
 
-    const response = await client.delete(`/api/webtoons/${webtoon.id}/cover`)
+    const response = await client
+      .delete(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
     response.assertStatus(204)
     await webtoon.refresh()
     assert.isNull(webtoon.coverUrl)
     assert.deepEqual(await filesInDir(), [])
 
     // Idempotent, et 404 pour un webtoon inconnu.
-    const again = await client.delete(`/api/webtoons/${webtoon.id}/cover`)
+    const again = await client.delete(`/api/webtoons/${webtoon.id}/cover`).loginAs(await testUser())
     again.assertStatus(204)
-    const unknown = await client.delete('/api/webtoons/00000000-0000-4000-8000-000000000000/cover')
+    const unknown = await client
+      .delete('/api/webtoons/00000000-0000-4000-8000-000000000000/cover')
+      .loginAs(await testUser())
     unknown.assertStatus(404)
   })
 
@@ -440,12 +465,14 @@ test.group('Couvertures - retrait et mises a jour', (group) => {
     const other = await createWebtoon('Plumevaux autre')
     const upload = await client
       .post(`/api/webtoons/${mine.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
     const coverUrl = upload.body().coverUrl as string
 
     // Formulaire renvoye tel quel : accepte, fichier garde.
     const same = await client
       .put(`/api/webtoons/${mine.id}`)
+      .loginAs(await testUser())
       .json({ title: mine.title, author: 'Test', coverUrl })
     same.assertStatus(200)
     assert.equal(same.body().coverUrl, coverUrl)
@@ -455,6 +482,7 @@ test.group('Couvertures - retrait et mises a jour', (group) => {
     for (const value of [coverUrl, '/api/covers/00000000-0000-4000-8000-000000000000.webp']) {
       const response = await client
         .put(`/api/webtoons/${other.id}`)
+        .loginAs(await testUser())
         .json({ title: other.title, author: 'Test', coverUrl: value })
       response.assertStatus(422)
       assert.equal(response.body().errors[0].field, 'coverUrl')
@@ -468,6 +496,7 @@ test.group('Couvertures - retrait et mises a jour', (group) => {
     ]) {
       const response = await client
         .put(`/api/webtoons/${mine.id}`)
+        .loginAs(await testUser())
         .json({ title: mine.title, author: 'Test', coverUrl: value })
       response.assertStatus(422)
     }
@@ -477,24 +506,31 @@ test.group('Couvertures - retrait et mises a jour', (group) => {
     const webtoon = await createWebtoon('Plumevaux externe')
     await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
 
-    const response = await client.put(`/api/webtoons/${webtoon.id}`).json({
-      title: webtoon.title,
-      author: 'Test',
-      coverUrl: 'https://exemple.fr/couverture.webp',
-    })
+    const response = await client
+      .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
+      .json({
+        title: webtoon.title,
+        author: 'Test',
+        coverUrl: 'https://exemple.fr/couverture.webp',
+      })
     response.assertStatus(200)
     assert.equal(response.body().coverUrl, 'https://exemple.fr/couverture.webp')
     assert.deepEqual(await filesInDir(), [])
   })
 
   test('POST /api/webtoons refuse un chemin local (creation)', async ({ client }) => {
-    const response = await client.post('/api/webtoons').json({
-      title: 'Plumevaux creation locale',
-      author: 'Test',
-      coverUrl: '/api/covers/00000000-0000-4000-8000-000000000000.webp',
-    })
+    const response = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: 'Plumevaux creation locale',
+        author: 'Test',
+        coverUrl: '/api/covers/00000000-0000-4000-8000-000000000000.webp',
+      })
     response.assertStatus(422)
   })
 
@@ -505,8 +541,9 @@ test.group('Couvertures - retrait et mises a jour', (group) => {
     const webtoon = await createWebtoon('Plumevaux garde')
     await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
-    const trashed = await client.delete(`/api/webtoons/${webtoon.id}`)
+    const trashed = await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
     trashed.assertStatus(204)
     assert.lengthOf(await filesInDir(), 1)
   })
@@ -519,10 +556,11 @@ test.group('Couvertures - suppression definitive', (group) => {
     const webtoon = await createWebtoon('Plumevaux definitif')
     await client
       .post(`/api/webtoons/${webtoon.id}/cover`)
+      .loginAs(await testUser())
       .file('cover', await photo(60, 80), { filename: 'a.png' })
-    await client.delete(`/api/webtoons/${webtoon.id}`)
+    await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
 
-    const response = await client.delete(`/api/trash/${webtoon.id}`)
+    const response = await client.delete(`/api/trash/${webtoon.id}`).loginAs(await testUser())
     response.assertStatus(204)
     assert.deepEqual(await filesInDir(), [])
   })
@@ -533,6 +571,7 @@ test.group('Couvertures - suppression definitive', (group) => {
     for (const webtoon of [expired, recent]) {
       await client
         .post(`/api/webtoons/${webtoon.id}/cover`)
+        .loginAs(await testUser())
         .file('cover', await photo(60, 80), { filename: 'a.png' })
       await webtoon.refresh()
     }
@@ -549,7 +588,7 @@ test.group('Couvertures - suppression definitive', (group) => {
 test.group('Couvertures - import', (group) => {
   isolate(group)
   group.each.setup(async () => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     await UserWebtoon.query().where('userId', user.id).delete()
     await Tag.query().where('userId', user.id).delete()
   })
@@ -578,14 +617,21 @@ test.group('Couvertures - import', (group) => {
         },
       ],
     }
-    const preview = await client.post('/api/user/import').json(document)
+    const preview = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(document)
     preview.assertStatus(200)
     const report = preview.body() as ImportReport
     assert.lengthOf(report.toCreate[0].warnings, 1)
     assert.match(report.toCreate[0].warnings[0], /Couverture envoy/)
     assert.lengthOf(report.toCreate[1].warnings, 0)
 
-    const applied = await client.post('/api/user/import').qs({ mode: 'apply' }).json(document)
+    const applied = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .qs({ mode: 'apply' })
+      .json(document)
     applied.assertStatus(200)
     const local = await Webtoon.findByOrFail('title', 'Plumevaux importe')
     const external = await Webtoon.findByOrFail('title', 'Plumevaux importe externe')

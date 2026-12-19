@@ -19,6 +19,7 @@ const TagsController = () => import('#controllers/tags_controller')
 const TrashController = () => import('#controllers/trash_controller')
 const UserDataController = () => import('#controllers/user_data_controller')
 const CoversController = () => import('#controllers/covers_controller')
+const AuthController = () => import('#controllers/auth_controller')
 
 /*
 | Public health check (UptimeRobot, alwaysdata), outside /api so it needs
@@ -36,8 +37,31 @@ router.get('/health', async ({ response }) => {
   }
 })
 
+/*
+| Authentification (roadmap etape 24). Seules routes /api accessibles sans
+| session : connexion, inscription sur invitation, reinitialisation du mot
+| de passe par lien. X-Api-Key reste exige en production, comme partout
+| sous /api.
+*/
 router
   .group(() => {
+    router.post('/auth/register', [AuthController, 'register'])
+    router.post('/auth/login', [AuthController, 'login'])
+    router.post('/auth/reset-password', [AuthController, 'resetPassword'])
+  })
+  .prefix('/api')
+  .use(middleware.apiKey())
+
+/*
+| Tout le reste de /api exige une session (middleware "auth", 401 JSON
+| sans session), catalogue et couvertures compris. Ordre : la cle du proxy
+| d'abord, puis la session.
+*/
+router
+  .group(() => {
+    router.post('/auth/logout', [AuthController, 'logout'])
+    router.get('/auth/me', [AuthController, 'me'])
+
     router.get('/webtoons', [WebtoonsController, 'index'])
     // Avant /webtoons/:id par lisibilite (:id n'accepte de toute facon que des UUID).
     router.get('/webtoons/check-duplicate', [WebtoonsController, 'checkDuplicate'])
@@ -85,7 +109,7 @@ router
     router.get('/stats/activity', [StatsController, 'activity'])
   })
   .prefix('/api')
-  .use(middleware.apiKey())
+  .use([middleware.apiKey(), middleware.auth()])
   // A non-UUID :id matches no route (404) instead of reaching PostgreSQL (500).
   // Strict hex regex: router.matchers.uuid() uses [0-9a-zA-F], which lets 'zzzzzzzz-...' through.
   .where('id', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)

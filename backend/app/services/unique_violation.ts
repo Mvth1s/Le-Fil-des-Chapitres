@@ -34,3 +34,25 @@ export function tagNameTakenErrors(error: unknown) {
     errors: [{ message: 'Tu as déjà un tag avec ce nom.', rule: 'database.unique', field: 'name' }],
   }
 }
+
+/**
+ * Meme traduction pour l'inscription (etape 24) : deux inscriptions
+ * simultanees avec le meme pseudo ou le meme e-mail passent toutes deux le
+ * validator, la seconde est rejetee par un index unique. Toute autre
+ * erreur : null.
+ */
+const ACCOUNT_FIELD_BY_CONSTRAINT: Record<string, { field: string; message: string }> = {
+  users_lower_username_unique: { field: 'username', message: 'Ce pseudo est déjà pris.' },
+  users_username_unique: { field: 'username', message: 'Ce pseudo est déjà pris.' },
+  users_lower_email_unique: {
+    field: 'email',
+    message: 'Un compte existe déjà avec cette adresse e-mail.',
+  },
+}
+
+export function accountTakenErrors(error: unknown) {
+  const { code, constraint } = (error ?? {}) as { code?: string; constraint?: string }
+  const match = constraint ? ACCOUNT_FIELD_BY_CONSTRAINT[constraint] : undefined
+  if (code !== '23505' || !match) return null
+  return { errors: [{ message: match.message, rule: 'database.unique', field: match.field }] }
+}

@@ -91,6 +91,8 @@ L'application est développée **pour un usage personnel**. L'utilisateur est le
 
 L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs avec leurs propres listes de lecture indépendantes, sans que cela nécessite une refonte complète.
 
+Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitation, connexion par session (cookie), réinitialisation du mot de passe par un lien que donne l'administrateur. L'isolation complète des données par utilisateur et les droits sur le catalogue partagé viennent à l'étape 25. L'instance reste destinée à un cercle restreint (offre alwaysdata Free, usage personnel et non lucratif).
+
 ---
 
 ## 5. Périmètre du projet
@@ -301,6 +303,39 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Raccourci d'application « Reprendre ma lecture » (appui long sur l'icône) vers la liste filtrée sur les lectures en cours (`/liste?statut=reading`)
 - Service worker limité à l'interface (fichiers de l'application, polices, icônes, page hors ligne) : les données (`/api/**`, couvertures comprises) et les pages ne sont jamais mises en cache
 - Hors ligne : une navigation affiche une page « Pas de connexion » quand l'appareil se sait hors ligne (sinon, page d'erreur du navigateur) ; une progression (+1) est refusée avec le message « Pas de connexion : la progression n'a pas été enregistrée. » et la valeur affichée ne change pas. Aucune écriture n'est mise en attente
+- Sans session (étape 24), l'application installée s'ouvre sur la page de connexion, puis revient sur « Ma liste » (ou la liste filtrée du raccourci) une fois connecté
+
+### 6.7 Comptes (Phase 3)
+
+#### US-15 - M'inscrire sur invitation
+
+> En tant que personne invitée, je veux créer mon compte à partir du lien reçu afin d'avoir ma propre liste de lecture.
+
+**Fonctionnalités :**
+- L'administrateur crée une invitation avec `node ace user:invite` (option `--email` pour la réserver à une adresse) et transmet lui-même le lien `/inscription?token=...` : pas d'envoi d'e-mail en 1.0.0
+- Une invitation sert une seule fois et expire après 7 jours ; un lien inconnu, expiré ou déjà utilisé affiche le même message
+- Formulaire : pseudo (3 à 30 caractères : lettres sans accent, chiffres, point, tiret, tiret bas ; unique sans tenir compte de la casse), adresse e-mail (unique sans tenir compte de la casse), mot de passe (12 à 128 caractères) et sa confirmation
+- Le compte créé est connecté aussitôt
+
+#### US-16 - Me connecter et me déconnecter
+
+> En tant qu'utilisateur, je veux me connecter avec mon pseudo ou mon adresse e-mail afin de retrouver ma liste, et me déconnecter sur un appareil partagé.
+
+**Fonctionnalités :**
+- Connexion par pseudo ou adresse e-mail (sans tenir compte de la casse) et mot de passe ; en cas d'échec, toujours le même message « Identifiants invalides », que le compte existe ou non
+- La session dure 14 jours sans activité (expiration glissante), y compris dans l'application installée
+- Toute page demande une session : sans session, redirection vers la connexion puis retour sur la page demandée (chemin interne uniquement)
+- Pseudo et bouton « Se déconnecter » dans l'en-tête ; après déconnexion, plus aucune donnée n'est accessible
+
+#### US-17 - Réinitialiser mon mot de passe
+
+> En tant qu'utilisateur qui a oublié son mot de passe, je veux en choisir un nouveau à partir d'un lien afin de retrouver l'accès à mon compte.
+
+**Fonctionnalités :**
+- L'administrateur crée le lien avec `node ace user:reset-password <e-mail ou pseudo>` et le transmet lui-même (pas d'envoi d'e-mail en 1.0.0)
+- Le lien `/reinitialisation?token=...` sert une seule fois et expire après 1 heure ; l'utiliser consomme aussi les autres liens encore valides du compte et ferme toutes les sessions ouvertes du compte
+- Le jeton est retiré de la barre d'adresse dès l'ouverture de la page (comme pour l'invitation)
+- Après le changement, retour à la page de connexion avec un message de confirmation
 
 ---
 
@@ -363,9 +398,9 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 | Backend | alwaysdata, offre Free | Site Node.js (1 Go disque, 256 Mo RAM, usage personnel non lucratif) |
 | Base de données | PostgreSQL alwaysdata | Même compte que le backend |
 
-**Protection de l'instance publique.** Le navigateur ne parle qu'au frontend. Toutes les requêtes `/api/**` passent par une route serveur Nitro (proxy) qui les relaie au backend en ajoutant un en-tête `X-Api-Key`. Le frontend entier est protégé par HTTP Basic Auth. Le backend exige `X-Api-Key` en production. `GET /health` est public et n'expose aucune information sensible.
+**Protection de l'instance publique.** Le navigateur ne parle qu'au frontend. Toutes les requêtes `/api/**` passent par une route serveur Nitro (proxy) qui les relaie au backend en ajoutant un en-tête `X-Api-Key`. Le frontend entier est protégé par HTTP Basic Auth (retrait prévu à l'étape 28). Le backend exige `X-Api-Key` en production. `GET /health` est public et n'expose aucune information sensible.
 
-> Ce n'est pas une authentification utilisateur : pas de JWT, de session ni de page de login. L'authentification réelle reste en Phase 3.
+**Authentification des utilisateurs (étape 24).** Session par cookie, pas de JWT : le navigateur ne parle qu'au frontend (même origine), aucun jeton n'est stocké côté navigateur. Paquets officiels `@adonisjs/session` (store base de données, table `sessions`) et `@adonisjs/auth` (guard session). Cookie `lfdc_session` : `HttpOnly`, `SameSite=Lax`, `Secure` en production, sans `Domain`, identifiant signé avec `APP_KEY`, expiration glissante de 14 jours. Le proxy Nitro transmet au backend le seul cookie de session et relaie chaque `Set-Cookie` au navigateur sans attribut `Domain`. Toute route `/api/**` exige une session (`401` JSON sinon), sauf la connexion, l'inscription et la réinitialisation du mot de passe ; `X-Api-Key` reste exigé en plus en production.
 
 Détails opérationnels : `docs/DEPLOIEMENT.md` et `docs/SECURITE.md`.
 
@@ -429,12 +464,21 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 | Colonne | Type | Contraintes | Description |
 |---|---|---|---|
 | `id` | UUID | PK, NOT NULL | Identifiant unique |
-| `username` | VARCHAR(50) | NOT NULL, UNIQUE | Nom d'utilisateur |
-| `password` | VARCHAR(255) | NOT NULL | Mot de passe hashé (bcrypt) |
+| `username` | VARCHAR(50) | NOT NULL, UNIQUE ; unique sans casse (index `lower(username)`) | Pseudo, 3 à 30 caractères à l'inscription |
+| `email` | VARCHAR(254) | NULL ; unique sans casse (index `lower(email)`) | Adresse e-mail, en minuscules. NULL pour le compte créé avant l'étape 24 |
+| `password` | VARCHAR(255) | NOT NULL | Mot de passe haché (scrypt, hasher configuré dans `config/hash.ts`) |
 | `created_at` | TIMESTAMP | NOT NULL | Date de création |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
 
-> **Note Phase 1 :** En mono-utilisateur, un seul enregistrement existera dans cette table. La structure est prête pour le multi-utilisateurs. En production, cet utilisateur unique est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`), qui garantit aussi les 14 genres et s'exécute à chaque déploiement.
+> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi les 14 genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent sur invitation (étape 24).
+
+#### Tables de l'authentification (étape 24)
+
+| Table | Colonnes | Rôle |
+|---|---|---|
+| `sessions` | `id` (PK, identifiant porté par le cookie), `data` (TEXT, signé), `user_id` (UUID, FK `users` en cascade, indexé), `expires_at` (indexé) | Sessions du store base de données de `@adonisjs/session`. `user_id` rattache la session au compte (invalidation à l'étape 27) |
+| `invitations` | `id` (UUID), `token_hash` (SHA-256 hex, UNIQUE), `email` (NULL), `expires_at`, `used_at` (NULL), `created_at` | Invitations à l'inscription, 7 jours, usage unique ; jamais le jeton en clair |
+| `password_resets` | `id` (UUID), `token_hash` (SHA-256 hex, UNIQUE), `user_id` (FK `users` en cascade, indexé), `expires_at`, `used_at` (NULL), `created_at` | Liens de réinitialisation, 1 heure, usage unique ; jamais le jeton en clair |
 
 ---
 
@@ -737,6 +781,11 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
+| `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
+| `/inscription` | Inscription | Lit `?token=` (invitation). Publique |
+| `/reinitialisation` | Nouveau mot de passe | Lit `?token=` (lien de réinitialisation). Publique |
+
+Toute autre page exige une session (middleware de route global) : sans session, redirection vers `/connexion?redirect=<page demandée>`. L'état du compte est résolu au rendu serveur par `GET /api/auth/me`, sans flash. Seule une `401` vaut « pas de session » ; si le serveur ne répond pas (502, 504, réseau), une alerte le dit sans rediriger. Une `401` reçue sur un autre appel `/api` ramène à la connexion.
 
 Fichiers de l'application installable (étape 23, servis depuis `frontend/public/`, hors routes Nuxt) :
 `/manifest.webmanifest` (`start_url` `/liste`), `/sw.js` (service worker, portée `/`),
@@ -744,6 +793,28 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 `/icons/icon-maskable-512.png` et `/apple-touch-icon.png`. Aucun endpoint API ajouté.
 
 ### Endpoints API (AdonisJS)
+
+#### Authentification (étape 24)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/auth/register` | Inscription sur invitation (`token`, `username`, `email`, `password`), `201` avec le compte, session ouverte. Publique |
+| `POST` | `/api/auth/login` | Connexion (`identifier` : pseudo ou e-mail, `password`), `200` avec le compte, session ouverte. Publique |
+| `POST` | `/api/auth/logout` | Déconnexion, `204` (ligne de session supprimée) |
+| `GET` | `/api/auth/me` | Compte de la session, `200` `{ id, username, email }` |
+| `POST` | `/api/auth/reset-password` | Nouveau mot de passe (`token`, `password`), `204`. Publique |
+
+Règles de contrat de l'authentification :
+
+- Toute autre route `/api/**`, catalogue et couvertures compris, renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
+- Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
+- Jeton d'invitation ou de réinitialisation inconnu, expiré ou déjà utilisé : `422` sur le champ `token`, même message pour les trois cas. Une invitation réservée à une adresse refuse toute autre adresse avec la même `422`.
+- Validation (`422` au format VineJS) : pseudo 3 à 30 caractères (`[A-Za-z0-9._-]`), mot de passe 12 à 128 caractères. Le jeton est vérifié ensuite, avant tout hachage du mot de passe. Pseudo et e-mail uniques sans tenir compte de la casse : vérifiés par les index **après** une invitation valide (violation traduite en `422` sur le champ), pour qu'un tiers sans invitation ne puisse pas savoir si un pseudo existe. Une inscription refusée ne consomme pas l'invitation.
+- `POST /api/auth/reset-password` réussi : supprime toutes les sessions du compte.
+- Réponses `/api` relayées par le proxy : `Cache-Control: no-store` quand le backend n'en fournit pas (couvertures exceptées).
+- Réponses de compte : `{ id, username, email }`, jamais le hash.
+- Connexion et inscription régénèrent l'identifiant de session (pas de fixation de session).
+- Pas d'envoi d'e-mail en 1.0.0 : invitations et liens de réinitialisation sont créés en ligne de commande par l'administrateur (`node ace user:invite`, `node ace user:reset-password`).
 
 #### Webtoons
 
@@ -876,7 +947,7 @@ Règles de contrat (étape 20, format détaillé dans `docs/FORMAT_EXPORT.md`) :
 
 #### Protection en production
 
-En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (valeur de `API_KEY` du backend), sinon `401`. Le proxy Nitro du frontend l'ajoute ; le navigateur ne la voit jamais. Hors production, si `API_KEY` est absente, la vérification est désactivée.
+En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (valeur de `API_KEY` du backend), sinon `401`. Le proxy Nitro du frontend l'ajoute ; le navigateur ne la voit jamais. Hors production, si `API_KEY` est absente, la vérification est désactivée. Cette clé s'ajoute à la session utilisateur (étape 24), elle ne la remplace pas.
 
 ---
 
@@ -897,7 +968,8 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 ### Sécurité
 
 - Aucun secret en dur dans le code ou le dépôt : variables d'environnement uniquement
-- Les mots de passe sont **hashés avec bcrypt** (jamais stockés en clair)
+- Les mots de passe sont **hachés avec scrypt** (hasher configuré d'AdonisJS, jamais stockés en clair) ; les jetons d'invitation et de réinitialisation ne sont stockés que sous forme de hash SHA-256
+- Authentification par session (cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production, store en base) ; message d'échec de connexion unique et temps de réponse comparable que le compte existe ou non
 - Les variables sensibles sont stockées dans un fichier **`.env`** non versionné, présent dans le `.gitignore`
 - Trois comptes PostgreSQL distincts : `_owner` (migrations, GRANT, bootstrap ; mot de passe uniquement dans l'environnement GitHub `production`), `_app` (DML seul, utilisé par le backend), `_ro` (lecture seule, consultation et sauvegardes)
 - Instance publique protégée : proxy Nitro, HTTP Basic Auth sur le frontend, en-tête `X-Api-Key` exigé par le backend en production (voir section 7)
@@ -963,7 +1035,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 > Détail étape par étape dans `roadmap.md` (étapes 24 à 28). L'hébergement reste sur
 > alwaysdata (backend, base) et Vercel (frontend) ; le passage sur VPS est repoussé après la 1.0.0.
 
-- [ ] Système d'authentification complet (inscription, connexion ; session par cookie ou jeton, à trancher)
+- [x] Système d'authentification complet (inscription sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
 - [ ] Isolation des listes de lecture par utilisateur
 - [ ] Page de profil utilisateur et gestion du compte (export, suppression)
 - [ ] Gestion des sessions et sécurité renforcée

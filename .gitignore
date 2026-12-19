@@ -97,3 +97,5 @@ backend/database/schema.ts
 # ================================
 frontend/test-results/
 frontend/playwright-report/
+# Session du compte E2E (roadmap etape 24), recreee a chaque execution.
+frontend/e2e/.auth/

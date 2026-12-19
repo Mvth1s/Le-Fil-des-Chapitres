@@ -18,11 +18,12 @@ export default class UserDataController {
    * GET /api/user/export?format=json|csv : telechargement (Content-Disposition
    * attachment). JSON par defaut.
    */
-  async export({ request, response }: HttpContext) {
+  async export(ctx: HttpContext) {
+    const { request, response } = ctx
     const { format = 'json' } = await request.validateUsing(exportFormatValidator, {
       data: request.qs(),
     })
-    const user = await getCurrentUser()
+    const user = await getCurrentUser(ctx)
     const document = await buildExport(user.id)
 
     response.header('Content-Disposition', `attachment; filename="${exportFileName(format)}"`)
@@ -44,12 +45,13 @@ export default class UserDataController {
    *   seule entree est en erreur (rien n'est ecrit).
    * Corps JSON de 2 Mo au plus (413 au-dela), 2 000 entrees au plus (422).
    */
-  async import({ request, response }: HttpContext) {
+  async import(ctx: HttpContext) {
+    const { request, response } = ctx
     const { mode = 'preview' } = await request.validateUsing(importModeValidator, {
       data: request.qs(),
     })
     const payload = await request.validateUsing(importDataValidator)
-    const user = await getCurrentUser()
+    const user = await getCurrentUser(ctx)
 
     if (mode === 'preview') {
       return response.ok(await previewImport(user.id, payload))

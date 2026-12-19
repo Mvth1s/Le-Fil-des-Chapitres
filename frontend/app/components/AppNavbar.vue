@@ -9,6 +9,25 @@ const links = [
 
 const route = useRoute()
 
+// Compte connecte (roadmap etape 24). Sans session (pages de connexion,
+// d'inscription, de reinitialisation), seuls le logo et le theme restent :
+// les liens meneraient tous a la connexion. null = aucune session ;
+// undefined (etat pas encore resolu, tests de composant) garde la barre
+// complete.
+const { user, logout } = useAuth()
+const signedOut = computed(() => user.value === null)
+const loggingOut = ref(false)
+async function handleLogout() {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  closeMenu()
+  try {
+    await logout()
+  } finally {
+    loggingOut.value = false
+  }
+}
+
 // Les sous-routes activent leur section (/catalogue/:id => Catalogue). Les
 // pages ne sont pas imbriquees cote routeur, la classe router-link-active ne
 // suffit donc pas. "page" sur la page exacte, "true" sur une sous-page
@@ -56,6 +75,7 @@ watch(
     </NuxtLink>
 
     <button
+      v-if="!signedOut"
       ref="toggleRef"
       type="button"
       class="nav__toggle"
@@ -72,7 +92,9 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       </svg>
     </button>
 
-    <div :id="panelId" class="nav__panel" :class="{ 'is-open': menuOpen }">
+    <ThemeSwitcher v-if="signedOut" class="nav__theme nav__theme--alone" />
+
+    <div v-else :id="panelId" class="nav__panel" :class="{ 'is-open': menuOpen }">
       <nav class="nav__links-wrapper" aria-label="Navigation principale">
         <ul class="nav__links">
           <li v-for="link in links" :key="link.to">
@@ -107,6 +129,15 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       </form>
 
       <ThemeSwitcher class="nav__theme" />
+
+      <div v-if="user" class="nav__account">
+        <span class="nav__user">
+          <span class="sr-only">Connecté en tant que </span>{{ user.username }}
+        </span>
+        <AppButton variant="ghost" size="sm" :disabled="loggingOut" @click="handleLogout">
+          Se déconnecter
+        </AppButton>
+      </div>
     </div>
   </header>
 </template>
@@ -239,6 +270,25 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   flex-shrink: 0;
 }
 
+.nav__theme--alone {
+  margin-left: auto;
+}
+
+.nav__account {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.nav__user {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
 /* Tablette : liens sur une seconde ligne, la premiere ne tient pas. */
 @media (min-width: 640px) and (max-width: 1023px) {
   .nav__panel {
@@ -320,6 +370,10 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
   .nav__search {
     min-width: 0;
+  }
+
+  .nav__account {
+    justify-content: space-between;
   }
 }
 </style>

@@ -11,6 +11,11 @@ export default class User extends BaseModel {
   @column()
   declare username: string
 
+  // Nullable : le compte cree avant l'etape 24 n'en a pas (voir la
+  // migration 1798300000000). Stocke en minuscules par l'inscription.
+  @column()
+  declare email: string | null
+
   // Jamais serialise en JSON : evite qu'un hash bcrypt/scrypt ne finisse
   // dans une reponse API par erreur.
   @column({ serializeAs: null })
@@ -23,9 +28,7 @@ export default class User extends BaseModel {
   declare updatedAt: DateTime
 
   /**
-   * Genere l'UUID de la ligne avant l'insertion. Phase 1 : un seul
-   * utilisateur en base, mais le mecanisme reste valable si l'auth
-   * multi-utilisateurs est activee plus tard.
+   * Genere l'UUID de la ligne avant l'insertion, comme les autres modeles.
    */
   @beforeCreate()
   static assignUuid(user: User) {

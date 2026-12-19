@@ -5,7 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import UserWebtoon, { type UserWebtoonStatus } from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
-import { getCurrentUser } from '#services/current_user'
+import { testUser } from '#tests/helpers/auth'
 
 /*
  * Rythme de parution et "a jour" (roadmap etape 17). Chaque test tourne dans
@@ -19,7 +19,7 @@ function isolateEachTest(group: Group) {
 }
 
 async function createEntry(webtoon: Webtoon, status: UserWebtoonStatus, chaptersRead: number) {
-  const user = await getCurrentUser()
+  const user = await testUser()
   return UserWebtoon.create({ userId: user.id, webtoonId: webtoon.id, status, chaptersRead })
 }
 
@@ -65,6 +65,7 @@ test.group('Rythme de parution - passage en completed', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 5 })
 
     response.assertStatus(200)
@@ -82,7 +83,10 @@ test.group('Rythme de parution - passage en completed', (group) => {
       })
       const entry = await createEntry(webtoon, 'reading', 0)
 
-      const response = await client.put(`/api/user/list/${entry.id}`).json({ chaptersRead: 5 })
+      const response = await client
+        .put(`/api/user/list/${entry.id}`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 5 })
 
       response.assertStatus(200)
       assert.equal(response.body().status, 'reading')
@@ -102,6 +106,7 @@ test.group('Rythme de parution - passage en completed', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading', chaptersRead: 5 })
 
     response.assertStatus(201)
@@ -118,6 +123,7 @@ test.group('Rythme de parution - passage en completed', (group) => {
 
     const updated = await client
       .put(`/api/webtoons/${webtoon.id}`)
+      .loginAs(await testUser())
       .json({ title: webtoon.title, author: 'Test', publicationStatus: 'finished' })
     updated.assertStatus(200)
     assert.equal(updated.body().publicationStatus, 'finished')
@@ -133,6 +139,7 @@ test.group('Rythme de parution - champs du webtoon', (group) => {
   test('POST sans rythme : ongoing et NULL par defaut', async ({ client, assert }) => {
     const response = await client
       .post('/api/webtoons')
+      .loginAs(await testUser())
       .json({ title: 'Parution defaut', author: 'Test' })
 
     response.assertStatus(201)
@@ -142,13 +149,16 @@ test.group('Rythme de parution - champs du webtoon', (group) => {
   })
 
   test('POST puis PUT : enregistre, conserve puis efface le rythme', async ({ client, assert }) => {
-    const created = await client.post('/api/webtoons').json({
-      title: 'Parution complete',
-      author: 'Test',
-      publicationStatus: 'hiatus',
-      releaseDay: 6,
-      releaseFrequency: 'biweekly',
-    })
+    const created = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: 'Parution complete',
+        author: 'Test',
+        publicationStatus: 'hiatus',
+        releaseDay: 6,
+        releaseFrequency: 'biweekly',
+      })
     created.assertStatus(201)
     assert.include(created.body(), {
       publicationStatus: 'hiatus',
@@ -160,22 +170,26 @@ test.group('Rythme de parution - champs du webtoon', (group) => {
     // Champs absents : inchanges.
     const kept = await client
       .put(`/api/webtoons/${id}`)
+      .loginAs(await testUser())
       .json({ title: 'Parution complete', author: 'Test' })
     kept.assertStatus(200)
     assert.include(kept.body(), { releaseDay: 6, releaseFrequency: 'biweekly' })
 
     // null : efface.
-    const cleared = await client.put(`/api/webtoons/${id}`).json({
-      title: 'Parution complete',
-      author: 'Test',
-      releaseDay: null,
-      releaseFrequency: null,
-    })
+    const cleared = await client
+      .put(`/api/webtoons/${id}`)
+      .loginAs(await testUser())
+      .json({
+        title: 'Parution complete',
+        author: 'Test',
+        releaseDay: null,
+        releaseFrequency: null,
+      })
     cleared.assertStatus(200)
     assert.isNull(cleared.body().releaseDay)
     assert.isNull(cleared.body().releaseFrequency)
 
-    const listed = await client.get('/api/webtoons')
+    const listed = await client.get('/api/webtoons').loginAs(await testUser())
     const found = listed.body().find((row: { id: string }) => row.id === id)
     assert.equal(found.publicationStatus, 'hiatus')
   })
@@ -192,6 +206,7 @@ test.group('Rythme de parution - champs du webtoon', (group) => {
     test(`POST et PUT refusent ${label} (422)`, async ({ client, assert }) => {
       const created = await client
         .post('/api/webtoons')
+        .loginAs(await testUser())
         .json({ title: `Parution 422 ${label}`, author: 'Test', ...extra })
       created.assertStatus(422)
       const field = Object.keys(extra)[0]
@@ -200,6 +215,7 @@ test.group('Rythme de parution - champs du webtoon', (group) => {
       const webtoon = await Webtoon.create({ title: `Parution PUT 422 ${label}`, author: 'Test' })
       const updated = await client
         .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
         .json({ title: webtoon.title, author: 'Test', ...extra })
       updated.assertStatus(422)
     })
@@ -217,7 +233,7 @@ test.group('Rythme de parution - nouveau chapitre probable', (group) => {
     const other = await Webtoon.create({ title: 'Parution sans rythme', author: 'Test' })
     const otherEntry = await createEntry(other, 'reading', 0)
 
-    const response = await client.get('/api/user/list')
+    const response = await client.get('/api/user/list').loginAs(await testUser())
 
     response.assertStatus(200)
     const byId = new Map(response.body().map((row: { id: string }) => [row.id, row]))
@@ -237,7 +253,7 @@ test.group('Rythme de parution - nouveau chapitre probable', (group) => {
     // Journal du jour : la derniere progression prime sur updated_at.
     await ReadingLog.create({ userWebtoonId: entry.id, chaptersBefore: 9, chaptersAfter: 10 })
 
-    const response = await client.get('/api/user/list')
+    const response = await client.get('/api/user/list').loginAs(await testUser())
 
     const found = response.body().find((row: { id: string }) => row.id === entry.id)
     assert.isFalse(found.newChapterLikely)
@@ -263,7 +279,7 @@ test.group('Rythme de parution - nouveau chapitre probable', (group) => {
     const hiatusEntry = await createEntry(hiatus, 'reading', 3)
     await backdateEntry(hiatusEntry, 10)
 
-    const response = await client.get('/api/user/list/to-read-this-week')
+    const response = await client.get('/api/user/list/to-read-this-week').loginAs(await testUser())
 
     response.assertStatus(200)
     const ids = response.body().map((row: { id: string }) => row.id)
@@ -289,6 +305,7 @@ test.group('Rythme de parution - nouveau chapitre probable', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 1 })
 
     response.assertStatus(200)
@@ -313,14 +330,21 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
 
       const created = await client
         .post('/api/user/list')
+        .loginAs(await testUser())
         .json({ webtoonId: webtoon.id, status: 'reading', chaptersRead: 11 })
       created.assertStatus(201)
       const id = created.body().id
 
-      const put = await client.put(`/api/user/list/${id}`).json({ chaptersRead: 12 })
+      const put = await client
+        .put(`/api/user/list/${id}`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 12 })
       put.assertStatus(200)
 
-      const patch = await client.patch(`/api/user/list/${id}/progress`).json({ chaptersRead: 13 })
+      const patch = await client
+        .patch(`/api/user/list/${id}/progress`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 13 })
       patch.assertStatus(200)
       assert.equal(patch.body().chaptersRead, 13)
       assert.equal(patch.body().status, 'reading')
@@ -340,14 +364,19 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
     })
     const created = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading', chaptersRead: 11 })
     created.assertStatus(422)
 
     const entry = await createEntry(webtoon, 'reading', 5)
-    const put = await client.put(`/api/user/list/${entry.id}`).json({ chaptersRead: 11 })
+    const put = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 11 })
     put.assertStatus(422)
     const patch = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 11 })
     patch.assertStatus(422)
   })
@@ -366,18 +395,25 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
     await webtoon.save()
 
     // Le formulaire renvoie chaptersRead inchange avec la nouvelle note.
-    const put = await client.put(`/api/user/list/${entry.id}`).json({ rating: 8, chaptersRead: 12 })
+    const put = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ rating: 8, chaptersRead: 12 })
     put.assertStatus(200)
     assert.equal(put.body().rating, 8)
     assert.equal(put.body().chaptersRead, 12)
 
     const same = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 12 })
     same.assertStatus(200)
 
     // Une valeur changee au-dela du total est refusee.
-    const more = await client.put(`/api/user/list/${entry.id}`).json({ chaptersRead: 13 })
+    const more = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 13 })
     more.assertStatus(422)
   })
 
@@ -387,7 +423,7 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
   }) => {
     const { entry } = await createLikelyEntry('Depassement probable')
 
-    const before = await client.get('/api/user/list/to-read-this-week')
+    const before = await client.get('/api/user/list/to-read-this-week').loginAs(await testUser())
     assert.include(
       before.body().map((row: { id: string }) => row.id),
       entry.id
@@ -395,12 +431,13 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
 
     const patch = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 11 })
     patch.assertStatus(200)
     assert.equal(patch.body().status, 'reading')
     assert.isFalse(patch.body().newChapterLikely)
 
-    const after = await client.get('/api/user/list/to-read-this-week')
+    const after = await client.get('/api/user/list/to-read-this-week').loginAs(await testUser())
     assert.notInclude(
       after.body().map((row: { id: string }) => row.id),
       entry.id

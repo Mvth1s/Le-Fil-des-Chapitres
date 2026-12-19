@@ -6,7 +6,8 @@ import db from '@adonisjs/lucid/services/db'
 import Genre from '#models/genre'
 import UserWebtoon, { type UserWebtoonStatus } from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
-import { getCurrentUser } from '#services/current_user'
+import type User from '#models/user'
+import { testUser } from '#tests/helpers/auth'
 
 const UNKNOWN_ID = '00000000-0000-0000-0000-000000000000'
 
@@ -28,7 +29,7 @@ async function createEntry(
   chaptersRead = 0,
   extra: Partial<Pick<UserWebtoon, 'startedAt' | 'finishedAt' | 'rating' | 'comment'>> = {}
 ) {
-  const user = await getCurrentUser()
+  const user = await testUser()
   return UserWebtoon.create({
     userId: user.id,
     webtoonId: webtoon.id,
@@ -52,7 +53,7 @@ test.group('User list API - lecture et creation', (group) => {
     await webtoon.related('genres').attach([genre.id])
     const entry = await createEntry(webtoon)
 
-    const response = await client.get('/api/user/list')
+    const response = await client.get('/api/user/list').loginAs(await testUser())
 
     response.assertStatus(200)
     const found = response.body().find((row: { id: string }) => row.id === entry.id)
@@ -72,6 +73,7 @@ test.group('User list API - lecture et creation', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'plan_to_read', rating: 7.5, comment: 'A lire' })
 
     response.assertStatus(201)
@@ -92,6 +94,7 @@ test.group('User list API - lecture et creation', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading' })
 
     response.assertStatus(201)
@@ -112,6 +115,7 @@ test.group('User list API - lecture et creation', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading', chaptersRead: 20 })
 
     response.assertStatus(201)
@@ -127,6 +131,7 @@ test.group('User list API - lecture et creation', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'completed', finishedAt: '2026-03-01' })
 
     response.assertStatus(201)
@@ -143,6 +148,7 @@ test.group('User list API - lecture et creation', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading' })
 
     response.assertStatus(422)
@@ -156,6 +162,7 @@ test.group('User list API - lecture et creation', (group) => {
   test('POST /api/user/list renvoie 404 pour un webtoon inexistant', async ({ client }) => {
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: UNKNOWN_ID, status: 'reading' })
 
     response.assertStatus(404)
@@ -174,6 +181,7 @@ test.group('User list API - lecture et creation', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading', chaptersRead: 11 })
 
     response.assertStatus(422)
@@ -195,6 +203,7 @@ test.group('User list API - lecture et creation', (group) => {
 
       const response = await client
         .post('/api/user/list')
+        .loginAs(await testUser())
         .json({ webtoonId: webtoon.id, ...payload })
 
       response.assertStatus(422)
@@ -208,6 +217,7 @@ test.group('User list API - lecture et creation', (group) => {
 
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading', rating: null })
 
     response.assertStatus(201)
@@ -220,6 +230,7 @@ test.group('User list API - lecture et creation', (group) => {
   }) => {
     const response = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: 'not-a-uuid', status: 'reading' })
 
     response.assertStatus(422)
@@ -236,13 +247,16 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste PUT', author: 'Test' })
     const entry = await createEntry(webtoon)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({
-      status: 'on_hold',
-      rating: 8.5,
-      comment: 'En pause',
-      startedAt: '2026-01-15',
-      finishedAt: '2026-02-20',
-    })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({
+        status: 'on_hold',
+        rating: 8.5,
+        comment: 'En pause',
+        startedAt: '2026-01-15',
+        finishedAt: '2026-02-20',
+      })
 
     response.assertStatus(200)
     assert.equal(response.body().status, 'on_hold')
@@ -262,7 +276,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste PUT partiel', author: 'Test' })
     const entry = await createEntry(webtoon, 'on_hold', 4)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ comment: 'Note seule' })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ comment: 'Note seule' })
 
     response.assertStatus(200)
     assert.equal(response.body().status, 'on_hold')
@@ -277,7 +294,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste PUT reading', author: 'Test' })
     const entry = await createEntry(webtoon, 'plan_to_read')
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ status: 'reading' })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ status: 'reading' })
 
     response.assertStatus(200)
     assert.equal(response.body().startedAt, today())
@@ -290,7 +310,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste PUT completed', author: 'Test' })
     const entry = await createEntry(webtoon, 'reading', 3)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ status: 'completed' })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ status: 'completed' })
 
     response.assertStatus(200)
     assert.equal(response.body().finishedAt, today())
@@ -308,7 +331,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     })
     const entry = await createEntry(webtoon, 'reading', 10)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ chaptersRead: 30 })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 30 })
 
     response.assertStatus(200)
     assert.equal(response.body().status, 'completed')
@@ -324,6 +350,7 @@ test.group('User list API - mise a jour (PUT)', (group) => {
 
     const response = await client
       .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
       .json({ status: 'completed', finishedAt: '2026-03-01' })
 
     response.assertStatus(200)
@@ -340,6 +367,7 @@ test.group('User list API - mise a jour (PUT)', (group) => {
 
     const response = await client
       .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
       .json({ status: 'reading', startedAt: '2026-02-01' })
 
     response.assertStatus(200)
@@ -355,7 +383,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       startedAt: DateTime.fromISO('2026-01-10'),
     })
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ status: 'reading' })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ status: 'reading' })
 
     response.assertStatus(200)
     assert.equal(response.body().status, 'reading')
@@ -376,6 +407,7 @@ test.group('User list API - mise a jour (PUT)', (group) => {
 
     const response = await client
       .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
       .json({ status: 'on_hold', chaptersRead: 30 })
 
     response.assertStatus(200)
@@ -387,7 +419,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste PUT zero', author: 'Test' })
     const entry = await createEntry(webtoon, 'reading', 5)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ chaptersRead: 0 })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 0 })
 
     response.assertStatus(200)
     assert.equal(response.body().chaptersRead, 0)
@@ -407,7 +442,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     })
     const entry = await createEntry(webtoon, 'reading', 10)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ chaptersRead: 31 })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 31 })
 
     response.assertStatus(422)
     await entry.refresh()
@@ -428,7 +466,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       const webtoon = await Webtoon.create({ title: `Liste PUT 422 ${label}`, author: 'Test' })
       const entry = await createEntry(webtoon, 'reading', 2)
 
-      const response = await client.put(`/api/user/list/${entry.id}`).json(payload)
+      const response = await client
+        .put(`/api/user/list/${entry.id}`)
+        .loginAs(await testUser())
+        .json(payload)
 
       response.assertStatus(422)
       await entry.refresh()
@@ -448,7 +489,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       const webtoon = await Webtoon.create({ title: `Liste PUT ${field} null`, author: 'Test' })
       const entry = await createEntry(webtoon, 'reading', 2)
 
-      const response = await client.put(`/api/user/list/${entry.id}`).json({ [field]: null })
+      const response = await client
+        .put(`/api/user/list/${entry.id}`)
+        .loginAs(await testUser())
+        .json({ [field]: null })
 
       response.assertStatus(200)
       await entry.refresh()
@@ -461,7 +505,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste PUT halfStep', author: 'Test' })
     const entry = await createEntry(webtoon, 'reading', 2)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ rating: 7.3 })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ rating: 7.3 })
 
     response.assertStatus(422)
     response.assertBodyContains({ errors: [{ field: 'rating', rule: 'halfStep' }] })
@@ -471,7 +518,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste PUT note 7.5', author: 'Test' })
     const entry = await createEntry(webtoon, 'reading', 2)
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({ rating: 7.5 })
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ rating: 7.5 })
 
     response.assertStatus(200)
     assert.strictEqual(response.body().rating, 7.5)
@@ -496,12 +546,15 @@ test.group('User list API - mise a jour (PUT)', (group) => {
         finishedAt: DateTime.fromISO('2026-02-10'),
       })
 
-      const response = await client.put(`/api/user/list/${entry.id}`).json({
-        rating: empty,
-        comment: empty,
-        startedAt: empty,
-        finishedAt: empty,
-      })
+      const response = await client
+        .put(`/api/user/list/${entry.id}`)
+        .loginAs(await testUser())
+        .json({
+          rating: empty,
+          comment: empty,
+          startedAt: empty,
+          finishedAt: empty,
+        })
 
       response.assertStatus(200)
       assert.isNull(response.body().rating)
@@ -529,7 +582,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       startedAt: DateTime.fromISO('2026-01-10'),
     })
 
-    const response = await client.put(`/api/user/list/${entry.id}`).json({})
+    const response = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({})
 
     response.assertStatus(200)
     await entry.refresh()
@@ -550,19 +606,31 @@ test.group('User list API - mise a jour (PUT)', (group) => {
       finishedAt: DateTime.fromISO('2026-02-10'),
     })
 
-    const cleared = await client.put(`/api/user/list/${entry.id}`).json({ finishedAt: null })
+    const cleared = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ finishedAt: null })
     cleared.assertStatus(200)
     assert.isNull(cleared.body().finishedAt)
 
     // Renvoyer le meme statut n'est pas un passage a completed.
-    const same = await client.put(`/api/user/list/${entry.id}`).json({ status: 'completed' })
+    const same = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ status: 'completed' })
     same.assertStatus(200)
     await entry.refresh()
     assert.equal(entry.status, 'completed')
     assert.isNull(entry.finishedAt)
 
-    await client.put(`/api/user/list/${entry.id}`).json({ status: 'reading' })
-    const back = await client.put(`/api/user/list/${entry.id}`).json({ status: 'completed' })
+    await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ status: 'reading' })
+    const back = await client
+      .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
+      .json({ status: 'completed' })
     back.assertStatus(200)
     assert.equal(back.body().finishedAt, today())
     await entry.refresh()
@@ -570,7 +638,10 @@ test.group('User list API - mise a jour (PUT)', (group) => {
   })
 
   test('PUT /api/user/list/:id renvoie 404 pour un id inconnu', async ({ client }) => {
-    const response = await client.put(`/api/user/list/${UNKNOWN_ID}`).json({ status: 'reading' })
+    const response = await client
+      .put(`/api/user/list/${UNKNOWN_ID}`)
+      .loginAs(await testUser())
+      .json({ status: 'reading' })
 
     response.assertStatus(404)
   })
@@ -589,6 +660,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 11 })
 
     response.assertStatus(200)
@@ -613,6 +685,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 50 })
 
     response.assertStatus(200)
@@ -637,6 +710,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 51 })
 
     response.assertStatus(422)
@@ -654,6 +728,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 9999 })
 
     response.assertStatus(200)
@@ -673,7 +748,10 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
       const webtoon = await Webtoon.create({ title: `Liste PATCH 422 ${label}`, author: 'Test' })
       const entry = await createEntry(webtoon, 'reading', 5)
 
-      const response = await client.patch(`/api/user/list/${entry.id}/progress`).json(payload)
+      const response = await client
+        .patch(`/api/user/list/${entry.id}/progress`)
+        .loginAs(await testUser())
+        .json(payload)
 
       response.assertStatus(422)
       await entry.refresh()
@@ -684,6 +762,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
   test('PATCH /api/user/list/:id/progress renvoie 404 pour un id inconnu', async ({ client }) => {
     const response = await client
       .patch(`/api/user/list/${UNKNOWN_ID}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 1 })
 
     response.assertStatus(404)
@@ -696,7 +775,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
     const webtoon = await Webtoon.create({ title: 'Liste DELETE', author: 'Test' })
     const entry = await createEntry(webtoon)
 
-    const response = await client.delete(`/api/user/list/${entry.id}`)
+    const response = await client.delete(`/api/user/list/${entry.id}`).loginAs(await testUser())
 
     response.assertStatus(204)
     assert.isNull(await UserWebtoon.find(entry.id))
@@ -704,7 +783,7 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
   })
 
   test('DELETE /api/user/list/:id renvoie 404 pour un id inconnu', async ({ client }) => {
-    const response = await client.delete(`/api/user/list/${UNKNOWN_ID}`)
+    const response = await client.delete(`/api/user/list/${UNKNOWN_ID}`).loginAs(await testUser())
 
     response.assertStatus(404)
   })
@@ -718,14 +797,21 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
 test.group('User list API - id non UUID', (group) => {
   isolateEachTest(group)
 
-  const requests: Array<[string, (client: ApiClient) => ApiRequest]> = [
-    ['PUT', (client) => client.put('/api/user/list/abc').json({ status: 'reading' })],
-    ['PATCH', (client) => client.patch('/api/user/list/abc/progress').json({ chaptersRead: 1 })],
-    ['DELETE', (client) => client.delete('/api/user/list/abc')],
+  const requests: Array<[string, (client: ApiClient, user: User) => ApiRequest]> = [
+    [
+      'PUT',
+      (client, user) => client.put('/api/user/list/abc').loginAs(user).json({ status: 'reading' }),
+    ],
+    [
+      'PATCH',
+      (client, user) =>
+        client.patch('/api/user/list/abc/progress').loginAs(user).json({ chaptersRead: 1 }),
+    ],
+    ['DELETE', (client, user) => client.delete('/api/user/list/abc').loginAs(user)],
   ]
   for (const [method, send] of requests) {
     test(`${method} /api/user/list/abc renvoie 404`, async ({ client }) => {
-      const response = await send(client)
+      const response = await send(client, await testUser())
 
       response.assertStatus(404)
     })

@@ -12,7 +12,8 @@ et une liste de lecture individuelle avec progression, statuts et statistiques.
 
 Double objectif : outil réellement utilisé au quotidien, et support d'apprentissage de la stack.
 
-**Auteur unique et utilisateur unique :** Mvth1s (développeur junior).
+**Auteur unique :** Mvth1s (développeur junior). Utilisateurs : Mvth1s et, depuis la Phase 3,
+un cercle restreint inscrit sur invitation.
 Licence MIT. Version courante : 0.1.3.
 
 ---
@@ -58,15 +59,21 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    `chapters_read`, `status` ou `rating` directement sur `webtoons`.
 2. **Backend avant frontend.** Aucune page Nuxt n'est écrite tant que les endpoints de l'étape
    correspondante ne répondent pas correctement en test manuel (Postman / Insomnia / Thunder Client).
-3. **Multi-utilisateurs anticipé, pas implémenté.** Le schéma est prêt (table `users`,
-   contrainte unique sur `user_webtoons(user_id, webtoon_id)`), mais l'authentification est
-   hors périmètre de la phase 1. Ne pas ajouter de JWT, de middleware d'auth ou de page de login.
-   **Exception (protection de l'instance publique, ce n'est pas une auth utilisateur) :**
-   le navigateur ne parle qu'au frontend ; les requêtes `/api/**` passent par un proxy
-   Nitro qui ajoute un en-tête `X-Api-Key` exigé par le backend en production ; le frontend
-   entier est derrière une HTTP Basic Auth (identifiants en variables d'environnement).
-   `GET /health` reste public. Pas de session, pas de JWT, pas de page de login.
-   (Mis en place à l'étape 11 de la roadmap.)
+3. **Authentification par session, multi-utilisateurs en cours.** Depuis l'étape 24 :
+   session par cookie `HttpOnly` (`@adonisjs/session`, store base de données, table
+   `sessions` ; `@adonisjs/auth`, guard `web`), pas de JWT. Toute route `/api/**` exige une
+   session (middleware nommé `auth`, `401` JSON), sauf `POST /api/auth/login`, `/register`
+   et `/reset-password` ; `GET /health` reste public. L'utilisateur de la requête se lit
+   uniquement par `getCurrentUser(ctx)` (`backend/app/services/current_user.ts`).
+   Inscription sur invitation (`node ace user:invite`), réinitialisation par lien
+   (`node ace user:reset-password`), pas d'envoi d'e-mail. L'isolation complète, les droits
+   sur le catalogue partagé (rôle admin) et le rattachement des données existantes sont à
+   l'étape 25 : ne pas les anticiper.
+   **Protection de l'instance publique, en plus de la session :** le navigateur ne parle
+   qu'au frontend ; les requêtes `/api/**` passent par un proxy Nitro qui ajoute un en-tête
+   `X-Api-Key` exigé par le backend en production, transmet le seul cookie de session et
+   relaie les `Set-Cookie` sans `Domain` ; le frontend entier est derrière une HTTP Basic
+   Auth (identifiants en variables d'environnement, retrait prévu à l'étape 28).
 4. **TypeScript partout.** Pas de fichier `.js` dans `frontend/` ni `backend/`.
    **Exception unique :** `frontend/public/sw.js`, le service worker (étape 23). Le
    navigateur le télécharge et l'exécute tel quel à l'URL fixe `/sw.js`, hors du bundle
@@ -80,11 +87,12 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 
 ## 5. Schéma de base de données
 
-Neuf tables, clés primaires en UUID (PK composite pour les jonctions), colonnes en `snake_case`.
+Douze tables, clés primaires en UUID (PK composite pour les jonctions, identifiant aléatoire
+texte pour `sessions`), colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
-| `users` | Comptes | Un seul enregistrement en phase 1. Mot de passe hashé bcrypt. |
+| `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). |
 | `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
@@ -93,6 +101,9 @@ Neuf tables, clés primaires en UUID (PK composite pour les jonctions), colonnes
 | `tags` | Tags personnels | `user_id` FK vers `users` en cascade, `name` (40 car. max), `color` (`primary`, `blue`, `rose`, `beige`, `accent` : clés de la charte, jamais d'hex). Index unique (`user_id`, `lower(name)`). 50 tags max par utilisateur. Donnée de l'utilisateur, pas du catalogue. |
 | `user_webtoon_tags` | Jonction tags / liste | PK composite (`user_webtoon_id`, `tag_id`), cascade des deux côtés. Rattachée à `user_webtoons`, jamais à `webtoons`. |
 | `reading_logs` | Historique de progression | Une ligne par changement de `chapters_read` (`chapters_before`, `chapters_after`, `created_at`). FK vers `user_webtoons` en cascade, jamais vers `webtoons`. |
+| `sessions` | Sessions (étape 24) | Store `database` de `@adonisjs/session` : `id`, `data` (signé), `user_id` (FK `users` en cascade, posé par `session.tag()`), `expires_at` (14 jours glissants). |
+| `invitations` | Invitations (étape 24) | `token_hash` (SHA-256, UNIQUE, jamais le jeton), `email` facultatif, `expires_at` (7 jours), `used_at` (usage unique). |
+| `password_resets` | Liens de réinitialisation (étape 24) | `token_hash` (SHA-256, UNIQUE), `user_id` (FK en cascade), `expires_at` (1 heure), `used_at` (usage unique). |
 
 Statuts autorisés (`user_webtoons.status`) :
 `reading`, `completed`, `on_hold`, `dropped`, `plan_to_read`.
@@ -148,6 +159,12 @@ suppression, 422 sur erreur de validation, 404 sur ressource absente).
 ## 7. Endpoints de référence
 
 ```
+POST   /api/auth/register          (public)
+POST   /api/auth/login             (public)
+POST   /api/auth/logout
+GET    /api/auth/me
+POST   /api/auth/reset-password    (public)
+
 GET    /api/webtoons
 GET    /api/webtoons/check-duplicate
 GET    /api/webtoons/:id
@@ -280,7 +297,9 @@ docker compose up
 node ace serve --hmr
 node ace migration:run --connection=migration      # compte _owner, seul autorisé au DDL
 node ace migration:rollback --connection=migration
-node ace db:seed
+node ace db:seed                                   # dev : affiche le mot de passe du compte mvth1s
+node ace user:invite [--email=...] [--base-url=...] [--json]     # lien /inscription?token=...
+node ace user:reset-password <email|pseudo> [--base-url=...]      # lien /reinitialisation?token=...
 node ace make:controller Webtoons
 node ace make:validator webtoon
 node ace make:model Webtoon -m
@@ -348,6 +367,11 @@ Socle "PME", détaillé dans `docs/SECURITE.md` :
 - Trois comptes PostgreSQL : `_owner` (migrations, GRANT, bootstrap), `_app` (DML seul,
   utilisé par le backend), `_ro` (lecture seule). Le même modèle tourne en local et en CI.
 - Seul le pseudo `Mvth1s` apparaît dans le dépôt.
+- Comptes (étape 24) : session cookie `lfdc_session` (`HttpOnly`, `SameSite=Lax`, `Secure` en
+  production), aucun secret en plus d'`APP_KEY`. Jetons d'invitation et de réinitialisation
+  stockés en SHA-256 seulement. Échec de connexion : un seul message, hash factice si le
+  compte n'existe pas. Aucun endpoint de test dans l'API : les E2E créent leur compte par
+  `node ace user:invite`.
 - CI bloquante : gitleaks, `npm audit --omit=dev --audit-level=high`, actions épinglées par
   SHA, `permissions:` minimales. Dependabot mensuel vers `dev` (voir section 9).
 
@@ -357,6 +381,9 @@ Socle "PME", détaillé dans `docs/SECURITE.md` :
 
 - Committer un fichier `.env` ou une chaîne de connexion en clair.
 - Lancer `migration:fresh`, `migration:reset` ou `db:wipe` sur la base de production alwaysdata.
+- Écrire un mot de passe en dur (code, seeder, workflow) ou en argument de commande :
+  passer par `node ace user:reset-password` et la page du lien.
+- Ajouter un endpoint de test ou de création de compte sans invitation dans l'API.
 - Pousser directement sur `main`.
 - Ajouter une dépendance sans l'annoncer et la justifier.
 - Refactoriser du code hors du périmètre de la demande.
