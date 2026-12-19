@@ -280,6 +280,18 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Rien n'est modifié si une seule entrée est en erreur ; un second import du même fichier ne change rien
 - Les couvertures envoyées (fichiers) ne sont pas dans l'export : seul leur chemin y figure, ignoré à l'import (avertissement). Les URL externes sont exportées et réimportées
 
+### 6.6 Confort de lecture (Phase 2)
+
+#### US-13 - Choisir le thème clair ou sombre
+
+> En tant qu'utilisateur, je veux choisir un thème sombre afin de lire confortablement le soir, sans perdre l'identité douce et chaleureuse de l'application.
+
+**Fonctionnalités :**
+- Choix « Clair », « Sombre » ou « Système » dans l'en-tête (groupe de boutons radio, utilisable au clavier) ; « Clair » par défaut
+- « Système » suit la préférence du système d'exploitation en direct
+- Le choix est mémorisé dans le navigateur et réappliqué au rechargement, sans flash du thème clair ; les autres onglets ouverts suivent le changement
+- Toutes les pages restent lisibles dans les deux thèmes (contraste AA vérifié par calcul)
+
 ---
 
 ## 7. Architecture technique
@@ -569,6 +581,9 @@ Tokens définis dans `frontend/app/assets/css/main.css`, issus du UI kit.
 | `--color-text-muted` | `#8B8B7A` | Gris chaud (3,26:1 sur le fond : jamais pour du texte) |
 | `--color-bg` | `#FAF8F4` | Fond principal |
 
+`--color-text-muted` n'est jamais utilisé pour du texte, dans aucun des deux thèmes : il est
+réservé aux icônes et pastilles décoratives.
+
 **Nuances et teintes**
 
 | Famille | Nuance sombre (survol, appui) | Teinte claire (surfaces, tags) |
@@ -596,6 +611,58 @@ Tokens définis dans `frontend/app/assets/css/main.css`, issus du UI kit.
 | `--color-on-accent` | `#3D3B2F` | 5,03:1 sur `--color-accent` | Texte sur fond doré |
 | `--color-focus` | `#8C6E35` | 4,5:1 sur `--color-bg` | Contour de focus (2 px) |
 | `--color-field-border` | `#8B8B7A` | 3,26:1 sur `--color-bg` | Bordure des champs |
+| `--color-on-primary` | `#25231B` | 5,24:1 sur `--color-primary` | Texte du bouton principal (toutes tailles) |
+| `--color-on-beige` | `#3D3B2F` | Texte AA sur `--color-beige` | Texte du bouton secondaire |
+
+**Encres de genre** (texte des tags de genre, posé sur la teinte claire de sa famille, au moins 4,5:1)
+
+| Token | Hex clair |
+|---|---|
+| `--color-primary-ink` | `#4F5E2F` |
+| `--color-blue-ink` | `#3D5970` |
+| `--color-rose-ink` | `#7A4855` |
+| `--color-beige-ink` | `#725F33` |
+
+### Thème sombre (étape 22)
+
+Choix « Clair / Sombre / Système » dans l'en-tête ; **Clair par défaut**. « Système » suit
+`prefers-color-scheme` en direct. Le choix est mémorisé dans le navigateur (`localStorage`, suivi entre onglets) et
+appliqué avant le premier rendu (attribut `data-theme` sur `<html>`, pas de flash). Le thème
+sombre redéfinit les mêmes tokens sous `:root[data-theme='dark']` : fonds bruns chauds (jamais
+de noir pur ni de bleu froid), texte crème, accents éclaircis pour garder le contraste AA. Ces
+couleurs sont réservées au thème sombre. Aucune police ajoutée. Ratios vérifiés par calcul dans
+`frontend/tests/utils/design-tokens.spec.ts`.
+
+| Token | Hex sombre | Rôle / ratio |
+|---|---|---|
+| `--color-bg` | `#1E1B15` | Fond principal (et `theme-color`) |
+| `--color-surface` | `#28241C` | Surface des cartes |
+| `--color-bg-sunken` | `#16140F` | Fond en creux |
+| `--color-line` / `--color-line-soft` | `#3E392E` / `#332F26` | Lignes |
+| `--color-text` | `#F1EAD8` | Crème, 14,3:1 sur le fond |
+| `--color-text-soft` | `#D3CAB3` | 10,5:1 sur le fond |
+| `--color-text-muted` | `#9A927C` | 5,5:1 sur le fond |
+| `--color-primary` | `#A7B783` | Olive éclairci |
+| `--color-blue` | `#A3BFD3` | Bleu poudré éclairci |
+| `--color-rose` | `#D6AAB4` | Rose poudré éclairci |
+| `--color-beige` | `#D8C9A6` | Beige éclairci |
+| `--color-accent` | `#D6B77A` | Fil doré éclairci |
+| `--color-on-accent`, `--color-on-primary`, `--color-on-beige` | `#1E1B15` | Encre brune sur teinte pleine (8,9:1, 8,0:1, 10,5:1) |
+| `--color-focus` | `#E0C48A` | 10,2:1 sur le fond |
+| `--color-field-border` | `#8F876F` | 4,8:1 sur le fond, 4,3:1 sur la surface |
+
+| Famille | Nuance marquée (plus claire en sombre) | Teinte sourde (surfaces, tags) | Encre de genre |
+|---|---|---|---|
+| Primary | `#C2D0A0` | `#353B27` | `#C8D5A6` |
+| Blue | `#BDD2E1` | `#28333D` | `#BCD2E2` |
+| Rose | `#E4C0C8` | `#3D2B30` | `#E8C4CC` |
+| Beige | `#E6DBBF` | `#383224` | `#E2D2AC` |
+| Accent | `#E3C895` | `#3D3322` | - |
+
+Autres tokens par thème : voile des modales (`--color-overlay`), ombres (`--shadow-*`, plus
+denses en sombre), arrêts des couvertures générées (`--cover-*`, assombris d'environ 25 % en
+sombre, pile de livres crème) et plaque crème sous le logo illustré de l'accueil
+(`--color-logo-plate`, transparente en clair).
 
 ### Couleurs de statut
 
@@ -611,7 +678,7 @@ Pastille décorative, le libellé reste en `--color-text`.
 
 ### Couleurs de genre
 
-Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à plus de 4,5:1. Les 14 genres du référentiel y sont rattachés ; tout genre inconnu prend le ton neutre.
+Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à plus de 4,5:1 dans les deux thèmes (teinte `--color-*-tint` et encre `--color-*-ink`). Les 14 genres du référentiel y sont rattachés ; tout genre inconnu prend le ton neutre.
 
 | Ton | Genres |
 |---|---|
@@ -623,7 +690,7 @@ Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à 
 
 ### Couvertures générées
 
-Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dégradés sont construits sur les teintes de la charte (sauge, bleu, rose, beige, quatre mélanges et un dégradé nuit dorée). Le choix est déterministe : un hash de l'identifiant du webtoon donne toujours le même dégradé. `cover_url` contient une URL `https` externe ou le chemin d'une couverture envoyée (étape 21), affichés de la même façon.
+Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dégradés sont construits sur les teintes de la charte (sauge, bleu, rose, beige, quatre mélanges et un dégradé nuit dorée). Le choix est déterministe : un hash de l'identifiant du webtoon donne toujours le même dégradé. Les arrêts sont des tokens `--cover-*`, assombris en thème sombre. `cover_url` contient une URL `https` externe ou le chemin d'une couverture envoyée (étape 21), affichés de la même façon.
 
 ### Typographie
 

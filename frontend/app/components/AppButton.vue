@@ -83,32 +83,26 @@ const tagAttrs = computed(() => {
   font-size: 14px;
 }
 
-/*
- * 19px + gras = "grand texte" au sens WCAG (>= 14pt/18.66px en gras), seuil
- * de contraste 3:1 au lieu de 4.5:1. Necessaire pour is-primary (voir plus
- * bas) : garder cette taille pour ce variant, ne pas la reduire.
- */
+/* 19px + gras = "grand texte" au sens WCAG (>= 14pt/18.66px en gras). */
 .is-md {
   padding: var(--spacing-sm) var(--spacing-lg);
   font-size: 19px;
 }
 
 /*
- * --color-primary n'offre que ~3.8:1 de contraste avec du texte fonce, en
- * dessous des 4.5:1 requis en texte courant mais conforme au seuil "grand
- * texte" (3:1) grace a is-md (19px gras, cf. ci-dessus). Ne pas utiliser
- * is-primary avec is-sm (14px) : le contraste ne serait plus conforme.
- * Decision actee avec Mvth1s a l'etape 5 : limite acceptee pour le MVP,
- * usage restreint aux boutons de taille normale/grande.
+ * Texte en --color-on-primary : 5.24:1 sur l'olive en clair, 7.97:1 en
+ * sombre. Conforme AA en texte courant, donc aussi en is-sm (14px), utilise
+ * par la page "Mes donnees". (Avant l'etape 22, --color-text n'offrait que
+ * 3.75:1, conforme seulement en grand texte.)
  */
 .is-primary {
   background-color: var(--color-primary);
-  color: var(--color-text);
+  color: var(--color-on-primary);
 }
 
 .is-secondary {
   background-color: var(--color-beige);
-  color: var(--color-text);
+  color: var(--color-on-beige);
 }
 
 .is-outline {

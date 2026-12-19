@@ -45,7 +45,7 @@
 | 19 | Corbeille (suppression douce) | `feature/soft-delete` | [x] |
 | 20 | Import / export JSON et CSV | `feature/import-export` | [x] |
 | 21 | Upload des couvertures | `feature/cover-upload` | [x] |
-| 22 | Mode clair / sombre | `style/theme-switch` | [ ] |
+| 22 | Mode clair / sombre | `style/theme-switch` | [x] |
 | 23 | Application installable (PWA) | `feature/pwa` | [ ] |
 
 ### Phase 3 - Multi-utilisateurs (version 1.0.0)
@@ -517,6 +517,17 @@ Décisions à prendre :
 Terminé quand :
 - Toutes les pages sont lisibles dans les deux thèmes, contraste AA vérifié.
 - Le choix persiste après rechargement.
+
+Décisions prises (validées par Mvth1s) :
+- Valeur par défaut : "Clair". Choix "Clair / Sombre / Système".
+- Palette sombre sous `:root[data-theme='dark']`, documentée dans `CLAUDE.md` section 8 et
+  `CAHIER_DES_CHARGES.md` section 9 ; aucune police ajoutée, aucune dépendance.
+- Script anti-flash inline dans le head, couvert par le `'unsafe-inline'` déjà présent dans
+  la CSP (un hash sha256 désactiverait `'unsafe-inline'` et bloquerait les scripts inline
+  de Nuxt).
+
+> **Statut.** Code, tests (Vitest : contrastes des deux thèmes, script anti-flash ;
+> Playwright : persistance, absence de flash, mode Système) et documentation faits.
 
 ---
 
