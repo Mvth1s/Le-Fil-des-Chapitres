@@ -52,7 +52,7 @@
 
 | # | Étape | Branche | Fait |
 |---|---|---|---|
-| 24 | Authentification (inscription, connexion) | `feature/auth` | [ ] |
+| 24 | Authentification (inscription, connexion) | `feature/auth` | [x] |
 | 25 | Isolation des données par utilisateur | `feature/user-isolation` | [ ] |
 | 26 | Page de profil et gestion du compte | `feature/user-profile` | [ ] |
 | 27 | Sessions et sécurité renforcée | `feature/security-hardening` | [ ] |
@@ -639,6 +639,51 @@ Terminé quand :
 - On s'inscrit (ou on accepte une invitation), on se connecte, on se déconnecte.
 - Toute route `/api/**` renvoie 401 sans session valide.
 
+Décisions prises (options recommandées, demande de Mvth1s de dérouler la roadmap) :
+- **Session par cookie `HttpOnly`, pas de JWT.** Paquets officiels `@adonisjs/session`
+  8.4.0 (publié le 19/11/2026, compatible AdonisJS 7, épinglé en exact) et
+  `@adonisjs/auth` déjà présent, guard `web` par session, sans jeton « se souvenir de moi ».
+- **Store en base de données** (table `sessions`) plutôt que le cookie chiffré : la
+  session se révoque en supprimant sa ligne, et chaque ligne est rattachée au compte
+  (`user_id`, `session.tag()`), ce que l'étape 27 utilisera pour l'invalidation. Aucun
+  secret de plus : le cookie est signé avec `APP_KEY`.
+- Cookie `lfdc_session` : `HttpOnly`, `SameSite=Lax`, `Secure` en production, sans `Domain`,
+  expiration glissante de 14 jours (persistant, utile pour la PWA).
+- CSRF complète (`@adonisjs/shield`) reportée à l'étape 27 : `SameSite=Lax`, API JSON et
+  même origine suffisent d'ici là (écart noté dans `docs/SECURITE.md`).
+- **Inscription sur invitation** : `node ace user:invite` (7 jours, usage unique, jeton
+  stocké en SHA-256, adresse facultative). **Pas d'envoi d'e-mail en 1.0.0** :
+  réinitialisation par `node ace user:reset-password <e-mail ou pseudo>` (1 heure, usage
+  unique, table `password_resets` dédiée), l'administrateur transmet les liens.
+- `X-Api-Key` conservé entre le proxy et le backend, vérifié avant la session. Basic Auth
+  globale conservée (retrait à l'étape 28).
+- Hachage : le hasher déjà configuré (scrypt), le cahier des charges qui parlait de bcrypt
+  est aligné. Connexion par pseudo ou e-mail, message unique « Identifiants invalides »
+  (`400`), hash factice si le compte n'existe pas.
+- `users.email` nullable : le compte créé avant l'étape 24 n'en a pas et se connecte par
+  son pseudo ; mot de passe du propriétaire en production par `user:reset-password` sur
+  son pseudo (`docs/DEPLOIEMENT.md`, section 8.3), jamais en dur.
+- Toute route `/api/**` protégée, couvertures comprises (le cookie part avec les balises
+  `img` de même origine).
+- `getCurrentUser(ctx)` lit la session : les données de liste, tags, historique,
+  import / export et statistiques suivent déjà le compte connecté. Rôle admin, droits sur
+  le catalogue, rattachement des données existantes et tests d'isolation complets restent
+  à l'étape 25.
+- E2E : projet Playwright `setup` qui crée un compte par `node ace user:invite` et la vraie
+  page d'inscription, `storageState` partagé ; aucun endpoint de test dans l'API.
+- Corrections de relecture : `safeRedirect` refuse tout chemin normalisé en `//hote` ;
+  unicité du pseudo et de l'e-mail tranchée par les index après l'invitation (pas
+  d'énumération) ; jeton vérifié avant tout hachage ; la réinitialisation supprime les
+  sessions du compte ; seule une 401 de `/me` vaut « pas de session » (sinon alerte sans
+  redirection) ; `Cache-Control: no-store` par défaut au proxy ; jeton retiré de l'URL.
+- **La limitation de débit (étape 27) est un prérequis avant d'ouvrir l'instance à
+  d'autres personnes** : pas d'invitation envoyée avant.
+
+> **Statut.** Code, tests (Japa, Vitest, Playwright) et documentation faits. **Reste à faire
+> par Mvth1s :** définir le mot de passe du compte propriétaire en production (ou utiliser
+> `APP_OWNER_PASSWORD`) au premier déploiement de l'étape, voir `docs/DEPLOIEMENT.md`
+> section 8.3.
+
 ---
 
 ### Étape 25 - Isolation des données par utilisateur
@@ -695,9 +740,11 @@ Terminé quand :
 **Dépend de :** Étape 26
 
 Contenu :
-- Limitation de débit sur la connexion, l'inscription et la réinitialisation
+- Limitation de débit sur la connexion, l'inscription et la réinitialisation (prérequis
+  avant d'ouvrir l'instance à d'autres personnes, voir l'étape 24)
 - Blocage temporaire après plusieurs échecs de connexion
 - Expiration des sessions, invalidation à la déconnexion et au changement de mot de passe
+  (la réinitialisation par lien supprime déjà les sessions du compte depuis l'étape 24)
 - Protection CSRF si sessions par cookie
 - Politique de mot de passe (longueur minimale, refus des mots de passe trop courants)
 - Journalisation des connexions et échecs, sans donnée sensible

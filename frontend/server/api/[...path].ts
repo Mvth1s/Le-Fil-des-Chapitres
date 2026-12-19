@@ -6,7 +6,13 @@
  *
  * Choix volontaires :
  * - en-tetes du client relayes par LISTE BLANCHE : jamais Authorization (Basic
- *   Auth du navigateur), Cookie ni Host ne partent vers le backend ;
+ *   Auth du navigateur) ni Host ne partent vers le backend. Cookie : seul le
+ *   cookie de session (server/utils/session-cookie.ts, roadmap etape 24) est transmis, les
+ *   autres cookies de l'origine du frontend restent sur le frontend ;
+ * - Set-Cookie du backend relaye au navigateur (connexion, deconnexion,
+ *   expiration glissante de la session), chaque cookie separement
+ *   (getSetCookie) et sans attribut Domain : le cookie appartient a
+ *   l'origine du frontend, jamais au domaine du backend ;
  * - reponse renvoyee telle quelle (code, corps, content-type), y compris les
  *   422 de validation et le binaire des couvertures, mais sans les autres
  *   en-tetes du backend, sauf content-disposition (telechargement de
@@ -47,17 +53,6 @@ const RETURNED_HEADERS = [
   'x-content-type-options',
 ]
 
-/**
- * Le backend marque les couvertures "public" (cache d'un an, immutable).
- * Derriere la Basic Auth, "public" autoriserait un cache partage (le CDN
- * de Vercel utilise Cache-Control faute de CDN-Cache-Control) a stocker
- * l'image et a la resservir sans identifiants. "private" garde le cache
- * du navigateur seul ; max-age et immutable sont conserves.
- */
-function browserCacheControl(value: string): string {
-  return value.replace(/\bpublic\b/i, 'private')
-}
-
 export default defineEventHandler(async (event) => {
   const { apiUpstream, apiKey } = useRuntimeConfig(event)
   if (!apiUpstream) {
@@ -88,6 +83,8 @@ export default defineEventHandler(async (event) => {
     const value = getRequestHeader(event, name)
     if (value) headers[name] = value
   }
+  const cookie = sessionCookieHeader(getRequestHeader(event, 'cookie'))
+  if (cookie) headers.cookie = cookie
   if (apiKey) headers['x-api-key'] = apiKey
 
   // content-length d'abord (rejet sans lire le corps), puis taille reelle lue
@@ -134,10 +131,20 @@ export default defineEventHandler(async (event) => {
     return { message: 'Bad gateway' }
   }
 
-  const responseHeaders: Record<string, string> = {}
+  const responseHeaders = new Headers()
   for (const name of RETURNED_HEADERS) {
     const value = upstream.headers.get(name)
-    if (value) responseHeaders[name] = name === 'cache-control' ? browserCacheControl(value) : value
+    if (value && name !== 'cache-control') responseHeaders.set(name, value)
+  }
+  // Cache-Control : celui du backend (public reecrit en private), sinon
+  // no-store par defaut, sauf pour les couvertures (server/utils/api-cache-control.ts).
+  const cacheControl = proxiedCacheControl(segments.join('/'), upstream.headers.get('cache-control'))
+  if (cacheControl) responseHeaders.set('cache-control', cacheControl)
+  // getSetCookie : un element par cookie. headers.get('set-cookie') les
+  // fusionnerait en une seule chaine separee par des virgules, illisible a
+  // cause des virgules des dates Expires.
+  for (const value of upstream.headers.getSetCookie()) {
+    responseHeaders.append('set-cookie', frontendSetCookie(value))
   }
   return new Response(upstreamBody, { status: upstream.status, headers: responseHeaders })
 })

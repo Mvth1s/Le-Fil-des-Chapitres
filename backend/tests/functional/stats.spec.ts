@@ -4,7 +4,7 @@ import db from '@adonisjs/lucid/services/db'
 import Genre from '#models/genre'
 import UserWebtoon, { type UserWebtoonStatus } from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
-import { getCurrentUser } from '#services/current_user'
+import { testUser } from '#tests/helpers/auth'
 
 /**
  * Les attentes sont des valeurs exactes : chaque test tourne dans une
@@ -19,13 +19,13 @@ test.group('Stats API', (group) => {
     return () => db.rollbackGlobalTransaction()
   })
   group.each.setup(async () => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     await UserWebtoon.query().where('userId', user.id).delete()
   })
 
   /** Ajoute a la liste de l'utilisateur courant un webtoon portant les genres donnes. */
   async function addToList(title: string, slugs: string[]) {
-    const user = await getCurrentUser()
+    const user = await testUser()
     const genres = await Genre.query().whereIn('slug', slugs)
     if (genres.length !== slugs.length) throw new Error('genres seedes attendus')
     const webtoon = await Webtoon.create({ title, author: 'Test' })
@@ -34,7 +34,7 @@ test.group('Stats API', (group) => {
   }
 
   async function distinctGenres(client: ApiClient) {
-    const response = await client.get('/api/stats')
+    const response = await client.get('/api/stats').loginAs(await testUser())
     response.assertStatus(200)
     return response.body().distinctGenres
   }
@@ -43,7 +43,7 @@ test.group('Stats API', (group) => {
     client,
     assert,
   }) => {
-    const response = await client.get('/api/stats')
+    const response = await client.get('/api/stats').loginAs(await testUser())
 
     response.assertStatus(200)
     assert.deepEqual(response.body(), {
@@ -60,7 +60,7 @@ test.group('Stats API', (group) => {
     client,
     assert,
   }) => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     const seededGenres = await Genre.query().whereIn('slug', [
       'action',
       'romance',
@@ -97,7 +97,7 @@ test.group('Stats API', (group) => {
     const outside = await Webtoon.create({ title: 'Stats hors liste', author: 'Test' })
     await outside.related('genres').attach([genres.drame.id, genres.fantasy.id])
 
-    const response = await client.get('/api/stats')
+    const response = await client.get('/api/stats').loginAs(await testUser())
 
     response.assertStatus(200)
     const body = response.body()
@@ -154,7 +154,7 @@ test.group('Stats API', (group) => {
   }) => {
     await addToList('Distinct A', ['action', 'romance'])
     await addToList('Distinct B', ['fantasy', 'drame'])
-    const response = await client.get('/api/stats')
+    const response = await client.get('/api/stats').loginAs(await testUser())
     response.assertStatus(200)
     assert.strictEqual(response.body().distinctGenres, 4)
     assert.lengthOf(response.body().topGenres, 3)

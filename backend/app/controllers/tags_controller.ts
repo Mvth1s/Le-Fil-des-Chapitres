@@ -14,8 +14,9 @@ import { tagNameTakenErrors } from '#services/unique_violation'
  */
 export default class TagsController {
   /** Tags tries par nom (sans casse), avec le nombre d'entrees de chacun. */
-  async index({ response }: HttpContext) {
-    const user = await getCurrentUser()
+  async index(ctx: HttpContext) {
+    const { response } = ctx
+    const user = await getCurrentUser(ctx)
     const tags = await Tag.query()
       .where('userId', user.id)
       // Entrees visibles seulement : celles d'un webtoon en corbeille ne
@@ -27,8 +28,9 @@ export default class TagsController {
     )
   }
 
-  async store({ request, response }: HttpContext) {
-    const user = await getCurrentUser()
+  async store(ctx: HttpContext) {
+    const { request, response } = ctx
+    const user = await getCurrentUser(ctx)
     const payload = await request.validateUsing(createTagValidator, { meta: { userId: user.id } })
 
     try {
@@ -54,8 +56,9 @@ export default class TagsController {
     }
   }
 
-  async update({ params, request, response }: HttpContext) {
-    const tag = await findOwnTagOrFail(params.id)
+  async update(ctx: HttpContext) {
+    const { params, request, response } = ctx
+    const tag = await findOwnTagOrFail(ctx, params.id)
     const payload = await request.validateUsing(updateTagValidator, {
       meta: { userId: tag.userId, tagId: tag.id },
     })
@@ -84,15 +87,16 @@ export default class TagsController {
   }
 
   /** Les associations partent en cascade ; les entrees restent intactes. */
-  async destroy({ params, response }: HttpContext) {
-    const tag = await findOwnTagOrFail(params.id)
+  async destroy(ctx: HttpContext) {
+    const { params, response } = ctx
+    const tag = await findOwnTagOrFail(ctx, params.id)
     await tag.delete()
     return response.noContent()
   }
 }
 
-async function findOwnTagOrFail(id: string) {
-  const user = await getCurrentUser()
+async function findOwnTagOrFail(ctx: HttpContext, id: string) {
+  const user = await getCurrentUser(ctx)
   return Tag.query().where('id', id).where('userId', user.id).firstOrFail()
 }
 

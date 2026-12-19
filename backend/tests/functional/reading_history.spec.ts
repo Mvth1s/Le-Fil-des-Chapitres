@@ -5,7 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import ReadingLog from '#models/reading_log'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
-import { getCurrentUser } from '#services/current_user'
+import { testUser } from '#tests/helpers/auth'
 
 const UNKNOWN_ID = '00000000-0000-0000-0000-000000000000'
 
@@ -21,7 +21,7 @@ function isolateEachTest(group: Group) {
 }
 
 async function createEntry(webtoon: Webtoon, chaptersRead = 0) {
-  const user = await getCurrentUser()
+  const user = await testUser()
   return UserWebtoon.create({
     userId: user.id,
     webtoonId: webtoon.id,
@@ -46,8 +46,14 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
     const webtoon = await Webtoon.create({ title: 'Journal PATCH', author: 'Test' })
     const entry = await createEntry(webtoon, 10)
 
-    await client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 11 })
-    await client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 25 })
+    await client
+      .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 11 })
+    await client
+      .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 25 })
 
     assert.deepEqual(await logsOf(entry.id), [
       [10, 11],
@@ -61,12 +67,15 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
 
     const patch = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 7 })
     const put = await client
       .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 7, comment: 'Sans changement de chapitre' })
     const putWithoutChapters = await client
       .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
       .json({ status: 'on_hold' })
 
     patch.assertStatus(200)
@@ -81,6 +90,7 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 18 })
 
     response.assertStatus(200)
@@ -93,6 +103,7 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
 
     const response = await client
       .put(`/api/user/list/${entry.id}`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 9, rating: 8 })
 
     response.assertStatus(200)
@@ -108,9 +119,11 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
 
     const withChapters = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: started.id, status: 'reading', chaptersRead: 12 })
     const withoutChapters = await client
       .post('/api/user/list')
+      .loginAs(await testUser())
       .json({ webtoonId: fresh.id, status: 'plan_to_read' })
 
     withChapters.assertStatus(201)
@@ -130,6 +143,7 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
       .json({ chaptersRead: 11 })
 
     response.assertStatus(422)
@@ -139,10 +153,13 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
   test('les lignes sont supprimees en cascade avec l entree', async ({ client, assert }) => {
     const webtoon = await Webtoon.create({ title: 'Journal cascade', author: 'Test' })
     const entry = await createEntry(webtoon, 1)
-    await client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 2 })
+    await client
+      .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
+      .json({ chaptersRead: 2 })
     assert.lengthOf(await logsOf(entry.id), 1)
 
-    const response = await client.delete(`/api/user/list/${entry.id}`)
+    const response = await client.delete(`/api/user/list/${entry.id}`).loginAs(await testUser())
 
     response.assertStatus(204)
     assert.lengthOf(await logsOf(entry.id), 0)
@@ -173,7 +190,9 @@ test.group('Historique de lecture - GET /api/user/list/:id/history', (group) => 
     const entry = await createEntry(webtoon, 3)
     await seedLogs(entry, 3)
 
-    const response = await client.get(`/api/user/list/${entry.id}/history`)
+    const response = await client
+      .get(`/api/user/list/${entry.id}/history`)
+      .loginAs(await testUser())
 
     response.assertStatus(200)
     const body = response.body()
@@ -201,6 +220,7 @@ test.group('Historique de lecture - GET /api/user/list/:id/history', (group) => 
 
     const response = await client
       .get(`/api/user/list/${entry.id}/history`)
+      .loginAs(await testUser())
       .qs({ page: 2, limit: 2 })
 
     response.assertStatus(200)
@@ -221,7 +241,9 @@ test.group('Historique de lecture - GET /api/user/list/:id/history', (group) => 
     await seedLogs(first, 2)
     await seedLogs(second, 1)
 
-    const response = await client.get(`/api/user/list/${second.id}/history`)
+    const response = await client
+      .get(`/api/user/list/${second.id}/history`)
+      .loginAs(await testUser())
 
     response.assertStatus(200)
     assert.equal(response.body().meta.total, 1)
@@ -230,7 +252,9 @@ test.group('Historique de lecture - GET /api/user/list/:id/history', (group) => 
   test('renvoie une liste vide pour une entree sans historique', async ({ client, assert }) => {
     const entry = await createEntry(await Webtoon.create({ title: 'Histo vide', author: 'Test' }))
 
-    const response = await client.get(`/api/user/list/${entry.id}/history`)
+    const response = await client
+      .get(`/api/user/list/${entry.id}/history`)
+      .loginAs(await testUser())
 
     response.assertStatus(200)
     assert.equal(response.body().meta.total, 0)
@@ -238,8 +262,10 @@ test.group('Historique de lecture - GET /api/user/list/:id/history', (group) => 
   })
 
   test('renvoie 404 pour une entree inconnue ou un id non UUID', async ({ client }) => {
-    const unknown = await client.get(`/api/user/list/${UNKNOWN_ID}/history`)
-    const notUuid = await client.get('/api/user/list/not-a-uuid/history')
+    const unknown = await client
+      .get(`/api/user/list/${UNKNOWN_ID}/history`)
+      .loginAs(await testUser())
+    const notUuid = await client.get('/api/user/list/not-a-uuid/history').loginAs(await testUser())
 
     unknown.assertStatus(404)
     notUuid.assertStatus(404)
@@ -248,9 +274,18 @@ test.group('Historique de lecture - GET /api/user/list/:id/history', (group) => 
   test('renvoie 422 pour des parametres de pagination invalides', async ({ client }) => {
     const entry = await createEntry(await Webtoon.create({ title: 'Histo 422', author: 'Test' }))
 
-    const zeroPage = await client.get(`/api/user/list/${entry.id}/history`).qs({ page: 0 })
-    const tooBig = await client.get(`/api/user/list/${entry.id}/history`).qs({ limit: 51 })
-    const notNumber = await client.get(`/api/user/list/${entry.id}/history`).qs({ limit: 'abc' })
+    const zeroPage = await client
+      .get(`/api/user/list/${entry.id}/history`)
+      .loginAs(await testUser())
+      .qs({ page: 0 })
+    const tooBig = await client
+      .get(`/api/user/list/${entry.id}/history`)
+      .loginAs(await testUser())
+      .qs({ limit: 51 })
+    const notNumber = await client
+      .get(`/api/user/list/${entry.id}/history`)
+      .loginAs(await testUser())
+      .qs({ limit: 'abc' })
 
     zeroPage.assertStatus(422)
     tooBig.assertStatus(422)
@@ -295,8 +330,14 @@ test.group('Historique de lecture - requetes simultanees', (group) => {
     const entry = await createCommittedEntry(`Concurrence +1 ${Date.now()}`, 5)
 
     const responses = await Promise.all([
-      client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 6 }),
-      client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 6 }),
+      client
+        .patch(`/api/user/list/${entry.id}/progress`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 6 }),
+      client
+        .patch(`/api/user/list/${entry.id}/progress`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 6 }),
     ])
 
     responses.forEach((response) => response.assertStatus(200))
@@ -312,8 +353,14 @@ test.group('Historique de lecture - requetes simultanees', (group) => {
     const entry = await createCommittedEntry(`Concurrence chaine ${Date.now()}`, 5)
 
     const responses = await Promise.all([
-      client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 6 }),
-      client.patch(`/api/user/list/${entry.id}/progress`).json({ chaptersRead: 7 }),
+      client
+        .patch(`/api/user/list/${entry.id}/progress`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 6 }),
+      client
+        .patch(`/api/user/list/${entry.id}/progress`)
+        .loginAs(await testUser())
+        .json({ chaptersRead: 7 }),
     ])
 
     responses.forEach((response) => response.assertStatus(200))

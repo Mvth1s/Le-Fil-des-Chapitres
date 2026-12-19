@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { test } from '@japa/runner'
+import { testUser } from '#tests/helpers/auth'
 import db from '@adonisjs/lucid/services/db'
 import env from '#start/env'
 
@@ -23,7 +24,7 @@ test.group('X-Api-Key middleware', (group) => {
   test('sans en-tete X-Api-Key renvoie 401', async ({ client, assert }) => {
     useApiKey(randomBytes(32).toString('hex'))
 
-    const response = await client.get('/api/genres')
+    const response = await client.get('/api/genres').loginAs(await testUser())
 
     response.assertStatus(401)
     assert.deepEqual(response.body(), { message: 'Unauthorized' })
@@ -34,6 +35,7 @@ test.group('X-Api-Key middleware', (group) => {
 
     const response = await client
       .get('/api/genres')
+      .loginAs(await testUser())
       .header('x-api-key', randomBytes(32).toString('hex'))
 
     response.assertStatus(401)
@@ -44,7 +46,10 @@ test.group('X-Api-Key middleware', (group) => {
     const key = randomBytes(32).toString('hex')
     useApiKey(key)
 
-    const response = await client.get('/api/genres').header('x-api-key', key.slice(0, 10))
+    const response = await client
+      .get('/api/genres')
+      .loginAs(await testUser())
+      .header('x-api-key', key.slice(0, 10))
 
     response.assertStatus(401)
     assert.deepEqual(response.body(), { message: 'Unauthorized' })
@@ -54,7 +59,10 @@ test.group('X-Api-Key middleware', (group) => {
     const key = randomBytes(32).toString('hex')
     useApiKey(key)
 
-    const response = await client.get('/api/genres').header('x-api-key', key)
+    const response = await client
+      .get('/api/genres')
+      .loginAs(await testUser())
+      .header('x-api-key', key)
 
     response.assertStatus(200)
   })
@@ -62,7 +70,7 @@ test.group('X-Api-Key middleware', (group) => {
   test('sans API_KEY les routes /api repondent sans cle', async ({ client }) => {
     useApiKey(undefined)
 
-    const response = await client.get('/api/genres')
+    const response = await client.get('/api/genres').loginAs(await testUser())
 
     response.assertStatus(200)
   })

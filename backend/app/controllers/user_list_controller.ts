@@ -21,8 +21,9 @@ import ChaptersExceedTotalException from '#exceptions/chapters_exceed_total_exce
 import InvalidTagIdsException from '#exceptions/invalid_tag_ids_exception'
 
 export default class UserListController {
-  async index({ response }: HttpContext) {
-    const user = await getCurrentUser()
+  async index(ctx: HttpContext) {
+    const { response } = ctx
+    const user = await getCurrentUser(ctx)
     const entries = await UserWebtoon.query()
       .apply((scopes) => scopes.visible())
       .where('userId', user.id)
@@ -40,8 +41,9 @@ export default class UserListController {
    * validator de query a ajouter, et la liste complete garde une seule
    * forme de reponse.
    */
-  async toReadThisWeek({ response }: HttpContext) {
-    const user = await getCurrentUser()
+  async toReadThisWeek(ctx: HttpContext) {
+    const { response } = ctx
+    const user = await getCurrentUser(ctx)
     const entries = await UserWebtoon.query()
       .apply((scopes) => scopes.visible())
       .where('userId', user.id)
@@ -58,8 +60,9 @@ export default class UserListController {
     return response.ok(likely)
   }
 
-  async store({ request, response }: HttpContext) {
-    const user = await getCurrentUser()
+  async store(ctx: HttpContext) {
+    const { request, response } = ctx
+    const user = await getCurrentUser(ctx)
     const payload = await request.validateUsing(createUserWebtoonValidator)
 
     // Un webtoon en corbeille ne peut pas etre ajoute (404, comme un id
@@ -98,8 +101,9 @@ export default class UserListController {
     return response.created(await withNewChapterLikelyOne(entry))
   }
 
-  async update({ params, request, response }: HttpContext) {
-    const entry = await findOwnEntryOrFail(params.id)
+  async update(ctx: HttpContext) {
+    const { params, request, response } = ctx
+    const entry = await findOwnEntryOrFail(ctx, params.id)
     const payload = await request.validateUsing(updateUserWebtoonValidator)
 
     // Borne verifiee seulement si chaptersRead change reellement : une
@@ -132,8 +136,9 @@ export default class UserListController {
     return response.ok(await withNewChapterLikelyOne(updated))
   }
 
-  async updateProgress({ params, request, response }: HttpContext) {
-    const entry = await findOwnEntryOrFail(params.id)
+  async updateProgress(ctx: HttpContext) {
+    const { params, request, response } = ctx
+    const entry = await findOwnEntryOrFail(ctx, params.id)
     const payload = await request.validateUsing(updateProgressValidator)
 
     // Meme regle que update : valeur inchangee = pas de verification.
@@ -152,8 +157,9 @@ export default class UserListController {
    * Historique de progression d'une entree, du plus recent au plus ancien,
    * pagine ({ meta, data } au format du paginator Lucid).
    */
-  async history({ params, request, response }: HttpContext) {
-    const entry = await findOwnEntryOrFail(params.id)
+  async history(ctx: HttpContext) {
+    const { params, request, response } = ctx
+    const entry = await findOwnEntryOrFail(ctx, params.id)
     const { page, limit } = await request.validateUsing(listReadingHistoryValidator)
 
     const perPage = limit ?? READING_HISTORY_DEFAULT_LIMIT
@@ -170,8 +176,9 @@ export default class UserListController {
     return response.ok(logs)
   }
 
-  async destroy({ params, response }: HttpContext) {
-    const entry = await findOwnEntryOrFail(params.id)
+  async destroy(ctx: HttpContext) {
+    const { params, response } = ctx
+    const entry = await findOwnEntryOrFail(ctx, params.id)
     await entry.delete()
     return response.noContent()
   }
@@ -181,13 +188,11 @@ export default class UserListController {
  * Entree visible de l'utilisateur courant : une entree dont le webtoon est
  * en corbeille repond 404 (roadmap etape 19), pour la lecture comme pour
  * l'ecriture ; elle revient a l'identique a la restauration.
- * Phase 1 mono-utilisateur : "own" ne filtre que sur l'utilisateur unique
- * resolu par getCurrentUser(), mais ecrire le filtre des maintenant evite
- * qu'un id d'entree d'un autre utilisateur soit accessible telle quelle
- * en Phase 3 (multi-utilisateurs).
+ * "own" filtre sur l'utilisateur de la session (getCurrentUser, etape 24) :
+ * l'id d'une entree d'un autre utilisateur repond 404, comme un id inconnu.
  */
-async function findOwnEntryOrFail(id: string) {
-  const user = await getCurrentUser()
+async function findOwnEntryOrFail(ctx: HttpContext, id: string) {
+  const user = await getCurrentUser(ctx)
   return UserWebtoon.query()
     .apply((scopes) => scopes.visible())
     .where('id', id)

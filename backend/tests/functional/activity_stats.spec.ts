@@ -5,7 +5,7 @@ import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
-import { getCurrentUser } from '#services/current_user'
+import { testUser } from '#tests/helpers/auth'
 
 const PARIS = 'Europe/Paris'
 
@@ -22,13 +22,13 @@ test.group('Stats API - activite', (group) => {
     return () => db.rollbackGlobalTransaction()
   })
   group.each.setup(async () => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     await UserWebtoon.query().where('userId', user.id).delete()
   })
 
   let counter = 0
   async function createEntry() {
-    const user = await getCurrentUser()
+    const user = await testUser()
     counter += 1
     const webtoon = await Webtoon.create({ title: `Activite ${counter}`, author: 'Test' })
     return UserWebtoon.create({ userId: user.id, webtoonId: webtoon.id, status: 'reading' })
@@ -55,7 +55,7 @@ test.group('Stats API - activite', (group) => {
     client,
     assert,
   }) => {
-    const response = await client.get('/api/stats/activity')
+    const response = await client.get('/api/stats/activity').loginAs(await testUser())
 
     response.assertStatus(200)
     const today = DateTime.now().setZone(PARIS)
@@ -84,7 +84,9 @@ test.group('Stats API - activite', (group) => {
     await log(a, 4, 9, '2025-12-31T12:00:00Z')
     await log(a, 9, 10, '2026-02-01T12:00:00Z')
 
-    const response = await client.get('/api/stats/activity?from=2026-01-01&to=2026-01-31')
+    const response = await client
+      .get('/api/stats/activity?from=2026-01-01&to=2026-01-31')
+      .loginAs(await testUser())
 
     response.assertStatus(200)
     assert.equal(response.body().from, '2026-01-01')
@@ -104,7 +106,9 @@ test.group('Stats API - activite', (group) => {
     // Ete (UTC+2) : 22h30 UTC = 00h30 le 15 juillet.
     await log(entry, 3, 7, '2026-07-14T22:30:00Z')
 
-    const response = await client.get('/api/stats/activity?from=2026-01-01&to=2026-07-31')
+    const response = await client
+      .get('/api/stats/activity?from=2026-01-01&to=2026-07-31')
+      .loginAs(await testUser())
 
     response.assertStatus(200)
     assert.deepEqual(response.body().days, [
@@ -121,7 +125,9 @@ test.group('Stats API - activite', (group) => {
     // Journee avec seulement une correction : absente des jours.
     await log(entry, 2, 1, '2026-03-03T10:00:00Z')
 
-    const response = await client.get('/api/stats/activity?from=2026-03-01&to=2026-03-31')
+    const response = await client
+      .get('/api/stats/activity?from=2026-03-01&to=2026-03-31')
+      .loginAs(await testUser())
 
     response.assertStatus(200)
     assert.deepEqual(response.body().days, [{ date: '2026-03-02', chapters: 5 }])
@@ -143,7 +149,9 @@ test.group('Stats API - activite', (group) => {
     // Plage reduite a aujourd'hui : les series restent calculees sur tout
     // l'historique.
     const today = DateTime.now().setZone(PARIS).toISODate()
-    const response = await client.get(`/api/stats/activity?from=${today}&to=${today}`)
+    const response = await client
+      .get(`/api/stats/activity?from=${today}&to=${today}`)
+      .loginAs(await testUser())
 
     response.assertStatus(200)
     assert.equal(response.body().currentStreak, 3)
@@ -154,7 +162,7 @@ test.group('Stats API - activite', (group) => {
     const entry = await createEntry()
     for (const daysAgo of [2, 1]) await log(entry, 0, 1, parisNoon(daysAgo))
 
-    const response = await client.get('/api/stats/activity')
+    const response = await client.get('/api/stats/activity').loginAs(await testUser())
 
     response.assertStatus(200)
     assert.equal(response.body().currentStreak, 2)
@@ -165,7 +173,7 @@ test.group('Stats API - activite', (group) => {
     const entry = await createEntry()
     for (const daysAgo of [4, 3, 2]) await log(entry, 0, 1, parisNoon(daysAgo))
 
-    const response = await client.get('/api/stats/activity')
+    const response = await client.get('/api/stats/activity').loginAs(await testUser())
 
     response.assertStatus(200)
     assert.equal(response.body().currentStreak, 0)
@@ -183,7 +191,7 @@ test.group('Stats API - activite', (group) => {
     // Baisse du mois : ignoree.
     await log(entry, 6, 5, parisNoon(0))
 
-    const response = await client.get('/api/stats/activity')
+    const response = await client.get('/api/stats/activity').loginAs(await testUser())
 
     response.assertStatus(200)
     assert.equal(response.body().chaptersThisMonth, 6)
@@ -193,7 +201,6 @@ test.group('Stats API - activite', (group) => {
     client,
     assert,
   }) => {
-    const current = await getCurrentUser()
     const own = await createEntry()
     await log(own, 0, 2, parisNoon(0))
 
@@ -208,11 +215,9 @@ test.group('Stats API - activite', (group) => {
     for (const daysAgo of [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) {
       await log(otherEntry, 0, 50, parisNoon(daysAgo))
     }
-    // getCurrentUser() renvoie toujours le premier utilisateur.
-    const resolved = await getCurrentUser()
-    assert.equal(resolved.id, current.id)
-
-    const response = await client.get('/api/stats/activity')
+    // La requete est authentifiee comme le compte de test : seul son
+    // journal compte (getCurrentUser lit la session, etape 24).
+    const response = await client.get('/api/stats/activity').loginAs(await testUser())
 
     response.assertStatus(200)
     assert.deepEqual(response.body().days, [
@@ -225,7 +230,9 @@ test.group('Stats API - activite', (group) => {
   })
 
   test('accepte une plage de 366 jours', async ({ client }) => {
-    const response = await client.get('/api/stats/activity?from=2024-01-01&to=2024-12-31')
+    const response = await client
+      .get('/api/stats/activity?from=2024-01-01&to=2024-12-31')
+      .loginAs(await testUser())
     response.assertStatus(200)
   })
 
@@ -237,19 +244,23 @@ test.group('Stats API - activite', (group) => {
       'to=pas-une-date',
       'from=2026-13-01',
     ]) {
-      const response = await client.get(`/api/stats/activity?${query}`)
+      const response = await client.get(`/api/stats/activity?${query}`).loginAs(await testUser())
       response.assertStatus(422)
     }
   })
 
   test('422 quand from est apres to', async ({ client, assert }) => {
-    const response = await client.get('/api/stats/activity?from=2026-03-02&to=2026-03-01')
+    const response = await client
+      .get('/api/stats/activity?from=2026-03-02&to=2026-03-01')
+      .loginAs(await testUser())
     response.assertStatus(422)
     assert.equal(response.body().errors[0].field, 'from')
   })
 
   test('422 au-dela de 366 jours', async ({ client, assert }) => {
-    const response = await client.get('/api/stats/activity?from=2025-01-01&to=2026-01-02')
+    const response = await client
+      .get('/api/stats/activity?from=2025-01-01&to=2026-01-02')
+      .loginAs(await testUser())
     response.assertStatus(422)
     assert.equal(response.body().errors[0].rule, 'maxRange')
   })

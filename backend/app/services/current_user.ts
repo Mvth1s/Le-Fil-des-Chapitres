@@ -1,15 +1,18 @@
-import User from '#models/user'
+import type { HttpContext } from '@adonisjs/core/http'
 
 /**
- * Phase 1 : un seul utilisateur en base, aucune authentification (voir
- * CLAUDE.md section 5 et 12). Ce point de resolution unique permet aux
- * controllers de ne jamais dependre directement de la table "users" :
- * remplacer cette fonction par une resolution basee sur la session/JWT
- * suffira a activer le multi-utilisateurs en Phase 3.
- * Tri explicite : sans ORDER BY, PostgreSQL ne garantit pas quelle ligne
- * vient en premier si un autre utilisateur existe (tests d'isolation des
- * tags, etape 18).
+ * Utilisateur de la requete : celui de la session (roadmap etape 24).
+ *
+ * Point de resolution unique, garde depuis la Phase 1 : les controllers ne
+ * lisent jamais ctx.auth directement. Les routes qui l'appellent sont toutes
+ * derriere le middleware "auth" (start/routes.ts), qui a deja verifie la
+ * session : getUserOrFail() ne leve donc qu'en cas d'oubli de ce middleware
+ * sur une nouvelle route (401 plutot qu'une fuite de donnees).
+ *
+ * Avant l'etape 24, cette fonction renvoyait le premier utilisateur de la
+ * table : toutes les donnees de liste, tags, historique, export et stats
+ * etaient celles de ce compte. Elles sont desormais celles du compte connecte.
  */
-export async function getCurrentUser() {
-  return User.query().orderBy('createdAt', 'asc').orderBy('id', 'asc').firstOrFail()
+export async function getCurrentUser(ctx: HttpContext) {
+  return ctx.auth.getUserOrFail()
 }

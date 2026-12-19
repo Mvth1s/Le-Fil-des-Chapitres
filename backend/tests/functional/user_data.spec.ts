@@ -9,7 +9,7 @@ import Tag, { TAGS_PER_USER_LIMIT } from '#models/tag'
 import User from '#models/user'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
-import { getCurrentUser } from '#services/current_user'
+import { testUser } from '#tests/helpers/auth'
 import { csvEscape, csvTextCell, type ExportDocument } from '#services/data_export'
 import type { ImportReport } from '#services/data_import'
 import { IMPORT_MAX_ENTRIES } from '#validators/import_data'
@@ -25,7 +25,7 @@ function isolateEachTest(group: Group) {
     return () => db.rollbackGlobalTransaction()
   })
   group.each.setup(async () => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     await UserWebtoon.query().where('userId', user.id).delete()
     await Tag.query().where('userId', user.id).delete()
     await Webtoon.query().whereNotNull('deleted_at').delete()
@@ -40,7 +40,7 @@ async function createListedWebtoon(
   title: string,
   options: { chaptersTotal?: number | null; finished?: boolean; tagName?: string } = {}
 ) {
-  const user = await getCurrentUser()
+  const user = await testUser()
   const romance = await Genre.findByOrFail('slug', 'romance')
   const webtoon = await Webtoon.create({
     title,
@@ -93,7 +93,7 @@ function payload(entries: unknown[], tags: unknown[] = []) {
 }
 
 async function exportJson(client: ApiClient) {
-  const response = await client.get('/api/user/export')
+  const response = await client.get('/api/user/export').loginAs(await testUser())
   response.assertStatus(200)
   return JSON.parse(response.text()) as ExportDocument
 }
@@ -109,7 +109,7 @@ async function purgeWebtoons(...webtoons: Webtoon[]) {
 }
 
 async function counts() {
-  const user = await getCurrentUser()
+  const user = await testUser()
   const count = async (query: ReturnType<typeof db.from>) => {
     const [row] = await query.count('* as total')
     return Number(row.total)
@@ -136,7 +136,7 @@ test.group('User data - export', (group) => {
   }) => {
     await createListedWebtoon('Vorlune Export')
 
-    const response = await client.get('/api/user/export')
+    const response = await client.get('/api/user/export').loginAs(await testUser())
 
     response.assertStatus(200)
     assert.match(response.header('content-type') ?? '', /^application\/json/)
@@ -208,7 +208,10 @@ test.group('User data - export', (group) => {
     entry.comment = '=HYPERLINK("http://exemple.invalid")\nligne 2'
     await entry.save()
 
-    const response = await client.get('/api/user/export').qs({ format: 'csv' })
+    const response = await client
+      .get('/api/user/export')
+      .loginAs(await testUser())
+      .qs({ format: 'csv' })
 
     response.assertStatus(200)
     assert.match(response.header('content-type') ?? '', /^text\/csv; charset=utf-8/)
@@ -238,7 +241,10 @@ test.group('User data - export', (group) => {
   })
 
   test('un format inconnu est refuse (422)', async ({ client }) => {
-    const response = await client.get('/api/user/export').qs({ format: 'xml' })
+    const response = await client
+      .get('/api/user/export')
+      .loginAs(await testUser())
+      .qs({ format: 'xml' })
     response.assertStatus(422)
   })
 })
@@ -252,12 +258,15 @@ test.group('User data - import', (group) => {
   }) => {
     const first = await createListedWebtoon('Vorlune Aller', { tagName: 'Relecture' })
     const second = await createListedWebtoon('Brascal Retour', { tagName: 'Relecture' })
-    const user = await getCurrentUser()
+    const user = await testUser()
     await Tag.create({ userId: user.id, name: 'Sans entree', color: 'beige' })
     const before = await exportJson(client)
     await purgeWebtoons(first.webtoon, second.webtoon)
 
-    const preview = await client.post('/api/user/import').json(before)
+    const preview = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(before)
     preview.assertStatus(200)
     const previewReport = preview.body() as ImportReport
     assert.equal(previewReport.mode, 'preview')
@@ -273,7 +282,11 @@ test.group('User data - import', (group) => {
     const afterPreview = await exportJson(client)
     assert.lengthOf(afterPreview.entries, 0)
 
-    const applied = await client.post('/api/user/import').qs({ mode: 'apply' }).json(before)
+    const applied = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .qs({ mode: 'apply' })
+      .json(before)
     applied.assertStatus(200)
     assert.isTrue((applied.body() as ImportReport).applied)
 
@@ -288,8 +301,15 @@ test.group('User data - import', (group) => {
     const document = await exportJson(client)
     const before = await counts()
 
-    const preview = await client.post('/api/user/import').json(document)
-    const applied = await client.post('/api/user/import').qs({ mode: 'apply' }).json(document)
+    const preview = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(document)
+    const applied = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .qs({ mode: 'apply' })
+      .json(document)
 
     for (const response of [preview, applied]) {
       response.assertStatus(200)
@@ -316,6 +336,7 @@ test.group('User data - import', (group) => {
 
     const response = await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .qs({ mode: 'apply' })
       .json(
         payload([
@@ -377,6 +398,7 @@ test.group('User data - import', (group) => {
 
     const response = await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .qs({ mode: 'apply' })
       .json(payload([importEntry('Vorlune Fin', { chaptersRead: 40 })]))
 
@@ -401,7 +423,10 @@ test.group('User data - import', (group) => {
     ])
     const before = await counts()
 
-    const preview = await client.post('/api/user/import').json(body)
+    const preview = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(body)
     preview.assertStatus(200)
     const report = preview.body() as ImportReport
     assert.deepEqual(
@@ -410,7 +435,11 @@ test.group('User data - import', (group) => {
     )
     assert.include(report.errors[0].message, 'dépassent le total de 40')
 
-    const applied = await client.post('/api/user/import').qs({ mode: 'apply' }).json(body)
+    const applied = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .qs({ mode: 'apply' })
+      .json(body)
     applied.assertStatus(422)
     assert.isFalse((applied.body() as ImportReport).applied)
     assert.deepEqual(await counts(), before)
@@ -419,6 +448,7 @@ test.group('User data - import', (group) => {
   test('une serie en cours peut etre depassee', async ({ client, assert }) => {
     const response = await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .json(
         payload([importEntry('Brascal Libre', { webtoon: { chaptersTotal: 5 }, chaptersRead: 9 })])
       )
@@ -435,7 +465,10 @@ test.group('User data - import', (group) => {
     const document = await exportJson(client)
     await Webtoon.query().where('id', webtoon.id).update({ deleted_at: DateTime.now().toJSDate() })
 
-    const preview = await client.post('/api/user/import').json(document)
+    const preview = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(document)
     const previewReport = preview.body() as ImportReport
     assert.equal(previewReport.summary.webtoonsToRestore, 1)
     // Restauration visible : une mise a jour, jamais un "inchange".
@@ -444,12 +477,16 @@ test.group('User data - import', (group) => {
     const stillTrashed = await Webtoon.findOrFail(webtoon.id)
     assert.isNotNull(stillTrashed.deletedAt)
 
-    const applied = await client.post('/api/user/import').qs({ mode: 'apply' }).json(document)
+    const applied = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .qs({ mode: 'apply' })
+      .json(document)
     applied.assertStatus(200)
     const restored = await Webtoon.findOrFail(webtoon.id)
     assert.isNull(restored.deletedAt)
     // Pas de doublon : l'entree d'origine revient.
-    const user = await getCurrentUser()
+    const user = await testUser()
     const entries = await UserWebtoon.query().where('userId', user.id)
     assert.deepEqual(
       entries.map((item) => item.id),
@@ -457,7 +494,10 @@ test.group('User data - import', (group) => {
     )
 
     // Second import du meme fichier : tout est inchange.
-    const again = await client.post('/api/user/import').json(document)
+    const again = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(document)
     assert.deepInclude((again.body() as ImportReport).summary, {
       toUpdate: 0,
       unchanged: 1,
@@ -471,15 +511,18 @@ test.group('User data - import', (group) => {
   }) => {
     const { webtoon } = await createListedWebtoon('Vorlune Principal')
 
-    const response = await client.post('/api/user/import').json(
-      payload([
-        importEntry('Autre nom', {
-          webtoon: { alternativeTitles: [{ title: 'VORLUNE principal alt', language: 'fr' }] },
-          chaptersRead: 12,
-        }),
-        importEntry('Brascal Genres', { webtoon: { genres: ['romance', 'genre-inexistant'] } }),
-      ])
-    )
+    const response = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(
+        payload([
+          importEntry('Autre nom', {
+            webtoon: { alternativeTitles: [{ title: 'VORLUNE principal alt', language: 'fr' }] },
+            chaptersRead: 12,
+          }),
+          importEntry('Brascal Genres', { webtoon: { genres: ['romance', 'genre-inexistant'] } }),
+        ])
+      )
 
     const report = response.body() as ImportReport
     assert.equal(report.unchanged[0].webtoon, 'existing')
@@ -487,6 +530,7 @@ test.group('User data - import', (group) => {
 
     await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .qs({ mode: 'apply' })
       .json(payload([importEntry('Brascal Genres', { webtoon: { genres: ['romance', 'x'] } })]))
     const created = await Webtoon.query()
@@ -503,6 +547,7 @@ test.group('User data - import', (group) => {
   test('deux entrees du fichier pour le meme webtoon : erreur', async ({ client, assert }) => {
     const response = await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .json(payload([importEntry('Brascal Jumeau'), importEntry('brascal-jumeau')]))
 
     const report = response.body() as ImportReport
@@ -519,11 +564,12 @@ test.group('User data - import', (group) => {
     client,
     assert,
   }) => {
-    const user = await getCurrentUser()
+    const user = await testUser()
     await Tag.create({ userId: user.id, name: 'Relecture', color: 'blue' })
 
     const response = await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .qs({ mode: 'apply' })
       .json(
         payload(
@@ -553,6 +599,7 @@ test.group('User data - import', (group) => {
     }))
     const refused = await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .qs({ mode: 'apply' })
       .json(payload([], tooMany))
     refused.assertStatus(422)
@@ -581,12 +628,13 @@ test.group('User data - import', (group) => {
 
     const response = await client
       .post('/api/user/import')
+      .loginAs(await testUser())
       .qs({ mode: 'apply' })
       .json(payload([importEntry('Brascal Partage', { chaptersRead: 2 })]))
 
     response.assertStatus(200)
     assert.equal((response.body() as ImportReport).toCreate[0].webtoon, 'existing')
-    const user = await getCurrentUser()
+    const user = await testUser()
     const mine = await UserWebtoon.query()
       .where('userId', user.id)
       .where('webtoonId', webtoon.id)
@@ -614,10 +662,17 @@ test.group('User data - import', (group) => {
       payload(Array.from({ length: IMPORT_MAX_ENTRIES + 1 }, (_, i) => importEntry(`T${i}`))),
     ]
     for (const body of cases) {
-      const response = await client.post('/api/user/import').json(body)
+      const response = await client
+        .post('/api/user/import')
+        .loginAs(await testUser())
+        .json(body)
       response.assertStatus(422)
     }
-    const badMode = await client.post('/api/user/import').qs({ mode: 'force' }).json(payload([]))
+    const badMode = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .qs({ mode: 'force' })
+      .json(payload([]))
     badMode.assertStatus(422)
   })
 
@@ -638,6 +693,7 @@ test.group('User data - import', (group) => {
     for (const [fields, field] of cases) {
       const response = await client
         .post('/api/user/import')
+        .loginAs(await testUser())
         .json(payload([importEntry('Brascal Futur', fields)]))
       response.assertStatus(422)
       const errors = response.body().errors as Array<{ field: string; rule: string }>
@@ -649,14 +705,17 @@ test.group('User data - import', (group) => {
 
     const today = DateTime.now().setZone('Europe/Paris').toISODate()!
     const inTwoMinutes = DateTime.now().plus({ minutes: 2 }).toUTC().toISO()!
-    const accepted = await client.post('/api/user/import').json(
-      payload([
-        importEntry('Brascal Present', {
-          startedAt: today,
-          history: [{ before: 0, after: 3, createdAt: inTwoMinutes }],
-        }),
-      ])
-    )
+    const accepted = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(
+        payload([
+          importEntry('Brascal Present', {
+            startedAt: today,
+            history: [{ before: 0, after: 3, createdAt: inTwoMinutes }],
+          }),
+        ])
+      )
     accepted.assertStatus(200)
   })
 
@@ -671,15 +730,22 @@ test.group('User data - import', (group) => {
         importEntry(`Brascal Gros ${i}`, { comment: 'x'.repeat(9_000) })
       )
     )
-    const accepted = await client.post('/api/user/import').json(medium)
+    const accepted = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(medium)
     accepted.assertStatus(200)
     const refusedElsewhere = await client
       .post('/api/webtoons')
+      .loginAs(await testUser())
       .json({ title: 'Brascal', author: 'x', description: 'x'.repeat(200_000) })
     refusedElsewhere.assertStatus(413)
 
     const huge = payload([importEntry('Brascal Enorme', { comment: 'x'.repeat(2_200_000) })])
-    const tooLarge = await client.post('/api/user/import').json(huge)
+    const tooLarge = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .json(huge)
     tooLarge.assertStatus(413)
     const document = await exportJson(client)
     assert.lengthOf(document.entries, 0)
