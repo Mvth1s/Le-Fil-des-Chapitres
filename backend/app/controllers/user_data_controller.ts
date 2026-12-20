@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import Genre from '#models/genre'
 import { getCurrentUser } from '#services/current_user'
+import { canManageCatalogue } from '#services/catalogue_permissions'
 import { buildExport, exportFileName, exportToCsv } from '#services/data_export'
 import { applyImport, ImportRejectedError, previewImport } from '#services/data_import'
 import {
@@ -53,12 +54,16 @@ export default class UserDataController {
     const payload = await request.validateUsing(importDataValidator)
     const user = await getCurrentUser(ctx)
 
+    // Donnees du compte connecte seulement ; restaurer un webtoon de la
+    // corbeille est reserve a l'admin (roadmap etape 25).
+    const importer = { id: user.id, canRestore: canManageCatalogue(user) }
+
     if (mode === 'preview') {
-      return response.ok(await previewImport(user.id, payload))
+      return response.ok(await previewImport(importer, payload))
     }
 
     try {
-      return response.ok(await applyImport(user.id, payload))
+      return response.ok(await applyImport(importer, payload))
     } catch (error) {
       if (error instanceof ImportRejectedError) {
         return response.unprocessableEntity(error.report)

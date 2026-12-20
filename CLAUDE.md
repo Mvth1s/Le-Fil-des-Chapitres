@@ -56,7 +56,9 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 1. **Séparation catalogue / progression.** La table `webtoons` contient les données du titre
    (partagées, indépendantes de tout utilisateur). La progression de lecture vit exclusivement
    dans la table de jonction `user_webtoons`. Ne jamais ajouter de colonne `user_id`,
-   `chapters_read`, `status` ou `rating` directement sur `webtoons`.
+   `chapters_read`, `status` ou `rating` directement sur `webtoons`. Seule exception admise :
+   `created_by` (étape 25), auteur de la fiche pour la traçabilité, jamais renvoyé par l'API
+   et jamais utilisé pour filtrer une lecture du catalogue.
 2. **Backend avant frontend.** Aucune page Nuxt n'est écrite tant que les endpoints de l'étape
    correspondante ne répondent pas correctement en test manuel (Postman / Insomnia / Thunder Client).
 3. **Authentification par session, multi-utilisateurs en cours.** Depuis l'étape 24 :
@@ -66,9 +68,18 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    et `/reset-password` ; `GET /health` reste public. L'utilisateur de la requête se lit
    uniquement par `getCurrentUser(ctx)` (`backend/app/services/current_user.ts`).
    Inscription sur invitation (`node ace user:invite`), réinitialisation par lien
-   (`node ace user:reset-password`), pas d'envoi d'e-mail. L'isolation complète, les droits
-   sur le catalogue partagé (rôle admin) et le rattachement des données existantes sont à
-   l'étape 25 : ne pas les anticiper.
+   (`node ace user:reset-password`), pas d'envoi d'e-mail.
+   **Isolation et rôles (étape 25).** Toute donnée d'utilisateur (liste, historique, tags,
+   import / export, statistiques) est filtrée par `getCurrentUser(ctx)` ; l'id d'une donnée
+   d'autrui répond 404, jamais 403. `users.role` vaut `user` (défaut) ou `admin`, changé
+   uniquement par `node ace user:role`. Tout compte lit le catalogue et crée des fiches
+   (`POST /api/webtoons`, import). Modifier une fiche (titres alternatifs compris), la mettre
+   en corbeille, la restaurer, retirer sa couverture et toute la corbeille : admin seulement,
+   par le middleware nommé `admin` (403 JSON, posé après `auth`). Envoyer une couverture :
+   admin, ou créateur de la fiche dans les 15 minutes après sa création
+   (`backend/app/services/catalogue_permissions.ts`). Import d'un non-admin : un webtoon en
+   corbeille est une erreur du rapport, jamais restauré. Le frontend masque les actions
+   réservées (`useAuth().isAdmin`, middleware de route `admin`) par confort seulement.
    **Protection de l'instance publique, en plus de la session :** le navigateur ne parle
    qu'au frontend ; les requêtes `/api/**` passent par un proxy Nitro qui ajoute un en-tête
    `X-Api-Key` exigé par le backend en production, transmet le seul cookie de session et
@@ -92,8 +103,8 @@ texte pour `sessions`), colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
-| `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). |
-| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. |
+| `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). `role` (`user` ou `admin`, NOT NULL, défaut `user`, CHECK `users_role_check`, étape 25). |
+| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
@@ -201,6 +212,11 @@ GET    /api/stats
 GET    /api/stats/activity
 ```
 
+Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
+`POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
+`DELETE /api/trash/:id`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
+
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.
 
 ---
@@ -300,6 +316,7 @@ node ace migration:rollback --connection=migration
 node ace db:seed                                   # dev : affiche le mot de passe du compte mvth1s
 node ace user:invite [--email=...] [--base-url=...] [--json]     # lien /inscription?token=...
 node ace user:reset-password <email|pseudo> [--base-url=...]      # lien /reinitialisation?token=...
+node ace user:role <pseudo> <admin|user>                          # refuse de retrograder le dernier admin
 node ace make:controller Webtoons
 node ace make:validator webtoon
 node ace make:model Webtoon -m
@@ -371,7 +388,9 @@ Socle "PME", détaillé dans `docs/SECURITE.md` :
   production), aucun secret en plus d'`APP_KEY`. Jetons d'invitation et de réinitialisation
   stockés en SHA-256 seulement. Échec de connexion : un seul message, hash factice si le
   compte n'existe pas. Aucun endpoint de test dans l'API : les E2E créent leur compte par
-  `node ace user:invite`.
+  `node ace user:invite` (promu admin par `node ace user:role`).
+- Rôles (étape 25) : autorisation au backend (middleware `admin`), jamais par l'API pour
+  changer un rôle ; données d'autrui en 404, écritures réservées du catalogue en 403.
 - CI bloquante : gitleaks, `npm audit --omit=dev --audit-level=high`, actions épinglées par
   SHA, `permissions:` minimales. Dependabot mensuel vers `dev` (voir section 9).
 

@@ -1,7 +1,8 @@
 import { execFileSync, execSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { expect, type Page } from '@playwright/test'
+import { expect, request, type APIRequestContext, type Page } from '@playwright/test'
+import { STORAGE_STATE } from '../playwright.config'
 
 /**
  * Navigue puis attend la fin de l'hydratation de Nuxt. Sans cette attente,
@@ -26,9 +27,25 @@ export async function gotoHydrated(page: Page, url: string) {
  * appels sont tolerants : le webtoon peut deja etre en corbeille ou absent
  * (404), selon l'endroit ou le test s'est arrete.
  */
-export async function deleteWebtoonForever(page: Page, id: string) {
+export async function deleteWebtoonForever(page: Pick<Page, 'request'>, id: string) {
   await page.request.delete(`/api/webtoons/${id}`)
   await page.request.delete(`/api/trash/${id}`)
+}
+
+/**
+ * Requetes API avec la session du compte E2E principal, admin (roadmap
+ * etape 25) : nettoyage du catalogue depuis un test connecte avec un autre
+ * compte (mise en corbeille et suppression definitive lui sont refusees).
+ * A fermer par dispose() apres usage.
+ */
+export function adminRequest(): Promise<APIRequestContext> {
+  const user = process.env.E2E_BASIC_AUTH_USER
+  const password = process.env.E2E_BASIC_AUTH_PASSWORD
+  return request.newContext({
+    baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
+    httpCredentials: user && password ? { username: user, password } : undefined,
+    storageState: STORAGE_STATE,
+  })
 }
 
 /*
@@ -40,6 +57,30 @@ export async function deleteWebtoonForever(page: Page, id: string) {
 */
 const BACKEND_DIR =
   process.env.E2E_BACKEND_DIR ?? fileURLToPath(new URL('../../backend/', import.meta.url))
+
+/**
+ * Lance `node ace <args>` dans le dossier backend. E2E_ACE_COMMAND remplace
+ * le debut de la commande (ex. avec docker compose :
+ * "docker compose exec -T backend node ace").
+ */
+function runAce(args: string[]): string {
+  const env = { ...process.env, NODE_ENV: process.env.NODE_ENV ?? 'development' }
+  const custom = process.env.E2E_ACE_COMMAND
+  return custom
+    ? execSync(`${custom} ${args.join(' ')}`, { encoding: 'utf8' })
+    : execFileSync('node', ['ace', ...args], { cwd: BACKEND_DIR, env, encoding: 'utf8' })
+}
+
+/**
+ * Role d'un compte E2E (roadmap etape 25) par `node ace user:role` : le
+ * compte principal du projet "setup" est promu admin pour les tests du
+ * catalogue (modification, corbeille, couvertures). Le pseudo est genere
+ * par newAccount() : lettres, chiffres et tirets seulement.
+ */
+export function setRole(username: string, role: 'admin' | 'user') {
+  if (!/^[a-z0-9-]+$/.test(username)) throw new Error(`pseudo E2E inattendu : ${username}`)
+  runAce(['user:role', username, role])
+}
 
 // E2E_INVITE_COMMAND : commande complete a la place (ex. avec docker compose :
 // "docker compose exec -T backend node ace user:invite --json").

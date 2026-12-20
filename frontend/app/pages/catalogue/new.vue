@@ -5,6 +5,7 @@ const apiBase = useApiBase()
 const router = useRouter()
 const toast = useToast()
 const { uploadCover } = useCoverUpload()
+const { isAdmin } = useAuth()
 const errors = ref<Record<string, string>>({})
 const submitting = ref(false)
 const uploading = ref(false)
@@ -37,8 +38,14 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
       try {
         await uploadCover(webtoon.id, cover.file)
       } catch (error) {
+        // Roadmap etape 25 : seul l'administrateur modifie une fiche. Un
+        // autre compte ne peut renvoyer la couverture que juste apres la
+        // creation (15 minutes) : il lui faut l'aide de l'administrateur.
+        const retry = isAdmin.value
+          ? 'Tu peux la renvoyer depuis « Modifier ».'
+          : "Demande à l'administrateur de l'ajouter."
         toast.error(
-          `Webtoon ajouté, mais la couverture n'a pas été envoyée : ${coverUploadErrorMessage(error)} Tu peux la renvoyer depuis « Modifier ».`
+          `Webtoon ajouté, mais la couverture n'a pas été envoyée : ${coverUploadErrorMessage(error)} ${retry}`
         )
       }
     }

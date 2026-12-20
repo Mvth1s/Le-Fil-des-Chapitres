@@ -53,7 +53,7 @@
 | # | Étape | Branche | Fait |
 |---|---|---|---|
 | 24 | Authentification (inscription, connexion) | `feature/auth` | [x] |
-| 25 | Isolation des données par utilisateur | `feature/user-isolation` | [ ] |
+| 25 | Isolation des données par utilisateur | `feature/user-isolation` | [x] |
 | 26 | Page de profil et gestion du compte | `feature/user-profile` | [ ] |
 | 27 | Sessions et sécurité renforcée | `feature/security-hardening` | [ ] |
 | 28 | Mise en production multi-utilisateurs (alwaysdata, Vercel) | `deploy/multi-user` | [ ] |
@@ -713,6 +713,53 @@ Terminé quand :
 - Un second compte de test ne voit rien de la liste de Mvth1s.
 - Un utilisateur non autorisé reçoit 403 sur chaque écriture du catalogue réservée, tests
   backend à l'appui.
+
+Décisions prises (options recommandées, demande de Mvth1s de dérouler la roadmap) :
+- **Rôle** : colonne `users.role` (`user` par défaut, `admin`), contrainte `CHECK`. La
+  migration donne `admin` au compte le plus ancien (celui de Mvth1s), et à lui seul, s'il
+  n'existe aucun admin : sûre en production, idempotente, rien d'autre n'est touché. Table
+  vide (CI, nouvelle installation) : les seeders créent le compte propriétaire directement
+  en admin. Changement de rôle uniquement par `node ace user:role <pseudo> <admin|user>`,
+  qui refuse de rétrograder le dernier admin (verrou sur les admins).
+- **Droits sur le catalogue partagé** : tout compte lit et ajoute (`POST /api/webtoons`,
+  import) ; modifier (titres alternatifs compris), mettre en corbeille, restaurer, retirer
+  une couverture et toute la corbeille sont réservés à l'admin. `@adonisjs/bouncer` n'est
+  pas installé : middleware nommé `admin` (`403` JSON, posé après `auth`) et un service de
+  décision unique (`services/catalogue_permissions.ts`), sans nouvelle dépendance.
+- **Couverture à la création** : `POST .../cover` permis au créateur de la fiche pendant
+  15 minutes après sa création, grâce à `webtoons.created_by` (FK `users`, nullable,
+  `ON DELETE SET NULL`). Compatible avec la règle 1 de `CLAUDE.md` : ce n'est ni une
+  progression ni une appartenance (aucune lecture n'est filtrée par cette colonne, jamais
+  renvoyée par l'API), seulement la provenance de la fiche. Fiches existantes : NULL
+  (auteur inconnu) plutôt qu'attribuées à l'admin, qui a déjà tous les droits.
+- **Import** : crée des fiches pour tout compte (`created_by` renseigné). Un webtoon présent
+  seulement dans la corbeille n'est restauré que pour un admin ; pour un autre compte,
+  l'entrée est une erreur claire du rapport et `apply` est refusé en entier. Le recréer
+  aurait fait un doublon de la fiche en corbeille, ensuite impossible à restaurer (`409`),
+  et masqué l'entrée existante du compte.
+- **Isolation** : toutes les requêtes de liste, historique, « À lire cette semaine », tags,
+  export, import et statistiques étaient déjà filtrées par `getCurrentUser(ctx)` depuis
+  l'étape 24 ; vérifiées une à une (SQL brut compris). L'id d'une donnée d'autrui répond
+  `404`, même corps qu'un id inconnu ; l'admin n'a pas accès aux listes des autres.
+  `GET /api/webtoons/:id` ne renvoie aucune donnée de liste. `newChapterLikely` et
+  `duplicate_finder` portent sur le catalogue partagé ou sur des entrées déjà filtrées.
+- **Données existantes** : aucune migration de rattachement. `user_webtoons.user_id` et
+  `tags.user_id` sont NOT NULL avec clé étrangère depuis leur création, `reading_logs` et
+  `user_webtoon_tags` en dépendent : aucune donnée ne peut être orpheline. Requêtes de
+  contrôle dans `docs/DEPLOIEMENT.md`, section 8.4.
+- **Frontend** : rôle dans `/api/auth/me` et `useAuth().isAdmin` ; boutons Modifier,
+  Supprimer et Corbeille masqués pour un compte `user` (la couverture ne se change que
+  depuis la page de modification, réservée) ; middleware de route `admin` sur la corbeille
+  et la modification (retour au catalogue ou à la fiche, avec un toast) ; « Action réservée
+  à l'administrateur. » sur toute `403`.
+- **Tests** : Japa (deux comptes `user` et l'admin, chaque endpoint utilisateur ; `403` et
+  `2xx` sur chaque écriture réservée ; fenêtre du créateur ; migration ; commande), Vitest
+  (affichage conditionnel, middleware) et E2E (second compte invité ; le compte E2E
+  principal est promu admin par `node ace user:role`).
+
+> **Statut.** Code, tests (Japa, Vitest, Playwright) et documentation faits. **Reste à faire
+> par Mvth1s :** après le premier déploiement de l'étape, vérifier que son compte est admin
+> (`docs/DEPLOIEMENT.md`, section 8.4).
 
 ---
 

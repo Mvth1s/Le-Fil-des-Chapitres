@@ -10,6 +10,8 @@ import {
   readCover,
   saveCover,
 } from '#services/cover_storage'
+import { getCurrentUser } from '#services/current_user'
+import { assertCanUploadCover } from '#services/catalogue_permissions'
 
 /**
  * Couvertures envoyees (roadmap etape 21). Le traitement d'image et le
@@ -19,6 +21,8 @@ export default class CoversController {
   /**
    * POST /api/webtoons/:id/cover, multipart, champ "cover".
    * - 404 : webtoon inconnu ou en corbeille ;
+   * - 403 : ni admin, ni createur de la fiche dans les 15 minutes qui
+   *   suivent sa creation (roadmap etape 25, services/catalogue_permissions.ts) ;
    * - 413 : fichier de plus de 4 Mo (corps entier plafonne par le
    *   bodyparser, app/middleware/body_parser_middleware.ts) ;
    * - 422 : champ absent, ou contenu qui n'est pas une image acceptee
@@ -35,9 +39,12 @@ export default class CoversController {
    * (app/middleware/body_parser_middleware.ts). Lui seul voit aussi les
    * fichiers deja ecrits quand le parser coupe le flux (413).
    */
-  async store({ params, request, response }: HttpContext) {
-    // Avant tout traitement d'image : un webtoon absent ne coute rien.
-    await findActiveOrFail(params.id)
+  async store(ctx: HttpContext) {
+    const { params, request, response } = ctx
+    // Avant tout traitement d'image : un webtoon absent ou un envoi refuse
+    // ne coute rien.
+    const user = await getCurrentUser(ctx)
+    assertCanUploadCover(user, await findActiveOrFail(params.id))
 
     const file = request.file('cover', { size: COVER_MAX_INPUT_BYTES })
     if (!file || !file.tmpPath) {

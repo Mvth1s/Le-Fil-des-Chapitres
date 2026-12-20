@@ -466,6 +466,44 @@ Remarques :
 - tant que la limitation de débit de l'étape 27 n'est pas en place, ne pas inviter d'autres
   personnes : c'est un prérequis à l'ouverture de l'instance.
 
+### 8.4 Rôles : vérifier que le propriétaire est admin (étape 25)
+
+Le déploiement de l'étape 25 ajoute `users.role` (`user` par défaut, ou `admin`) et
+`webtoons.created_by`. La migration donne `admin` au compte le plus ancien, celui du
+propriétaire, et à lui seul ; tout autre compte reste `user`. Sans compte admin, plus
+personne ne peut modifier ou supprimer une fiche ni ouvrir la corbeille. **À vérifier juste
+après le premier déploiement de l'étape**, dans le shell SSH préparé en section 8.3 :
+
+```bash
+# Idempotent : "already has the role admin" confirme que la migration a fait son travail ;
+# sinon, la commande promeut le compte.
+node ace user:role <pseudo du proprietaire> admin
+```
+
+Contrôle en lecture seule, avec le compte `_ro` (mot de passe saisi par `psql`) :
+
+```bash
+psql -h postgresql-<compte>.alwaysdata.net -U <compte>_ro -d <compte>_lfdc -c \
+  "SELECT username, role, created_at FROM users ORDER BY created_at;"
+```
+
+Attendu : le propriétaire en `admin`, les éventuels autres comptes en `user`. Aucune donnée
+n'est à rattacher : `user_webtoons.user_id` et `tags.user_id` sont NOT NULL avec clé
+étrangère depuis leur création. Contrôle facultatif, les deux nombres doivent valoir 0 :
+
+```bash
+psql -h postgresql-<compte>.alwaysdata.net -U <compte>_ro -d <compte>_lfdc -c \
+  "SELECT (SELECT count(*) FROM user_webtoons uw LEFT JOIN users u ON u.id = uw.user_id
+            WHERE u.id IS NULL) AS entrees_orphelines,
+          (SELECT count(*) FROM user_webtoon_tags ut
+             JOIN user_webtoons uw ON uw.id = ut.user_webtoon_id
+             JOIN tags t ON t.id = ut.tag_id
+            WHERE t.user_id <> uw.user_id) AS tags_croises;"
+```
+
+Changer un rôle plus tard : `node ace user:role <pseudo> <admin|user>` (le dernier admin ne
+peut pas être rétrogradé). Aucune route de l'API ne change un rôle.
+
 ## 9. Frontend sur Vercel
 
 ### 9.1 Compte et import
@@ -523,6 +561,7 @@ Protection** de Vercel peut être activée en option (selon l'offre).
 | Backend avec clé, sans session | `curl -i -H "X-Api-Key: <API_KEY>" https://<compte>.alwaysdata.net/api/genres` | `401` `{"message":"Unauthorized"}` (session exigée depuis l'étape 24) |
 | Page sans session | Ouvrir `https://<url-vercel>/liste` (identifiants Basic Auth fournis, aucune session) | Redirection vers `/connexion?redirect=/liste` |
 | Connexion | Se connecter avec le compte du propriétaire (section 8.3) | Retour sur la page demandée, pseudo et « Se déconnecter » dans l'en-tête ; cookie `lfdc_session` `HttpOnly`, `Secure`, `SameSite=Lax` (outils de développement du navigateur) |
+| Rôle du propriétaire | Une fois connecté, ouvrir `https://<url-vercel>/api/auth/me` | `"role":"admin"` ; le bouton « Corbeille » est visible sur le catalogue (section 8.4) |
 | Déconnexion | Bouton « Se déconnecter » | Retour sur `/connexion` ; `/liste` redirige de nouveau vers la connexion |
 | En-têtes de sécurité | `curl -sI -u <user>:<mdp> https://<url-vercel>/` | `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY` |
 

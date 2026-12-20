@@ -20,6 +20,7 @@ const {
   key: `webtoon-${webtoonId}`,
 })
 
+const { isAdmin } = useAuth()
 const deleting = ref(false)
 const confirmOpen = ref(false)
 const toast = useToast()
@@ -43,8 +44,8 @@ async function handleDelete() {
       },
     })
     await router.push('/catalogue')
-  } catch {
-    toast.error('La suppression a échoué. Réessaie dans un instant.')
+  } catch (error) {
+    toast.error(adminActionErrorMessage(error, 'La suppression a échoué. Réessaie dans un instant.'))
   } finally {
     deleting.value = false
   }
@@ -148,7 +149,8 @@ async function handleAddToList() {
 
       <div class="detail__main">
         <AppPageHeader eyebrow="Fiche du catalogue" :title="webtoon.title" :subtitle="webtoon.author">
-          <template #actions>
+          <!-- Modifier et supprimer : administrateur seulement (roadmap etape 25). -->
+          <template v-if="isAdmin" #actions>
             <AppButton :to="`/catalogue/${webtoonId}/edit`" variant="outline" size="sm">
               Modifier
             </AppButton>

@@ -5,6 +5,35 @@
 
 export const LOGIN_PATH = '/connexion'
 
+/*
+| Roles (roadmap etape 25). Le frontend ne decide de rien : il masque les
+| actions reservees et explique un refus du backend (403).
+*/
+export const ADMIN_ONLY_MESSAGE = "Action réservée à l'administrateur."
+
+export function isAdminUser(user: { role?: string } | null | undefined): boolean {
+  return user?.role === 'admin'
+}
+
+/** Refus du backend pour une action reservee a l'administrateur. */
+export function isForbiddenError(error: unknown): boolean {
+  return httpStatus(error) === 403
+}
+
+/** Message d'erreur d'une action reservee : le refus (403), sinon le message donne. */
+export function adminActionErrorMessage(error: unknown, fallback: string): string {
+  return isForbiddenError(error) ? ADMIN_ONLY_MESSAGE : fallback
+}
+
+/**
+ * Page de repli quand un compte non admin ouvre une page reservee : la fiche
+ * pour /catalogue/:id/edit, le catalogue pour la corbeille.
+ */
+export function adminFallbackPath(params: Record<string, unknown>): string {
+  const id = params.id
+  return typeof id === 'string' && id !== '' ? `/catalogue/${id}` : '/catalogue'
+}
+
 // Pages accessibles sans session : connexion, inscription sur invitation,
 // reinitialisation du mot de passe par lien.
 export const AUTH_PAGES = [LOGIN_PATH, '/inscription', '/reinitialisation'] as const

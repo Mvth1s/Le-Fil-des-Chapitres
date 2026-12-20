@@ -74,6 +74,15 @@ export default class Webtoon extends BaseModel {
   @column.dateTime()
   declare deletedAt: DateTime | null
 
+  // Compte qui a cree la fiche (roadmap etape 25), NULL pour les fiches
+  // d'avant l'etape 25 ou si le compte est supprime. Provenance seulement :
+  // la fiche reste partagee, aucune lecture n'est filtree par cette colonne
+  // (regle 1 de CLAUDE.md). Jamais renvoyee par l'API : l'identifiant d'un
+  // compte n'a pas a circuler vers les autres. Sert a la couverture du
+  // createur (services/catalogue_permissions.ts).
+  @column({ serializeAs: null })
+  declare createdBy: string | null
+
   /*
   | Scopes de la corbeille, a utiliser PARTOUT ou des webtoons sont lus :
   | Webtoon.query().apply((scopes) => scopes.active()). Colonne qualifiee

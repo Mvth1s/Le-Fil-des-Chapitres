@@ -66,24 +66,31 @@ router
     // Avant /webtoons/:id par lisibilite (:id n'accepte de toute facon que des UUID).
     router.get('/webtoons/check-duplicate', [WebtoonsController, 'checkDuplicate'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
+    // Droits sur le catalogue partage (roadmap etape 25,
+    // services/catalogue_permissions.ts) : tout compte connecte cree une
+    // fiche ; modifier (titres alternatifs compris), mettre en corbeille,
+    // restaurer et retirer une couverture sont reserves a l'admin
+    // (middleware "admin", 403 JSON, pose apres "auth").
     router.post('/webtoons', [WebtoonsController, 'store'])
-    router.put('/webtoons/:id', [WebtoonsController, 'update'])
-    router.delete('/webtoons/:id', [WebtoonsController, 'destroy'])
-    router.post('/webtoons/:id/restore', [WebtoonsController, 'restore'])
+    router.put('/webtoons/:id', [WebtoonsController, 'update']).use(middleware.admin())
+    router.delete('/webtoons/:id', [WebtoonsController, 'destroy']).use(middleware.admin())
+    router.post('/webtoons/:id/restore', [WebtoonsController, 'restore']).use(middleware.admin())
 
     // Couvertures envoyees (roadmap etape 21). L'envoi est la seule route
     // multipart, 4 Mo au plus (app/middleware/body_parser_middleware.ts).
+    // Envoi : admin, ou createur de la fiche dans les 15 minutes qui suivent
+    // sa creation (verifie par le controller, la regle depend de la fiche).
     router.post('/webtoons/:id/cover', [CoversController, 'store'])
-    router.delete('/webtoons/:id/cover', [CoversController, 'destroy'])
+    router.delete('/webtoons/:id/cover', [CoversController, 'destroy']).use(middleware.admin())
     // Nom contraint a <uuid>.webp : tout autre nom (traversee comprise) ne
     // correspond a aucune route (404) et n'atteint jamais le disque.
     router
       .get('/covers/:file', [CoversController, 'show'])
       .where('file', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/)
 
-    // Corbeille (roadmap etape 19).
-    router.get('/trash', [TrashController, 'index'])
-    router.delete('/trash/:id', [TrashController, 'destroy'])
+    // Corbeille (roadmap etape 19), reservee a l'admin (etape 25).
+    router.get('/trash', [TrashController, 'index']).use(middleware.admin())
+    router.delete('/trash/:id', [TrashController, 'destroy']).use(middleware.admin())
 
     router.get('/genres', [GenresController, 'index'])
 

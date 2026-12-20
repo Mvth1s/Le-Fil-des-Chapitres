@@ -5,6 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import DetailPage from '~/pages/catalogue/[id]/index.vue'
 import type { Webtoon } from '~/types/webtoon'
 import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
+import { TEST_USER } from '../setup'
 
 const WEBTOON: Webtoon = {
   id: 'webtoon-1',
@@ -317,3 +318,40 @@ describe('page detail : suppression (corbeille)', () => {
   })
 })
 
+describe('page detail : actions reservees a l administrateur (roadmap etape 25)', () => {
+  function actionLabels(wrapper: VueWrapper) {
+    return wrapper
+      .findAll('a, button')
+      .map((element) => element.text())
+      .filter((label) => label === 'Modifier' || label === 'Supprimer')
+  }
+
+  it('admin : Modifier et Supprimer visibles', async () => {
+    const wrapper = await mountPage()
+    expect(actionLabels(wrapper)).toEqual(['Modifier', 'Supprimer'])
+  })
+
+  it('compte non admin : ni Modifier ni Supprimer, la liste reste utilisable', async () => {
+    useState('auth-user').value = { ...TEST_USER, role: 'user' }
+    const wrapper = await mountPage()
+    expect(actionLabels(wrapper)).toEqual([])
+    expect(wrapper.find('a[href="/catalogue/webtoon-1/edit"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Ajouter à ma liste')
+  })
+
+  it('suppression refusee par le backend (403) : toast dedie', async () => {
+    fetchMock.mockRejectedValueOnce({ statusCode: 403 })
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    const confirm = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="dialog"] button')
+    ).find((b) => b.textContent.trim() === 'Supprimer')!
+    confirm.click()
+    await flushPromises()
+
+    expect(useToast().toasts.value).toEqual([
+      expect.objectContaining({ type: 'error', message: "Action réservée à l'administrateur." }),
+    ])
+  })
+})

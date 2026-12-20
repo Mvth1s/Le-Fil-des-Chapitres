@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ADMIN_ONLY_MESSAGE } from '~/utils/auth'
 import { daysUntilPurge, formatTrashDate, purgeLabel, restoreErrorMessage } from '~/utils/trash'
 
 const NOW = new Date('2026-12-18T12:00:00.000Z')
@@ -53,5 +54,11 @@ describe('restoreErrorMessage', () => {
     expect(restoreErrorMessage({ statusCode: 409 })).toBe(
       'La restauration a échoué. Réessaie dans un instant.'
     )
+  })
+})
+
+describe('restoreErrorMessage : refus de l administrateur (roadmap etape 25)', () => {
+  it('403 : action reservee', () => {
+    expect(restoreErrorMessage({ statusCode: 403 })).toBe(ADMIN_ONLY_MESSAGE)
   })
 })

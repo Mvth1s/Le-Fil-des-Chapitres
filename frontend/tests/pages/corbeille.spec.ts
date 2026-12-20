@@ -206,3 +206,30 @@ describe('page Corbeille', () => {
     expect(wrapper.get('.trash-row').text()).toContain('Suppression définitive le 01/03/2027')
   })
 })
+
+describe('page Corbeille : refus de l administrateur (roadmap etape 25)', () => {
+  it('chargement refuse (403) : message dedie, sans Reessayer', async () => {
+    state.error = { statusCode: 403 }
+    const wrapper = await mountPage()
+    expect(wrapper.get('.error-box').text()).toBe("Action réservée à l'administrateur.")
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Réessayer')).toBe(false)
+  })
+
+  it('suppression definitive refusee (403) : toast dedie, la ligne reste', async () => {
+    state.items = [makeItem('w-1', 'Solo Leveling')]
+    fetchMock.mockRejectedValueOnce({ statusCode: 403 })
+    const wrapper = await mountPage()
+
+    await wrapper
+      .get('button[aria-label="Supprimer définitivement Solo Leveling"]')
+      .trigger('click')
+    await flushPromises()
+    dialogButton('Supprimer définitivement').click()
+    await flushPromises()
+
+    expect(titles(wrapper)).toEqual(['Solo Leveling'])
+    expect(useToast().toasts.value).toEqual([
+      expect.objectContaining({ type: 'error', message: "Action réservée à l'administrateur." }),
+    ])
+  })
+})
