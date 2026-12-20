@@ -1,3 +1,5 @@
+import { ADMIN_ONLY_MESSAGE } from './auth'
+
 /*
  * Corbeille (roadmap etape 19) : textes et calculs de la page Corbeille et
  * de la restauration, fonctions pures testables sans Nuxt.
@@ -52,6 +54,7 @@ export function restoreErrorMessage(error: unknown): string {
     const message = data?.errors?.find((entry) => entry.message)?.message
     if (message) return message
   }
+  if (statusCode === 403) return ADMIN_ONLY_MESSAGE
   if (statusCode === 404) return "Ce webtoon n'est plus dans la corbeille."
   return 'La restauration a échoué. Réessaie dans un instant.'
 }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import {
+  adminRequest,
   deleteWebtoonForever,
   gotoHydrated,
   newAccount,
@@ -34,8 +35,14 @@ test.describe('parcours complet', () => {
   let createdId: string | null = null
   let account: E2EAccount
 
-  test.afterEach(async ({ page }) => {
-    if (createdId) await deleteWebtoonForever(page, createdId)
+  test.afterEach(async () => {
+    // Compte de ce test : 'user', la corbeille lui est refusee (roadmap
+    // etape 25). Nettoyage avec la session du compte admin.
+    if (createdId) {
+      const admin = await adminRequest()
+      await deleteWebtoonForever({ request: admin }, createdId)
+      await admin.dispose()
+    }
     createdId = null
   })
 

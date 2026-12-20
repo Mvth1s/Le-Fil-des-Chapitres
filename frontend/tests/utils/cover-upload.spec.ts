@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ADMIN_ONLY_MESSAGE } from '~/utils/auth'
 import {
   COVER_MAX_BYTES,
   coverFileError,
@@ -52,5 +53,11 @@ describe('coverUploadErrorMessage', () => {
     [undefined, 'Réessaie plus tard'],
   ])('statut %s', (statusCode, expected) => {
     expect(coverUploadErrorMessage({ statusCode })).toContain(expected)
+  })
+})
+
+describe('coverUploadErrorMessage : refus de l administrateur (roadmap etape 25)', () => {
+  it('403 : action reservee', () => {
+    expect(coverUploadErrorMessage({ statusCode: 403 })).toBe(ADMIN_ONLY_MESSAGE)
   })
 })

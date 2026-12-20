@@ -106,6 +106,7 @@ test.group('Auth - inscription sur invitation', (group) => {
       id: user.id,
       username: 'nouvelle.lectrice',
       email: 'lectrice@example.com',
+      role: 'user',
     })
     assert.notEqual(user.password, PASSWORD)
     assert.isTrue(await hash.verify(user.password, PASSWORD))
@@ -323,6 +324,7 @@ test.group('Auth - connexion, deconnexion, me', (group) => {
       id: user.id,
       username: 'Lectrice',
       email: 'lectrice@example.com',
+      role: 'user',
     })
     response.assertSession(SESSION_KEY, user.id)
   })
@@ -406,6 +408,7 @@ test.group('Auth - connexion, deconnexion, me', (group) => {
       id: user.id,
       username: 'lectrice',
       email: 'lectrice@example.com',
+      role: 'user',
     })
   })
 

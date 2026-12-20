@@ -26,9 +26,14 @@ import type { importDataValidator } from '#validators/import_data'
 | que l'anti-doublon), parmi les webtoons ACTIFS. A defaut :
 | - un webtoon en corbeille qui correspond est restaure (en apply
 |   seulement ; l'apercu le signale par webtoon = "restore"). Son entree
-|   existante, masquee avec lui, compte alors comme une mise a jour ;
+|   existante, masquee avec lui, compte alors comme une mise a jour.
+|   Restaurer est une action d'admin (roadmap etape 25) : pour un autre
+|   compte, l'entree est en erreur dans le rapport (l'import entier est
+|   donc refuse en apply), sans rien restaurer ni recreer. Recreer la fiche
+|   ferait un doublon de celle de la corbeille, que l'admin ne pourrait
+|   plus restaurer (409), et masquerait l'entree existante du compte ;
 | - sinon le webtoon est cree dans le catalogue (genres connus par slug,
-|   inconnus ignores et signales).
+|   inconnus ignores et signales), avec created_by = le compte qui importe.
 | Un webtoon existant n'est jamais modifie par l'import (catalogue partage).
 |
 | Entree deja dans la liste (conflit) : la progression la plus avancee
@@ -113,6 +118,19 @@ export interface ImportReport {
   tagsToCreate: string[]
 }
 
+/**
+ * Compte qui importe (roadmap etape 25) : ses donnees seules sont lues et
+ * ecrites (id), et canRestore dit s'il peut sortir un webtoon de la
+ * corbeille (admin).
+ */
+export interface Importer {
+  id: string
+  canRestore: boolean
+}
+
+export const RESTORE_REQUIRES_ADMIN_MESSAGE =
+  "Ce webtoon est dans la corbeille : seul l'administrateur peut le restaurer. Retire cette entrée du fichier ou demande-lui de le restaurer."
+
 /** Levee en apply quand le plan contient des erreurs : annule la transaction. */
 export class ImportRejectedError extends Error {
   constructor(public report: ImportReport) {
@@ -191,11 +209,12 @@ interface Plan {
  */
 export async function planImport(
   client: QueryClientContract,
-  userId: string,
+  importer: Importer,
   payload: ImportPayload,
   mode: ImportMode,
   lock = false
 ): Promise<Plan> {
+  const userId = importer.id
   const report = emptyReport(mode)
   const today = DateTime.now().setZone('Europe/Paris').toISODate()!
 
@@ -308,6 +327,10 @@ export async function planImport(
       const previous = claimedTargets.get(`w:${target.id}`)
       if (previous !== undefined) return duplicateOf(previous)
       claimedTargets.set(`w:${target.id}`, index)
+    }
+
+    if (resolution === 'restore' && !importer.canRestore) {
+      return fail(RESTORE_REQUIRES_ADMIN_MESSAGE)
     }
 
     if (resolution === 'restore' && trashedMatch) {
@@ -438,8 +461,8 @@ export async function planImport(
 }
 
 /** Apercu : aucun verrou, aucune ecriture. */
-export async function previewImport(userId: string, payload: ImportPayload) {
-  const { report } = await planImport(db.connection(), userId, payload, 'preview')
+export async function previewImport(importer: Importer, payload: ImportPayload) {
+  const { report } = await planImport(db.connection(), importer, payload, 'preview')
   return report
 }
 
@@ -448,13 +471,14 @@ export async function previewImport(userId: string, payload: ImportPayload) {
  * (la base a pu changer depuis l'apercu) ; s'il contient la moindre
  * erreur, ImportRejectedError annule tout.
  */
-export async function applyImport(userId: string, payload: ImportPayload) {
+export async function applyImport(importer: Importer, payload: ImportPayload) {
+  const userId = importer.id
   return db.transaction(async (trx) => {
     // Verrou sur l'utilisateur : deux imports (ou un import et une creation
     // de tag) passent l'un apres l'autre, comme TagsController#store.
     await trx.from('users').where('id', userId).forUpdate().first()
 
-    const plan = await planImport(trx, userId, payload, 'apply', true)
+    const plan = await planImport(trx, importer, payload, 'apply', true)
     if (plan.report.errors.length > 0) throw new ImportRejectedError(plan.report)
 
     await executePlan(trx, userId, plan)
@@ -519,6 +543,8 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
         publication_status: webtoon.publicationStatus ?? 'ongoing',
         release_day: webtoon.releaseDay ?? null,
         release_frequency: webtoon.releaseFrequency ?? null,
+        // Auteur de la fiche (roadmap etape 25), comme POST /api/webtoons.
+        created_by: userId,
         created_at: now,
         updated_at: now,
       })

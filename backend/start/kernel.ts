@@ -49,4 +49,6 @@ router.use([
 export const middleware = router.named({
   apiKey: () => import('#middleware/api_key_middleware'),
   auth: () => import('#middleware/auth_middleware'),
+  // Ecritures reservees du catalogue partage et corbeille (roadmap etape 25).
+  admin: () => import('#middleware/admin_middleware'),
 })

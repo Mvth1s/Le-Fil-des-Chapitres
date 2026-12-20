@@ -206,9 +206,13 @@ alternatif du catalogue).
   l'application. Son entrée de liste éventuelle, masquée avec lui, redevient visible : elle
   compte toujours comme une **mise à jour** (`toUpdate`), même si sa progression ne change
   pas, jamais comme « inchangée ». Si l'un de ses titres appartient entre-temps à un webtoon
-  actif, l'entrée est en erreur.
-- Sinon : le webtoon est créé dans le catalogue avec les données du fichier. Les genres
-  inconnus sont ignorés et signalés (avertissement, pas d'erreur).
+  actif, l'entrée est en erreur. **Restaurer est réservé à l'administrateur** (étape 25) :
+  pour un autre compte, l'entrée est en erreur (« seul l'administrateur peut le
+  restaurer »), l'application est donc refusée en entier ; le webtoon n'est ni restauré ni
+  recréé. Retirer l'entrée du fichier, ou demander à l'administrateur de le restaurer.
+- Sinon : le webtoon est créé dans le catalogue avec les données du fichier ; le compte qui
+  importe en est enregistré comme créateur. Les genres inconnus sont ignorés et signalés
+  (avertissement, pas d'erreur).
 
 Deux entrées du fichier qui désignent le même webtoon sont une erreur (« Ce titre apparaît
 déjà dans le fichier »).

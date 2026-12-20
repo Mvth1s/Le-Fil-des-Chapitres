@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { TrashedWebtoon } from '~/types/webtoon'
 
+// Reservee a l'administrateur (roadmap etape 25) : middleware/admin.ts.
+definePageMeta({ middleware: 'admin' })
+
 // Corbeille (roadmap etape 19). Sous-page du catalogue : la navigation
 // marque "Catalogue" comme section courante, et le catalogue renvoie ici
 // par son bouton "Corbeille". GET /api/trash purge d'abord les elements
@@ -71,8 +74,8 @@ async function handleRemove() {
     removeOpen.value = false
     await removeFromList(target.id)
     toast.success(`${target.title} a été supprimé définitivement.`)
-  } catch {
-    toast.error('La suppression a échoué. Réessaie dans un instant.')
+  } catch (error) {
+    toast.error(adminActionErrorMessage(error, 'La suppression a échoué. Réessaie dans un instant.'))
   } finally {
     removing.value = false
   }
@@ -93,9 +96,13 @@ async function handleRemove() {
 
     <p v-if="pending" class="text-secondary">Chargement de la corbeille...</p>
 
-    <div v-else-if="error" class="error-box">
-      <p>Impossible de charger la corbeille pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+    <div v-else-if="error" class="error-box" role="alert">
+      <!-- Droits retires depuis l'ouverture de la session (roadmap etape 25). -->
+      <p v-if="error.statusCode === 403">{{ ADMIN_ONLY_MESSAGE }}</p>
+      <template v-else>
+        <p>Impossible de charger la corbeille pour le moment.</p>
+        <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      </template>
     </div>
 
     <div v-else-if="!items?.length" class="empty">

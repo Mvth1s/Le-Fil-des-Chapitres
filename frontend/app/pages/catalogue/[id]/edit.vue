@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { Genre, Webtoon, WebtoonCoverChange, WebtoonFormPayload } from '~/types/webtoon'
 
+// Reservee a l'administrateur (roadmap etape 25) : middleware/admin.ts.
+definePageMeta({ middleware: 'admin' })
+
 const route = useRoute()
 const router = useRouter()
 const apiBase = useApiBase()
@@ -19,6 +22,7 @@ const {
 const { data: genres } = await useFetch<Genre[]>(`${apiBase}/genres`, { key: 'genres' })
 
 const { uploadCover, removeCover } = useCoverUpload()
+const toast = useToast()
 const errors = ref<Record<string, string>>({})
 const submitting = ref(false)
 const uploading = ref(false)
@@ -39,7 +43,9 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
         body: payload,
       })
     } catch (error) {
-      errors.value = extractValidationErrors(error)
+      // Droits retires entre-temps (roadmap etape 25) : refus explique.
+      if (isForbiddenError(error)) toast.error(ADMIN_ONLY_MESSAGE)
+      else errors.value = extractValidationErrors(error)
       return
     }
     try {

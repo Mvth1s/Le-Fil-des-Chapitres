@@ -1,3 +1,5 @@
+import { ADMIN_ONLY_MESSAGE } from './auth'
+
 /*
  * Couvertures envoyees (roadmap etape 21). Le backend fait foi : il
  * controle le vrai type du fichier (contenu, pas extension), la taille et
@@ -44,6 +46,10 @@ export function coverUploadErrorMessage(error: unknown): string {
       return "Ce fichier n'est pas une image valide (JPEG, PNG, WebP, GIF ou AVIF, 16 mégapixels au plus)."
     case 404:
       return "Ce webtoon n'existe plus."
+    // Roadmap etape 25 : ni admin, ni createur de la fiche dans les
+    // 15 minutes qui suivent sa creation.
+    case 403:
+      return ADMIN_ONLY_MESSAGE
     default:
       return "La couverture n'a pas pu être envoyée pour le moment. Réessaie plus tard."
   }

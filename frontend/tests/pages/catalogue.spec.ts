@@ -5,6 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import CataloguePage from '~/pages/catalogue/index.vue'
 import type { Webtoon } from '~/types/webtoon'
 import type { UserWebtoon } from '~/types/user-webtoon'
+import { TEST_USER } from '../setup'
 
 const WEBTOON: Webtoon = {
   id: 'webtoon-1',
@@ -351,5 +352,19 @@ describe('page catalogue : +1 chapitre (issue #76)', () => {
 
     expect(wrapper.find('button.chapter-plus').exists()).toBe(false)
     expect(wrapper.find('.app-status-chip').text()).toBe('Terminé')
+  })
+})
+
+describe('page catalogue : lien vers la corbeille (roadmap etape 25)', () => {
+  it('admin : lien Corbeille visible', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    expect(wrapper.find('a[href="/catalogue/corbeille"]').exists()).toBe(true)
+  })
+
+  it('compte non admin : pas de lien Corbeille, ajout toujours propose', async () => {
+    useState('auth-user').value = { ...TEST_USER, role: 'user' }
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    expect(wrapper.find('a[href="/catalogue/corbeille"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/catalogue/new"]').exists()).toBe(true)
   })
 })

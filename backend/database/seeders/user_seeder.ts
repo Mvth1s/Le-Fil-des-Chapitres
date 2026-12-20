@@ -30,10 +30,14 @@ export default class extends BaseSeeder {
     if (existing) return
 
     const password = randomBytes(12).toString('base64url')
+    // Admin (roadmap etape 25), comme le compte proprietaire en production :
+    // la migration du role a tourne sur une table vide, elle n'a promu
+    // personne. Les tests s'appuient dessus (tests/helpers/auth.ts).
     await User.create({
       username: DEV_USERNAME,
       email: DEV_EMAIL,
       password: await hash.make(password),
+      role: 'admin',
     })
     if (app.inDev) {
       cliui().logger.info(`Compte de dev cree : ${DEV_USERNAME} / ${password}`)

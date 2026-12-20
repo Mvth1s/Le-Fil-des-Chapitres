@@ -380,7 +380,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run Playwright
         # Le projet "setup" (e2e/auth.setup.ts) cree le compte E2E avec
-        # `node ace user:invite --json` dans ../backend : il reprend les
+        # `node ace user:invite --json` dans ../backend, puis le promeut admin
+        # par `node ace user:role` (roadmap etape 25) : il reprend les
         # variables DB_*, APP_KEY et API_KEY du job (NODE_ENV development par
         # defaut), comme le backend lance plus haut. Aucun endpoint de test.
         working-directory: frontend

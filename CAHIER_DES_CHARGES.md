@@ -91,7 +91,7 @@ L'application est développée **pour un usage personnel**. L'utilisateur est le
 
 L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs avec leurs propres listes de lecture indépendantes, sans que cela nécessite une refonte complète.
 
-Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitation, connexion par session (cookie), réinitialisation du mot de passe par un lien que donne l'administrateur. L'isolation complète des données par utilisateur et les droits sur le catalogue partagé viennent à l'étape 25. L'instance reste destinée à un cercle restreint (offre alwaysdata Free, usage personnel et non lucratif).
+Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitation, connexion par session (cookie), réinitialisation du mot de passe par un lien que donne l'administrateur. Depuis l'étape 25, chaque compte ne voit que ses propres données (liste, historique, tags, statistiques, export) et le catalogue partagé a deux rôles : `user` (lit et ajoute) et `admin` (modifie, supprime, gère la corbeille), voir la section 6.8. L'instance reste destinée à un cercle restreint (offre alwaysdata Free, usage personnel et non lucratif).
 
 ---
 
@@ -149,17 +149,20 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitat
 
 #### US-02 — Modifier un webtoon du catalogue
 
-> En tant qu'utilisateur, je veux modifier les informations d'un webtoon existant afin de les maintenir à jour (ex : nouveau nombre de chapitres total).
+> En tant qu'administrateur, je veux modifier les informations d'un webtoon existant afin de les maintenir à jour (ex : nouveau nombre de chapitres total).
 
 **Champs modifiables :** tous les champs définis lors de la création.
+
+**Droits (étape 25) :** réservé à l'administrateur, titres alternatifs et couverture compris. Exception : le créateur d'une fiche peut envoyer sa couverture dans les 15 minutes qui suivent la création (formulaire d'ajout). Voir la section 6.8.
 
 ---
 
 #### US-03 — Supprimer un webtoon du catalogue
 
-> En tant qu'utilisateur, je veux supprimer un webtoon du catalogue afin de le retirer, tout en pouvant annuler une erreur pendant 30 jours.
+> En tant qu'administrateur, je veux supprimer un webtoon du catalogue afin de le retirer, tout en pouvant annuler une erreur pendant 30 jours.
 
 **Règles métier :**
+- Réservé à l'administrateur, comme la page Corbeille, la restauration et la suppression définitive (étape 25)
 - Une confirmation explicite est demandée avant suppression
 - La suppression déplace le webtoon dans la corbeille (suppression douce, étape 19) : il disparaît du catalogue, de la liste de lecture et des statistiques, mais ses entrées de lecture, leur historique, leurs tags et ses titres alternatifs sont conservés
 - Un message « Déplacé dans la corbeille » propose « Annuler », qui restaure immédiatement le webtoon
@@ -337,6 +340,40 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitat
 - Le jeton est retiré de la barre d'adresse dès l'ouverture de la page (comme pour l'invitation)
 - Après le changement, retour à la page de connexion avec un message de confirmation
 
+### 6.8 Isolation et droits (Phase 3, étape 25)
+
+#### US-18 - Garder mes données pour moi
+
+> En tant qu'utilisateur, je veux que ma liste, ma progression, mon historique, mes tags et mes statistiques ne soient visibles que par moi afin de partager l'instance sans rien exposer.
+
+**Règles :**
+- Toutes les données de lecture sont filtrées par le compte connecté : liste, « À lire cette semaine », progression, historique, tags (et leurs associations), export, import, statistiques et activité
+- L'identifiant d'une donnée d'un autre compte répond 404, exactement comme un identifiant inconnu (jamais 403) : rien n'est révélé de son existence
+- Le catalogue reste partagé : une fiche de webtoon (`GET /api/webtoons/:id`) ne contient aucune donnée de liste
+- L'administrateur n'a pas accès aux listes des autres comptes
+- L'import n'écrit que dans les données du compte connecté ; deux comptes peuvent avoir un tag du même nom
+
+#### US-19 - Contribuer au catalogue partagé
+
+> En tant qu'utilisateur, je veux ajouter un webtoon absent du catalogue, avec sa couverture, afin de le suivre ; en tant qu'administrateur, je veux être seul à pouvoir modifier ou supprimer une fiche que d'autres lisent.
+
+**Rôles :** `user` (défaut de toute inscription) et `admin`. Le rôle se change uniquement en ligne de commande : `node ace user:role <pseudo> <admin|user>`. Le dernier administrateur ne peut pas être rétrogradé.
+
+| Action | `user` | `admin` |
+|---|---|---|
+| Lire le catalogue, vérifier un doublon, lire les genres | Oui | Oui |
+| Ajouter un webtoon (formulaire ou import) | Oui | Oui |
+| Envoyer la couverture d'une fiche | Seulement le créateur, dans les 15 minutes après la création | Oui |
+| Modifier une fiche (titres alternatifs compris) | Non (403) | Oui |
+| Retirer une couverture | Non (403) | Oui |
+| Mettre en corbeille, restaurer, voir la corbeille, supprimer définitivement | Non (403) | Oui |
+| Import : webtoon trouvé seulement dans la corbeille | Erreur dans le rapport, rien n'est restauré ni recréé | Restauré |
+
+**Règles :**
+- Les droits sont appliqués par le backend ; l'interface masque en plus les boutons Modifier, Supprimer, Corbeille et le changement de couverture pour un compte `user`, et affiche « Action réservée à l'administrateur » si le backend refuse
+- Accès direct à `/catalogue/corbeille` ou `/catalogue/:id/edit` par un compte `user` : retour au catalogue ou à la fiche, avec le même message
+- Le créateur d'une fiche est enregistré (`created_by`) pour cette seule règle ; il n'est jamais affiché ni renvoyé par l'API
+
 ---
 
 ## 7. Architecture technique
@@ -467,10 +504,11 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 | `username` | VARCHAR(50) | NOT NULL, UNIQUE ; unique sans casse (index `lower(username)`) | Pseudo, 3 à 30 caractères à l'inscription |
 | `email` | VARCHAR(254) | NULL ; unique sans casse (index `lower(email)`) | Adresse e-mail, en minuscules. NULL pour le compte créé avant l'étape 24 |
 | `password` | VARCHAR(255) | NOT NULL | Mot de passe haché (scrypt, hasher configuré dans `config/hash.ts`) |
+| `role` | VARCHAR(10) | NOT NULL, défaut `user`, CHECK (`user`, `admin`) | Rôle sur le catalogue partagé (étape 25), changé par `node ace user:role` |
 | `created_at` | TIMESTAMP | NOT NULL | Date de création |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
 
-> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi les 14 genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent sur invitation (étape 24).
+> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi les 14 genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent sur invitation (étape 24). Rôle (étape 25) : ce premier compte est créé `admin` ; sur une base existante, la migration donne `admin` au compte le plus ancien, et à lui seul, si aucun admin n'existe.
 
 #### Tables de l'authentification (étape 24)
 
@@ -500,6 +538,9 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout au catalogue |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
 | `deleted_at` | TIMESTAMP | NULLABLE, INDEX | Date de mise en corbeille ; NULL = webtoon actif |
+| `created_by` | UUID | NULLABLE, FK `users` ON DELETE SET NULL, INDEX | Compte qui a créé la fiche (étape 25) ; NULL pour les fiches antérieures. Jamais renvoyé par l'API |
+
+> Auteur de la fiche (étape 25) : `created_by` n'est ni une donnée de progression ni une appartenance. La fiche reste partagée, aucune lecture du catalogue n'est filtrée par cette colonne ; elle sert seulement à autoriser l'envoi de la couverture par son créateur pendant 15 minutes. Les fiches existantes gardent NULL (auteur inconnu) plutôt que d'être attribuées à l'administrateur.
 
 > Corbeille (étape 19) : l'unicité de `title` est un index unique partiel `webtoons_title_active_unique` (`WHERE deleted_at IS NULL`) et non plus une contrainte UNIQUE pleine : un titre en corbeille ne bloque pas la recréation du même titre. L'unicité normalisée (validators, `check-duplicate`) ignore aussi les webtoons en corbeille. Toutes les lectures excluent les webtoons en corbeille et les entrées de liste qui les référencent (scopes Lucid `Webtoon.active` et `UserWebtoon.visible`, condition `deleted_at IS NULL` dans le SQL brut des statistiques). Le rollback de la migration supprime d'abord définitivement les webtoons en corbeille, sans quoi la contrainte UNIQUE pleine ne pourrait pas être recréée.
 
@@ -775,9 +816,9 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/catalogue` | Catalogue global | Liste de tous les webtoons du catalogue avec recherche et filtres |
 | `/catalogue/ajouter` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
 | `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste", historique de lecture si le titre est dans la liste |
-| `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant |
+| `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant. Administrateur seulement (étape 25), sinon retour à la fiche |
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag). Onglet de statut lu et écrit dans `?statut=` (`reading`, `completed`, `on_hold`, `plan_to_read`, `dropped` ; absent ou inconnu = « Tous »), cible du raccourci « Reprendre ma lecture » |
-| `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue) |
+| `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue). Administrateur seulement (étape 25), sinon retour au catalogue |
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
@@ -801,7 +842,7 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 | `POST` | `/api/auth/register` | Inscription sur invitation (`token`, `username`, `email`, `password`), `201` avec le compte, session ouverte. Publique |
 | `POST` | `/api/auth/login` | Connexion (`identifier` : pseudo ou e-mail, `password`), `200` avec le compte, session ouverte. Publique |
 | `POST` | `/api/auth/logout` | Déconnexion, `204` (ligne de session supprimée) |
-| `GET` | `/api/auth/me` | Compte de la session, `200` `{ id, username, email }` |
+| `GET` | `/api/auth/me` | Compte de la session, `200` `{ id, username, email, role }` |
 | `POST` | `/api/auth/reset-password` | Nouveau mot de passe (`token`, `password`), `204`. Publique |
 
 Règles de contrat de l'authentification :
@@ -812,7 +853,7 @@ Règles de contrat de l'authentification :
 - Validation (`422` au format VineJS) : pseudo 3 à 30 caractères (`[A-Za-z0-9._-]`), mot de passe 12 à 128 caractères. Le jeton est vérifié ensuite, avant tout hachage du mot de passe. Pseudo et e-mail uniques sans tenir compte de la casse : vérifiés par les index **après** une invitation valide (violation traduite en `422` sur le champ), pour qu'un tiers sans invitation ne puisse pas savoir si un pseudo existe. Une inscription refusée ne consomme pas l'invitation.
 - `POST /api/auth/reset-password` réussi : supprime toutes les sessions du compte.
 - Réponses `/api` relayées par le proxy : `Cache-Control: no-store` quand le backend n'en fournit pas (couvertures exceptées).
-- Réponses de compte : `{ id, username, email }`, jamais le hash.
+- Réponses de compte : `{ id, username, email, role }` (`role` : `user` ou `admin`, étape 25), jamais le hash.
 - Connexion et inscription régénèrent l'identifiant de session (pas de fixation de session).
 - Pas d'envoi d'e-mail en 1.0.0 : invitations et liens de réinitialisation sont créés en ligne de commande par l'administrateur (`node ace user:invite`, `node ace user:reset-password`).
 
@@ -824,9 +865,16 @@ Règles de contrat de l'authentification :
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |
-| `PUT` | `/api/webtoons/:id` | Modifier un webtoon |
-| `DELETE` | `/api/webtoons/:id` | Mettre un webtoon en corbeille (suppression douce, `204`) |
-| `POST` | `/api/webtoons/:id/restore` | Restaurer un webtoon de la corbeille (`200`) |
+| `PUT` | `/api/webtoons/:id` | Modifier un webtoon. Admin |
+| `DELETE` | `/api/webtoons/:id` | Mettre un webtoon en corbeille (suppression douce, `204`). Admin |
+| `POST` | `/api/webtoons/:id/restore` | Restaurer un webtoon de la corbeille (`200`). Admin |
+
+Règles de contrat des droits (étape 25) :
+
+- Tout compte connecté : `GET` du catalogue, `check-duplicate`, genres, `POST /api/webtoons` (le compte est enregistré dans `created_by`, jamais renvoyé).
+- Réservé à l'admin : `PUT` et `DELETE /api/webtoons/:id` (titres alternatifs compris), `POST .../restore`, `DELETE .../cover`, `GET /api/trash`, `DELETE /api/trash/:id`. Un autre compte reçoit `403` `{ "message": "Forbidden" }` avant toute lecture de la fiche (un id inconnu répond donc aussi `403`) ; sans session, `401` comme partout.
+- `POST /api/webtoons/:id/cover` : admin, ou créateur de la fiche dans les 15 minutes qui suivent sa création ; sinon `403`. Webtoon inconnu ou en corbeille : `404`, vérifié avant le droit.
+- Données d'utilisateur (liste, historique, tags, export, import, statistiques) : toujours celles du compte connecté ; l'id d'une donnée d'un autre compte répond `404`, comme un id inconnu, jamais `403`. L'admin n'a aucun accès aux listes des autres.
 
 Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 
@@ -844,12 +892,12 @@ Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/webtoons/:id/cover` | Envoyer une couverture (multipart, champ `cover`), `200` avec le webtoon |
-| `DELETE` | `/api/webtoons/:id/cover` | Retirer la couverture (`cover_url` à NULL, fichier local supprimé), `204` |
+| `DELETE` | `/api/webtoons/:id/cover` | Retirer la couverture (`cover_url` à NULL, fichier local supprimé), `204`. Admin |
 | `GET` | `/api/covers/:file` | Contenu d'une couverture envoyée (`image/webp`) |
 
 Règles de contrat des couvertures :
 
-- `POST .../cover` : `404` si le webtoon est inconnu ou en corbeille ; `413` au-delà de 4 Mo (sous le plafond de 4,5 Mo que Vercel impose au corps des requêtes) ; `422` si le champ `cover` manque, si le contenu n'est pas une image JPEG, PNG, WebP, GIF ou AVIF (contrôle par le contenu, extension et `Content-Type` ignorés) ou s'il dépasse 16 mégapixels (SVG et document balisé refusés dès les premiers octets). Une seule conversion à la fois (file d'attente en mémoire, 256 Mo de RAM). Conversion en WebP (600 px de large au plus, 1 200 px de haut, sans agrandissement, orientation EXIF appliquée puis métadonnées retirées, qualité réduite par paliers pour viser 100 Ko), nom `<uuid>.webp`, écriture atomique dans `COVERS_DIR`. `cover_url` devient `/api/covers/<uuid>.webp` ; l'ancien fichier local est supprimé après la validation en base ; si la mise à jour en base échoue, le nouveau fichier est supprimé.
+- `POST .../cover` : `404` si le webtoon est inconnu ou en corbeille ; `403` si le compte n'est ni admin ni créateur de la fiche depuis moins de 15 minutes (étape 25) ; `413` au-delà de 4 Mo (sous le plafond de 4,5 Mo que Vercel impose au corps des requêtes) ; `422` si le champ `cover` manque, si le contenu n'est pas une image JPEG, PNG, WebP, GIF ou AVIF (contrôle par le contenu, extension et `Content-Type` ignorés) ou s'il dépasse 16 mégapixels (SVG et document balisé refusés dès les premiers octets). Une seule conversion à la fois (file d'attente en mémoire, 256 Mo de RAM). Conversion en WebP (600 px de large au plus, 1 200 px de haut, sans agrandissement, orientation EXIF appliquée puis métadonnées retirées, qualité réduite par paliers pour viser 100 Ko), nom `<uuid>.webp`, écriture atomique dans `COVERS_DIR`. `cover_url` devient `/api/covers/<uuid>.webp` ; l'ancien fichier local est supprimé après la validation en base ; si la mise à jour en base échoue, le nouveau fichier est supprimé.
 - `DELETE .../cover` : idempotent (`204` même sans couverture) ; `404` si le webtoon est inconnu ou en corbeille.
 - `GET /api/covers/:file` : nom contraint à `<uuid>.webp` (sinon `404`, aucune traversée de chemin), `404` si le fichier n'existe pas. En-têtes `Content-Type: image/webp`, `Cache-Control: public, max-age=31536000, immutable` (réécrit en `private` par le proxy Nitro, derrière la Basic Auth) et `X-Content-Type-Options: nosniff`.
 - `coverUrl` en `POST /api/webtoons` : URL `https` uniquement. En `PUT` : URL `https`, ou le chemin local **actuel** du webtoon (lu sous verrou de ligne dans la transaction) renvoyé tel quel (`422`, règle `localCover`, pour tout autre chemin local). Remplacer une couverture locale par une URL externe supprime le fichier.
@@ -859,8 +907,8 @@ Règles de contrat des couvertures :
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/trash` | Webtoons en corbeille, les plus récemment supprimés d'abord |
-| `DELETE` | `/api/trash/:id` | Supprimer définitivement un webtoon en corbeille (cascade réelle, `204`) |
+| `GET` | `/api/trash` | Webtoons en corbeille, les plus récemment supprimés d'abord. Admin |
+| `DELETE` | `/api/trash/:id` | Supprimer définitivement un webtoon en corbeille (cascade réelle, `204`). Admin |
 
 Règles de contrat de la corbeille (étape 19) :
 
@@ -920,7 +968,7 @@ Règles de contrat (étape 20, format détaillé dans `docs/FORMAT_EXPORT.md`) :
 
 - `GET /api/user/export` : pièce jointe (`Content-Disposition: attachment`, fichier `le-fil-des-chapitres-AAAA-MM-JJ.json` ou `.csv`, date de Paris). Entrées visibles de l'utilisateur seulement (pas la corbeille). JSON versionné `{ version: 1, exportedAt, entries, tags }` : fiche du webtoon (genres par slug, titres alternatifs, rythme de parution), progression, noms des tags et historique de chaque entrée. CSV : une ligne par entrée, UTF-8 avec BOM, séparateur `;`, formules neutralisées ; non réimportable. `422` pour un autre `format`.
 - `POST /api/user/import` : JSON uniquement, corps de 2 Mo au plus (`413`), 2 000 entrées au plus, validation stricte (`422` au format VineJS, dates futures comprises : `startedAt` / `finishedAt` après aujourd'hui à Paris, historique à plus de 5 minutes dans le futur). `preview` n'écrit rien et renvoie `{ mode, applied, summary, toCreate, toUpdate, unchanged, conflicts, errors, tagsToCreate }` (`200`, erreurs comprises). `apply` refait l'analyse puis applique dans une seule transaction : `200` (`applied: true`), `422` avec le même rapport si une entrée est en erreur (rien n'est écrit), `409` si les données ont changé pendant l'import.
-- Correspondance par titre normalisé (principal ou alternatif) parmi les webtoons actifs ; à défaut, un webtoon en corbeille est restauré (à l'application seulement ; son entrée existante compte alors comme une mise à jour, jamais comme inchangée), sinon le webtoon est créé (genres inconnus ignorés et signalés). Un webtoon existant n'est jamais modifié.
+- Correspondance par titre normalisé (principal ou alternatif) parmi les webtoons actifs ; à défaut, un webtoon en corbeille est restauré (à l'application seulement ; son entrée existante compte alors comme une mise à jour, jamais comme inchangée), sinon le webtoon est créé (genres inconnus ignorés et signalés, `created_by` = le compte qui importe). Un webtoon existant n'est jamais modifié. Restaurer est réservé à l'admin (étape 25) : pour un autre compte, l'entrée est une erreur du rapport (« seul l'administrateur peut le restaurer »), donc `apply` répond `422` sans rien écrire ; le webtoon n'est ni restauré ni recréé (un doublon de la fiche en corbeille empêcherait ensuite sa restauration).
 - Titre déjà dans la liste : la progression la plus avancée (`chaptersRead` le plus grand) est gardée avec son statut, sa note, son commentaire et ses dates ; à égalité, l'existant. Tags ajoutés (union). Borne des séries `finished` : erreur sur l'entrée. Passage en `completed` si l'import change `chaptersRead` d'une entrée existante.
 - Historique : lignes du fichier réinsérées pour les entrées créées ; une ligne ajoutée si l'import change la progression d'une entrée existante. Tags recréés par nom sans casse, couleur hors charte remplacée par `primary`, limite de 50 (erreur globale). Un second import du même fichier ne change rien.
 
@@ -970,6 +1018,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - Aucun secret en dur dans le code ou le dépôt : variables d'environnement uniquement
 - Les mots de passe sont **hachés avec scrypt** (hasher configuré d'AdonisJS, jamais stockés en clair) ; les jetons d'invitation et de réinitialisation ne sont stockés que sous forme de hash SHA-256
 - Authentification par session (cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production, store en base) ; message d'échec de connexion unique et temps de réponse comparable que le compte existe ou non
+- Isolation et autorisation côté backend (étape 25) : données de lecture filtrées par le compte connecté (`404` pour celles d'autrui), écritures réservées du catalogue en `403` pour un compte non admin ; masquer les boutons n'est qu'un confort
 - Les variables sensibles sont stockées dans un fichier **`.env`** non versionné, présent dans le `.gitignore`
 - Trois comptes PostgreSQL distincts : `_owner` (migrations, GRANT, bootstrap ; mot de passe uniquement dans l'environnement GitHub `production`), `_app` (DML seul, utilisé par le backend), `_ro` (lecture seule, consultation et sauvegardes)
 - Instance publique protégée : proxy Nitro, HTTP Basic Auth sur le frontend, en-tête `X-Api-Key` exigé par le backend en production (voir section 7)
@@ -991,7 +1040,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - Les migrations de base de données doivent s'exécuter **automatiquement** au démarrage
 - L'environnement de développement et de production sont séparés via des fichiers `.env` distincts
 - En production, le backend est déployé par un workflow GitHub (`deploy-backend.yml`, SSH/rsync, releases et lien `current`) et le frontend par l'intégration Git de Vercel
-- Les seeders de bootstrap (utilisateur unique, 14 genres) s'exécutent à chaque déploiement
+- Les seeders de bootstrap (utilisateur unique, créé `admin`, 14 genres) s'exécutent à chaque déploiement
 
 ---
 
@@ -1036,7 +1085,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 > alwaysdata (backend, base) et Vercel (frontend) ; le passage sur VPS est repoussé après la 1.0.0.
 
 - [x] Système d'authentification complet (inscription sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
-- [ ] Isolation des listes de lecture par utilisateur
+- [x] Isolation des listes de lecture par utilisateur ; rôles `user` et `admin` sur le catalogue partagé
 - [ ] Page de profil utilisateur et gestion du compte (export, suppression)
 - [ ] Gestion des sessions et sécurité renforcée
 - [ ] Mise en production multi-utilisateurs sur alwaysdata et Vercel

@@ -58,5 +58,10 @@ export function useAuth() {
     await navigateTo(LOGIN_PATH)
   }
 
-  return { user, unavailable, refresh, setUser, logout }
+  // Roadmap etape 25 : affichage des actions reservees du catalogue
+  // (modifier, supprimer, corbeille, couverture hors creation). Confort
+  // seulement, la securite reste au backend.
+  const isAdmin = computed(() => isAdminUser(user.value))
+
+  return { user, unavailable, isAdmin, refresh, setUser, logout }
 }

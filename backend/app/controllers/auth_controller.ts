@@ -37,9 +37,13 @@ const invalidTokenErrors = (message: string) => ({
   errors: [{ message, rule: 'token', field: 'token' }],
 })
 
-/** Seuls champs du compte renvoyes au navigateur (jamais le hash). */
+/**
+ * Seuls champs du compte renvoyes au navigateur (jamais le hash). role
+ * (roadmap etape 25) sert au frontend a masquer les actions reservees a
+ * l'admin ; la securite reste au backend.
+ */
 function serializeUser(user: User) {
-  return { id: user.id, username: user.username, email: user.email }
+  return { id: user.id, username: user.username, email: user.email, role: user.role }
 }
 
 async function startSession({ auth, session }: HttpContext, user: User) {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ADMIN_ONLY_MESSAGE,
+  adminActionErrorMessage,
+  adminFallbackPath,
+  isAdminUser,
+  isForbiddenError,
   isAuthEndpoint,
   isAuthPage,
   loginLocation,
@@ -107,5 +112,31 @@ describe('newPasswordErrors', () => {
     expect(newPasswordErrors('a'.repeat(12), 'b'.repeat(12))).toEqual({
       confirmation: 'Les deux mots de passe ne correspondent pas.',
     })
+  })
+})
+
+describe('roles (roadmap etape 25)', () => {
+  it('isAdminUser : seul le role admin', () => {
+    expect(isAdminUser({ role: 'admin' })).toBe(true)
+    expect(isAdminUser({ role: 'user' })).toBe(false)
+    expect(isAdminUser(null)).toBe(false)
+    expect(isAdminUser(undefined)).toBe(false)
+    expect(isAdminUser({})).toBe(false)
+  })
+
+  it('une 403 donne le message reserve, toute autre erreur le message de repli', () => {
+    expect(isForbiddenError({ statusCode: 403 })).toBe(true)
+    expect(isForbiddenError({ status: 403 })).toBe(true)
+    expect(isForbiddenError({ statusCode: 404 })).toBe(false)
+    expect(adminActionErrorMessage({ statusCode: 403 }, 'Echec.')).toBe(ADMIN_ONLY_MESSAGE)
+    expect(adminActionErrorMessage({ statusCode: 500 }, 'Echec.')).toBe('Echec.')
+    expect(adminActionErrorMessage(new TypeError('fetch failed'), 'Echec.')).toBe('Echec.')
+    expect(ADMIN_ONLY_MESSAGE).toBe("Action réservée à l'administrateur.")
+  })
+
+  it('page de repli : la fiche pour une modification, le catalogue sinon', () => {
+    expect(adminFallbackPath({ id: 'w-1' })).toBe('/catalogue/w-1')
+    expect(adminFallbackPath({})).toBe('/catalogue')
+    expect(adminFallbackPath({ id: ['a', 'b'] })).toBe('/catalogue')
   })
 })

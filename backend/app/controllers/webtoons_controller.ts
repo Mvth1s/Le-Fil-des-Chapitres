@@ -15,6 +15,7 @@ import { normalizeTitle } from '#services/title_normalizer'
 import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
+import { getCurrentUser } from '#services/current_user'
 
 export default class WebtoonsController {
   async index({ response }: HttpContext) {
@@ -46,7 +47,14 @@ export default class WebtoonsController {
     return response.ok(await findPossibleDuplicates(title, excludeId))
   }
 
-  async store({ request, response }: HttpContext) {
+  /**
+   * Ouvert a tout compte connecte (roadmap etape 25). created_by retient
+   * l'auteur de la fiche : il peut envoyer sa couverture pendant 15 minutes
+   * (services/catalogue_permissions.ts), rien de plus.
+   */
+  async store(ctx: HttpContext) {
+    const { request, response } = ctx
+    const user = await getCurrentUser(ctx)
     const payload = await request.validateUsing(createWebtoonValidator)
     const { genreIds, ...fields } = payload
 
@@ -72,6 +80,7 @@ export default class WebtoonsController {
             publicationStatus: webtoonFields.publicationStatus ?? 'ongoing',
             releaseDay: webtoonFields.releaseDay ?? null,
             releaseFrequency: webtoonFields.releaseFrequency ?? null,
+            createdBy: user.id,
           },
           { client: trx }
         )
