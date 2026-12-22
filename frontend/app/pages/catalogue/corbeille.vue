@@ -148,8 +148,9 @@ async function handleRemove() {
     <AppModal v-model:open="removeOpen" :persistent="removing">
       <template #title>Supprimer définitivement ?</template>
       <p>
-        {{ removeTarget?.title }} sera supprimé pour de bon, avec ta progression, ta note et ton
-        historique de lecture. Cette action est irréversible.
+        {{ removeTarget?.title }} sera supprimé pour de bon, avec la progression, la note, le
+        commentaire et l'historique de lecture de tous les comptes qui le suivent. Cette action est
+        irréversible.
       </p>
       <template #actions>
         <AppButton

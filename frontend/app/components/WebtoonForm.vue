@@ -229,12 +229,14 @@ function handleSubmit() {
   const payload: WebtoonFormPayload = {
     title: title.value,
     author: author.value,
-    description: description.value.trim() === '' ? undefined : description.value.trim(),
-    // Mode fichier : coverUrl absent, la couverture est envoyee a part.
-    coverUrl: !urlMode || coverUrl.value.trim() === '' ? undefined : coverUrl.value.trim(),
+    // null efface la valeur, undefined la laisse inchangee.
+    description: description.value.trim() || null,
+    // Mode fichier : coverUrl absent, la couverture est envoyee a part. Une
+    // couverture envoyee n'est pas effacee par un champ URL laisse vide.
+    coverUrl: urlMode ? coverUrl.value.trim() || (hasLocalCover ? undefined : null) : undefined,
     chaptersTotal:
-      String(chaptersTotal.value).trim() === '' ? undefined : Number(chaptersTotal.value),
-    link: link.value.trim() === '' ? undefined : link.value.trim(),
+      String(chaptersTotal.value).trim() === '' ? null : Number(chaptersTotal.value),
+    link: link.value.trim() || null,
     publicationStatus: publicationStatus.value,
     releaseDay: releaseDay.value === '' ? null : Number(releaseDay.value),
     releaseFrequency: releaseFrequency.value === '' ? null : releaseFrequency.value,

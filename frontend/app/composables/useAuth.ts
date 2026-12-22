@@ -21,6 +21,7 @@ export function useAuth() {
   const user = useState<AuthUser | null | undefined>('auth-user', () => undefined)
   const unavailable = useState<boolean>('auth-unavailable', () => false)
   const requestFetch = useRequestFetch()
+  const toast = useToast()
 
   async function refresh() {
     try {
@@ -51,8 +52,15 @@ export function useAuth() {
   async function logout() {
     try {
       await $fetch('/api/auth/logout', { method: 'POST' })
-    } catch {
-      // Session deja expiree : le resultat est le meme.
+    } catch (error) {
+      // 401 : session deja expiree, le resultat est le meme. Sinon, le cookie
+      // est toujours valable : ne pas laisser croire que le compte est ferme.
+      if (httpStatus(error) !== 401) {
+        toast.error(
+          'La déconnexion a échoué, ton compte est encore ouvert. Réessaie dans un instant.'
+        )
+        return
+      }
     }
     setUser(null)
     await navigateTo(LOGIN_PATH)

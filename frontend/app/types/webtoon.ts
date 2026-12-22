@@ -64,10 +64,11 @@ export interface Webtoon {
 export interface WebtoonFormPayload {
   title: string
   author: string
-  description?: string
-  coverUrl?: string
-  chaptersTotal?: number
-  link?: string
+  // null efface la valeur, absent la laisse inchangee.
+  description?: string | null
+  coverUrl?: string | null
+  chaptersTotal?: number | null
+  link?: string | null
   // Toujours envoyes : null efface le jour ou la frequence.
   publicationStatus: PublicationStatus
   releaseDay: number | null

@@ -259,9 +259,9 @@ async function handleAddToList() {
     <AppModal v-model:open="confirmOpen" :persistent="deleting">
       <template #title>Supprimer ce webtoon ?</template>
       <p>
-        {{ webtoon?.title }} sera déplacé dans la corbeille et disparaîtra du catalogue et de ta
-        liste de lecture. Tu pourras le restaurer avec ta progression depuis la corbeille, qui
-        indique sa date de suppression définitive.
+        {{ webtoon?.title }} sera déplacé dans la corbeille et disparaîtra du catalogue et de la
+        liste de lecture de tous les comptes qui le suivent. Tu pourras le restaurer avec leur
+        progression depuis la corbeille, qui indique sa date de suppression définitive.
       </p>
       <template #actions>
         <AppButton

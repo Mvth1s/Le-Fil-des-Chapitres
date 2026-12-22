@@ -74,6 +74,7 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
+      htmlAttrs: { lang: 'fr' },
       title: 'Le Fil des Chapitres',
       // Instance privee : ne pas indexer (voir aussi public/robots.txt).
       meta: [{ name: 'robots', content: 'noindex, nofollow' }],

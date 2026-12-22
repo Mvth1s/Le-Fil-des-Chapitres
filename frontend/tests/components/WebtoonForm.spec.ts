@@ -114,7 +114,7 @@ describe('WebtoonForm : apercu de la couverture', () => {
 })
 
 describe('WebtoonForm : soumission', () => {
-  it('champs optionnels vides en undefined, genres coches', async () => {
+  it('champs optionnels vides en null (valeur effacee), genres coches', async () => {
     const wrapper = mountForm()
     await inputs(wrapper)[0]!.setValue('Solo Leveling')
     await inputs(wrapper)[1]!.setValue('Chugong')
@@ -126,10 +126,10 @@ describe('WebtoonForm : soumission', () => {
         {
           title: 'Solo Leveling',
           author: 'Chugong',
-          description: undefined,
-          coverUrl: undefined,
-          chaptersTotal: undefined,
-          link: undefined,
+          description: null,
+          coverUrl: null,
+          chaptersTotal: null,
+          link: null,
           publicationStatus: 'ongoing',
           releaseDay: null,
           releaseFrequency: null,
