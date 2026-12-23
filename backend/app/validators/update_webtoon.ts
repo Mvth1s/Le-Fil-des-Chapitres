@@ -46,7 +46,9 @@ export const updateWebtoonValidator = vine.compile(
     description: vine.string().trim().nullable().optional(),
     // URL https, ou chemin local actuel renvoye tel quel par le formulaire
     // (roadmap etape 21, voir cover_url_rule.ts et le controleur).
-    coverUrl: coverUrlSchema().nullable().optional(),
+    // Sur une union, optional() passe avant nullable() : dans l'autre ordre,
+    // VineJS traite null comme absent et la couverture n'est pas effacee.
+    coverUrl: coverUrlSchema().optional().nullable(),
     chaptersTotal: vine
       .number()
       .positive()
