@@ -182,3 +182,20 @@ describe('Modification d un webtoon : couverture', () => {
     expect(push).toHaveBeenCalledWith(`/catalogue/${WEBTOON.id}`)
   })
 })
+
+describe('Enregistrement refuse sans champ en cause (502, 504, 500)', () => {
+  it.each([
+    ['creation', NewPage, undefined, 'POST /api/webtoons'],
+    ['modification', EditPage, `/catalogue/${WEBTOON.id}/edit`, `PUT /api/webtoons/${WEBTOON.id}`],
+  ])('%s : un message le dit', async (_name, page, route, call) => {
+    handlers[call] = () => {
+      throw httpError(502)
+    }
+    const wrapper = await mountPage(page, route)
+    await submit(wrapper, { file: null, remove: false })
+
+    expect(useToast().toasts.value.map((toast) => toast.message)).toEqual([
+      "L'enregistrement a échoué. Réessaie dans un instant.",
+    ])
+  })
+})

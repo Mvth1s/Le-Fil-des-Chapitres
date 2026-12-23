@@ -44,8 +44,14 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
       })
     } catch (error) {
       // Droits retires entre-temps (roadmap etape 25) : refus explique.
-      if (isForbiddenError(error)) toast.error(ADMIN_ONLY_MESSAGE)
-      else errors.value = extractValidationErrors(error)
+      if (isForbiddenError(error)) {
+        toast.error(ADMIN_ONLY_MESSAGE)
+        return
+      }
+      errors.value = extractValidationErrors(error)
+      if (Object.keys(errors.value).length === 0) {
+        toast.error("L'enregistrement a échoué. Réessaie dans un instant.")
+      }
       return
     }
     try {

@@ -168,6 +168,27 @@ describe('AppNavbar - compte (etape 24)', () => {
     expect(navigateToMock).toHaveBeenCalledWith('/connexion')
   })
 
+  it('deconnexion en echec : le compte reste affiche, avec un message', async () => {
+    useState('auth-user').value = { id: '1', username: 'lectrice' }
+    useToast().toasts.value = []
+    navigateToMock.mockClear()
+    fetchMock.mockReset()
+    fetchMock.mockRejectedValue(Object.assign(new Error('HTTP'), { statusCode: 502 }))
+    const wrapper = await mountSuspended(AppNavbar, { route: '/' })
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Se déconnecter')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(useState('auth-user').value).not.toBeNull()
+    expect(navigateToMock).not.toHaveBeenCalled()
+    expect(useToast().toasts.value.map((toast) => toast.message)).toEqual([
+      'La déconnexion a échoué, ton compte est encore ouvert. Réessaie dans un instant.',
+    ])
+  })
+
   it('sans session : ni liens, ni recherche, ni bouton de deconnexion', async () => {
     useState('auth-user').value = null
     const wrapper = await mountSuspended(AppNavbar, { route: '/connexion' })

@@ -1,4 +1,5 @@
 import vine from '@vinejs/vine'
+import { IMPORT_MAX_CHAPTERS } from '#validators/import_data'
 import { HTTP_URL } from '#validators/url_options'
 import { coverUrlSchema } from '#validators/cover_url_rule'
 import { releaseScheduleRules } from '#validators/release_schedule_rules'
@@ -40,13 +41,22 @@ export const updateWebtoonValidator = vine.compile(
         if (current?.normalized_title === normalizeTitle(value)) return true
         return !(await isNormalizedTitleTaken(db, value, field.meta.webtoonId))
       }),
-    author: vine.string().trim().minLength(1),
-    description: vine.string().trim().optional(),
+    author: vine.string().trim().minLength(1).maxLength(255),
+    // null efface la valeur, absent la laisse inchangee.
+    description: vine.string().trim().nullable().optional(),
     // URL https, ou chemin local actuel renvoye tel quel par le formulaire
     // (roadmap etape 21, voir cover_url_rule.ts et le controleur).
-    coverUrl: coverUrlSchema().optional(),
-    chaptersTotal: vine.number().positive().optional(),
-    link: vine.string().trim().url(HTTP_URL).optional(),
+    // Sur une union, optional() passe avant nullable() : dans l'autre ordre,
+    // VineJS traite null comme absent et la couverture n'est pas effacee.
+    coverUrl: coverUrlSchema().optional().nullable(),
+    chaptersTotal: vine
+      .number()
+      .positive()
+      .withoutDecimals()
+      .max(IMPORT_MAX_CHAPTERS)
+      .nullable()
+      .optional(),
+    link: vine.string().trim().maxLength(500).url(HTTP_URL).nullable().optional(),
     genreIds: vine.array(vine.string().uuid()).optional(),
     alternativeTitles: alternativeTitlesRule,
     ...releaseScheduleRules,

@@ -31,6 +31,9 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
       })
     } catch (error) {
       errors.value = extractValidationErrors(error)
+      if (Object.keys(errors.value).length === 0) {
+        toast.error("L'enregistrement a échoué. Réessaie dans un instant.")
+      }
       return
     }
     if (cover.file) {

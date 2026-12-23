@@ -114,6 +114,31 @@ test.group('Webtoons API - protocoles des URL', () => {
     }
   })
 
+  test('PUT /api/webtoons/:id efface les champs envoyes a null', async ({ client, assert }) => {
+    const webtoon = await Webtoon.create({
+      title: 'Test champs effaces PUT',
+      author: 'Test',
+      description: 'Texte',
+      coverUrl: 'https://example.com/c.jpg',
+      chaptersTotal: 12,
+      link: 'https://example.com',
+    })
+    const cleared = { description: null, coverUrl: null, chaptersTotal: null, link: null }
+    try {
+      const response = await client
+        .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
+        .json({ title: webtoon.title, author: 'Test', ...cleared })
+
+      response.assertStatus(200)
+      const fresh = await Webtoon.findOrFail(webtoon.id)
+      const { description, coverUrl, chaptersTotal, link } = fresh
+      assert.deepEqual({ description, coverUrl, chaptersTotal, link }, cleared)
+    } finally {
+      await webtoon.delete()
+    }
+  })
+
   test('POST /api/webtoons accepte un link en http', async ({ client }) => {
     const title = 'Test link http POST'
     try {

@@ -12,7 +12,7 @@ export default class ChaptersExceedTotalException extends Exception {
 
   constructor(chaptersRead: number, chaptersTotal: number) {
     super(
-      `chapters_read (${chaptersRead}) ne peut pas depasser chapters_total (${chaptersTotal}).`,
+      `Le nombre de chapitres lus (${chaptersRead}) ne peut pas dépasser le total (${chaptersTotal}).`,
       { status: ChaptersExceedTotalException.status, code: ChaptersExceedTotalException.code }
     )
   }
