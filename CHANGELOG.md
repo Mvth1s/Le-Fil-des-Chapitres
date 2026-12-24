@@ -6,6 +6,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-24
+
 ### Ajouté
 
 - Site en français et en anglais, avec un choix par drapeau dans le header. Première visite : français si le navigateur est en français, anglais sinon. Genres, dates, messages d'erreur et page Confidentialité compris.
@@ -308,7 +310,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.8.0...v0.9.0
