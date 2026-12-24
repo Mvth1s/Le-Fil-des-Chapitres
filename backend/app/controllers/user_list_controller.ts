@@ -3,11 +3,11 @@ import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import type { ModelAttributes, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
-import { orderGenres } from '#models/genre'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
 import Tag from '#models/tag'
+import { listWebtoons, type ListedWebtoon } from '#services/catalogue_list'
 import { getCurrentUser } from '#services/current_user'
 import { isNewChapterLikely } from '#services/new_chapter_likely'
 import { createUserWebtoonValidator } from '#validators/create_user_webtoon'
@@ -28,10 +28,9 @@ export default class UserListController {
     const entries = await UserWebtoon.query()
       .apply((scopes) => scopes.visible())
       .where('userId', user.id)
-      .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres', orderGenres))
       .preload('tags', orderTagsByName)
       .orderBy('updatedAt', 'desc')
-    return response.ok(await withNewChapterLikely(entries))
+    return response.ok(await withNewChapterLikely(entries, await webtoonsOf(entries)))
   }
 
   /**
@@ -49,9 +48,8 @@ export default class UserListController {
       .apply((scopes) => scopes.visible())
       .where('userId', user.id)
       .where('status', 'reading')
-      .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres', orderGenres))
       .preload('tags', orderTagsByName)
-    const serialized = await withNewChapterLikely(entries)
+    const serialized = await withNewChapterLikely(entries, await webtoonsOf(entries))
     const likely = serialized.filter((entry) => entry.newChapterLikely)
     likely.sort(
       (a, b) =>
@@ -243,7 +241,10 @@ async function assertOwnTags(userId: string, tagIds: string[], trx: TransactionC
  * reading_logs de l'entree, sinon updated_at de l'entree (entree jamais
  * avancee depuis l'etape 14). Une seule requete groupee pour toute la liste.
  */
-async function withNewChapterLikely(entries: UserWebtoon[]) {
+async function withNewChapterLikely(
+  entries: UserWebtoon[],
+  webtoons: Map<string, Webtoon | ListedWebtoon>
+) {
   const lastLogs = new Map<string, DateTime>()
   if (entries.length > 0) {
     const rows: { user_webtoon_id: string; last_at: Date | string }[] = await db
@@ -265,26 +266,40 @@ async function withNewChapterLikely(entries: UserWebtoon[]) {
   }
 
   const now = DateTime.now()
-  return entries.map((entry) => ({
-    ...entry.serialize(),
-    webtoon: entry.webtoon,
-    newChapterLikely: isNewChapterLikely(
-      {
-        status: entry.status,
-        chaptersRead: entry.chaptersRead,
-        chaptersTotal: entry.webtoon.chaptersTotal,
-        publicationStatus: entry.webtoon.publicationStatus,
-        releaseDay: entry.webtoon.releaseDay,
-        releaseFrequency: entry.webtoon.releaseFrequency,
-        lastProgressAt: lastLogs.get(entry.id) ?? entry.updatedAt,
-      },
-      now
-    ),
-  }))
+  return entries.flatMap((entry) => {
+    const webtoon = webtoons.get(entry.webtoonId)
+    // Mise en corbeille entre les deux lectures : l'entree est deja masquee.
+    if (!webtoon) return []
+    return {
+      ...entry.serialize(),
+      webtoon,
+      newChapterLikely: isNewChapterLikely(
+        {
+          status: entry.status,
+          chaptersRead: entry.chaptersRead,
+          chaptersTotal: webtoon.chaptersTotal,
+          publicationStatus: webtoon.publicationStatus,
+          releaseDay: webtoon.releaseDay,
+          releaseFrequency: webtoon.releaseFrequency,
+          lastProgressAt: lastLogs.get(entry.id) ?? entry.updatedAt,
+        },
+        now
+      ),
+    }
+  })
+}
+
+/** Fiches des entrees visibles (services/catalogue_list.ts : pas de modeles). */
+async function webtoonsOf(entries: UserWebtoon[]) {
+  const webtoons = await listWebtoons({ ids: entries.map((entry) => entry.webtoonId) })
+  return new Map(webtoons.map((webtoon) => [webtoon.id, webtoon]))
 }
 
 async function withNewChapterLikelyOne(entry: UserWebtoon) {
-  const [serialized] = await withNewChapterLikely([entry])
+  const [serialized] = await withNewChapterLikely(
+    [entry],
+    new Map([[entry.webtoonId, entry.webtoon]])
+  )
   return serialized
 }
 

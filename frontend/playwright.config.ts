@@ -47,5 +47,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: STORAGE_STATE },
       dependencies: ['setup'],
     },
+    // Memes parcours sur les deux autres moteurs (WebKit : celui de Safari).
+    // pwa.spec.ts lit le manifeste par le protocole de debogage de Chromium.
+    ...(
+      [
+        ['firefox', 'Desktop Firefox'],
+        ['webkit', 'Desktop Safari'],
+      ] as const
+    ).map(([name, device]) => ({
+      name,
+      use: { ...devices[device], storageState: STORAGE_STATE },
+      dependencies: ['setup'],
+      testIgnore: /pwa\.spec\.ts$/,
+    })),
   ],
 })

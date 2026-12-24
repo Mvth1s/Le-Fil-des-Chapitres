@@ -174,7 +174,7 @@ openssl rand -hex 32   # API_KEY (64 caractères)
 | `DB_DATABASE` | `<compte>_lfdc` | |
 | `DB_USER` | `<compte>_app` | Jamais `_owner` |
 | `DB_PASSWORD` | mot de passe de `_app` | |
-| `NODE_OPTIONS` | `--max-old-space-size=128` | Plafond mémoire de Node. Pic mesuré 157 Mo sur 256 Mo : voir `docs/release-0.1.0.md`, hypothèse H1 |
+| `NODE_OPTIONS` | `--max-old-space-size=96 --max-semi-space-size=4` | Plafonds mémoire de Node, choisis au test de charge du 24/12/2026 (section « Test de charge ») |
 | `COVERS_DIR` | `<APP_DIR>/shared/covers` (chemin absolu, ex. `/home/<compte>/lfdc/shared/covers`) | Couvertures envoyées (étape 21). Obligatoire et absolu en production : sans elle, le backend refuse de démarrer. Même `<APP_DIR>` que la variable GitHub `ALWAYSDATA_APP_DIR` |
 
 `HOST` et `PORT` sont fournis par alwaysdata : ne pas les définir.
@@ -754,6 +754,24 @@ ce dump ni dans l'export JSON : les copier à part (section 4.4).
 | `ALWAYSDATA_API_TOKEN`, `_ACCOUNT`, `_SITE_ID` | | | oui | |
 | `ALWAYSDATA_APP_DIR` | | | variable | |
 | `BACKEND_HEALTH_URL` | | | oui | |
+
+---
+
+## Test de charge
+
+Fait en local le 24/12/2026, build de production, 284 fiches, 274 entrées de liste par compte.
+Chaque lecteur enchaîne catalogue, liste, +1 chapitre, fiche et statistiques pendant 20 secondes.
+Mémoire : pic résident du processus, limite d'alwaysdata à 256 Mo.
+
+| Version et réglage | Lecteurs | Temps médian | 95 % sous | Mémoire |
+|---|---|---|---|---|
+| 0.9.0, `--max-old-space-size=128`, listes presque vides | 3 | 56 ms | 536 ms | 325 Mo |
+| 0.9.1, même réglage | 3 | 22 ms | 85 ms | 260 Mo |
+| 0.9.1, `--max-old-space-size=96 --max-semi-space-size=4` | 3 | 17 ms | 59 ms | 214 Mo |
+| 0.9.1, `--max-old-space-size=96 --max-semi-space-size=4` | 10 | 20 ms | 95 ms | 247 Mo |
+
+La différence vient des listes, lues sans modèles Lucid (`backend/app/services/catalogue_list.ts`).
+Mesure sur une autre machine qu'alwaysdata : les écarts comptent, pas les valeurs exactes.
 
 ---
 

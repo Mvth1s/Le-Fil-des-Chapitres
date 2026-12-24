@@ -18,6 +18,7 @@ import { normalizeTitle } from '#services/title_normalizer'
 import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken, isTitleInTrash } from '#validators/webtoon_title_rules'
+import { listWebtoons } from '#services/catalogue_list'
 import { canManageCatalogue } from '#services/catalogue_permissions'
 import { hasValidSession } from '#services/user_session'
 import { getCurrentUser } from '#services/current_user'
@@ -30,19 +31,7 @@ export default class WebtoonsController {
    */
   async index(ctx: HttpContext) {
     const { response } = ctx
-    const signedIn = await hasValidSession(ctx)
-    const webtoons = await Webtoon.query()
-      .apply((scopes) => scopes.active())
-      .preload('genres', orderGenres)
-      .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
-      .if(signedIn, (query) => query.preload('links', orderLinks))
-      .orderBy('title', 'asc')
-    // Resumes reserves a la fiche : la moitie du poids de la liste.
-    return response.ok(
-      webtoons.map((webtoon) =>
-        webtoon.serialize({ fields: { omit: ['descriptionFr', 'descriptionEn'] } })
-      )
-    )
+    return response.ok(await listWebtoons({ titles: true, links: await hasValidSession(ctx) }))
   }
 
   async show(ctx: HttpContext) {
