@@ -6,7 +6,7 @@
 
 **Suivez, organisez et gérez votre lecture de webtoons.**
 
-[![Version](https://img.shields.io/badge/version-0.6.0-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.6.1-blue?style=flat-square)](CHANGELOG.md)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green?style=flat-square)](LICENSE)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4.x-00DC82?style=flat-square&logo=nuxt.js)](https://nuxt.com)
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-7.x-5A45FF?style=flat-square)](https://adonisjs.com)
@@ -48,6 +48,8 @@
 ---
 
 ## 🛠️ Stack technique
+
+![Architecture : le navigateur parle à Nuxt et au proxy Nitro sur Vercel, qui relaie vers AdonisJS et PostgreSQL sur alwaysdata](docs/schemas/architecture.excalidraw.svg)
 
 | Couche | Technologie |
 |---|---|
@@ -239,6 +241,7 @@ le-fil-des-chapitres/
 - [Cahier des charges](CAHIER_DES_CHARGES.md) : spécifications complètes, schéma de base et endpoints de l'API
 - [Roadmap](roadmap.md) : détail des étapes, idées et décisions
 - [Changelog](CHANGELOG.md) : contenu de chaque version
+- [Schémas](docs/schemas/README.md) : architecture, base, déploiement, relevé, sécurité, branches
 - [Déploiement](docs/DEPLOIEMENT.md) : hébergement alwaysdata et Vercel, pas à pas
 - [Sécurité](docs/SECURITE.md) : socle de sécurité et rotation des secrets
 - [Incident](docs/INCIDENT.md) : que faire si un hébergeur est piraté
