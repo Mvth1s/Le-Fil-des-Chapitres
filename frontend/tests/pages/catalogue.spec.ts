@@ -14,7 +14,6 @@ const WEBTOON: Webtoon = {
   description: null,
   coverUrl: null,
   chaptersTotal: 200,
-  link: null,
   publicationStatus: 'ongoing',
   releaseDay: null,
   releaseFrequency: null,
@@ -28,11 +27,11 @@ const WEBTOON_2: Webtoon = {
   id: 'webtoon-2',
   title: 'True Beauty',
   author: 'Yaongyi',
-  genres: [{ id: 'genre-romance', name: 'Romance', slug: 'romance' }],
+  genres: [{ id: 'genre-romance', name: 'Romance', slug: 'romance', kind: 'genre' }],
 }
 const WEBTOON_1_ACTION: Webtoon = {
   ...WEBTOON,
-  genres: [{ id: 'genre-action', name: 'Action', slug: 'action' }],
+  genres: [{ id: 'genre-action', name: 'Action', slug: 'action', kind: 'genre' }],
 }
 
 // Donnees renvoyees par useFetch, modifiables par test (vi.hoisted : la
@@ -77,7 +76,7 @@ describe('page catalogue : recherche et ?q=', () => {
   it('le libelle du champ mentionne les titres alternatifs', async () => {
     const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
     expect(wrapper.get('label[for="catalogue-search"]').text()).toBe(
-      'Rechercher par titre, titre alternatif ou auteur'
+      'Rechercher par titre, titre alternatif, auteur ou artiste'
     )
   })
 

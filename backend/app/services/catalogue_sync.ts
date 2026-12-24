@@ -1,0 +1,409 @@
+import { setTimeout as sleep } from 'node:timers/promises'
+import db from '@adonisjs/lucid/services/db'
+import type { OriginCountry } from '#models/webtoon'
+
+/*
+| Complete les fiches a partir de MangaUpdates et MangaDex (commande
+| webtoons:sync, lancee chaque nuit par .github/workflows/update-catalogue.yml).
+|
+| Une fiche est suivie si sa description contient une ligne
+| "Source : https://www.mangaupdates.com/series/<id>/..." ou
+| "Source : https://mangadex.org/title/<uuid>".
+|
+| - Au premier passage seulement : artiste, pays, annee de debut (champs
+|   vides) et genres (ajoutes, jamais retires). Ensuite les corrections
+|   faites a la main ne sont plus touchees.
+| - A chaque passage : dernier chapitre connu en FR (MangaDex) et en EN (le
+|   plus haut des deux sites). Jamais en baisse : une source en retard ou
+|   une saisie manuelle plus recente ne fait pas reculer le compteur.
+|
+| Une fiche terminee n'est relue que tous les 30 jours.
+*/
+
+const MANGAUPDATES = /Source : https:\/\/www\.mangaupdates\.com\/series\/([0-9a-z]{1,12})\b/
+const MANGADEX =
+  /Source : https:\/\/mangadex\.org\/title\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/
+const USER_AGENT = 'LeFilDesChapitres/1.0 (+https://github.com/Mvth1s/Le-Fil-des-Chapitres)'
+// MangaDex accepte 5 requetes par seconde, MangaUpdates demande un rythme
+// raisonnable sans donner de chiffre.
+const MANGADEX_DELAY_MS = 250
+const MANGAUPDATES_DELAY_MS = 1000
+const FINISHED_REFRESH_DAYS = 30
+const MAX_CHAPTER = 10_000
+// Une categorie MangaUpdates est ouverte au vote : un seul avis ne suffit pas.
+const MIN_CATEGORY_VOTES = 2
+
+export type FetchJson = (url: string) => Promise<any>
+
+/** Noms de genres, categories et tags des deux sites, en minuscules, vers nos slugs. */
+const GENRE_SLUGS: Record<string, string> = {
+  'action': 'action',
+  'adventure': 'aventure',
+  'martial arts': 'arts-martiaux',
+  'comedy': 'comedie',
+  'crime': 'crime',
+  'drama': 'drame',
+  'fantasy': 'fantasy',
+  'historical': 'historique',
+  'horror': 'horreur',
+  'isekai': 'isekai',
+  'transported to another world': 'isekai',
+  'reincarnated in another world': 'isekai',
+  'mecha': 'mecha',
+  'mystery': 'mystere',
+  'psychological': 'psychologique',
+  'romance': 'romance',
+  'sci-fi': 'science-fiction',
+  'slice of life': 'tranche-de-vie',
+  'sports': 'sports',
+  'superhero': 'super-heros',
+  'supernatural': 'surnaturel',
+  'thriller': 'thriller',
+  'tragedy': 'tragedie',
+  'yaoi': 'boys-love',
+  'shounen ai': 'boys-love',
+  "boys' love": 'boys-love',
+  'yuri': 'girls-love',
+  'shoujo ai': 'girls-love',
+  "girls' love": 'girls-love',
+  'shounen': 'shonen',
+  'seinen': 'seinen',
+  'shoujo': 'shojo',
+  'josei': 'josei',
+  'ecchi': 'ecchi',
+  'mature': 'mature',
+  'adult': 'mature',
+  'academy': 'academie',
+  'magic school': 'academie',
+  'animals': 'animaux',
+  'pet/s': 'animaux',
+  'assassin/s': 'assassins',
+  'hunter/s': 'chasseurs',
+  'monster hunter/s': 'chasseurs',
+  'cooking': 'cuisine',
+  'chef/s': 'cuisine',
+  'cultivation': 'cultivation',
+  'delinquents': 'delinquants',
+  'delinquent/s': 'delinquants',
+  'demons': 'demons',
+  'demon/s': 'demons',
+  'demon lord/king': 'demons',
+  'god/s': 'dieux',
+  'goddess/es': 'dieux',
+  'dungeon/s': 'donjons',
+  'dragon/s': 'dragons',
+  'aliens': 'extraterrestres',
+  'alien/s': 'extraterrestres',
+  'ghosts': 'fantomes',
+  'ghost/s': 'fantomes',
+  'gender bender': 'gender-bender',
+  'genderswap': 'gender-bender',
+  'harem': 'harem',
+  'reverse harem': 'harem-inverse',
+  'video games': 'jeux-video',
+  'game world': 'jeux-video',
+  'game elements': 'jeux-video',
+  'mafia': 'mafia',
+  'mafia/mobster': 'mafia',
+  'gangster/s': 'mafia',
+  'magic': 'magie',
+  'medical': 'medical',
+  'doctor/s': 'medical',
+  'military': 'militaire',
+  'soldier/s': 'militaire',
+  'monsters': 'monstres',
+  'monster/s': 'monstres',
+  'murim': 'murim',
+  'music': 'musique',
+  'necromancer/s': 'necromancie',
+  'nobility/aristocracy': 'noblesse',
+  'post-apocalyptic': 'post-apocalyptique',
+  'apocalypse': 'post-apocalyptique',
+  'virtual reality': 'realite-virtuelle',
+  'time rewind': 'regression',
+  'regression': 'regression',
+  'reincarnation': 'reincarnation',
+  'survival': 'survie',
+  'system': 'systeme',
+  'level system': 'systeme',
+  'tower climbing': 'tour',
+  'tower/s': 'tour',
+  'vampires': 'vampires',
+  'vampire/s': 'vampires',
+  'revenge': 'vengeance',
+  'office workers': 'vie-de-bureau',
+  'office worker/s': 'vie-de-bureau',
+  'school life': 'vie-scolaire',
+  'villainess': 'vilaine',
+  'time travel': 'voyage-dans-le-temps',
+  'wuxia': 'wuxia',
+  'zombies': 'zombies',
+  'zombie/s': 'zombies',
+}
+
+const COUNTRY_BY_TYPE: Record<string, OriginCountry> = { Manhwa: 'KR', Manhua: 'CN', Manga: 'JP' }
+const COUNTRY_BY_LANGUAGE: Record<string, OriginCountry> = {
+  'ko': 'KR',
+  'zh': 'CN',
+  'zh-hk': 'CN',
+  'ja': 'JP',
+}
+
+export interface SourceDetails {
+  artist: string | null
+  country: OriginCountry | null
+  year: string | null
+  genreSlugs: string[]
+}
+
+export async function fetchJson(url: string) {
+  const response = await fetch(url, {
+    headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.json()
+}
+
+/** "AAAA" ou null : l'annee est un texte libre sur MangaUpdates. */
+function toYear(value: unknown) {
+  return /^(19|20)\d{2}$/.test(String(value)) ? String(value) : null
+}
+
+/** Noms joints, sans depasser la colonne : on retire des noms entiers. */
+function joinNames(names: string[]) {
+  const unique = [...new Set(names.filter(Boolean))]
+  while (unique.join(', ').length > 255) unique.pop()
+  return unique.join(', ') || null
+}
+
+function toChapter(value: unknown) {
+  const chapter = Math.floor(Number(value))
+  return chapter >= 1 && chapter <= MAX_CHAPTER ? chapter : null
+}
+
+function highest(values: (number | null)[]) {
+  return values.reduce((max, value) => (value !== null && value > (max ?? 0) ? value : max), null)
+}
+
+export function detailsFromMangaUpdates(series: any): SourceDetails {
+  const labels: string[] = [
+    ...(series.genres ?? []).map((row: any) => row.genre),
+    ...(series.categories ?? [])
+      .filter((row: any) => row.votes >= MIN_CATEGORY_VOTES)
+      .map((row: any) => row.category),
+  ]
+  return {
+    artist: joinNames(
+      (series.authors ?? []).filter((row: any) => row.type === 'Artist').map((row: any) => row.name)
+    ),
+    country: COUNTRY_BY_TYPE[series.type] ?? null,
+    year: toYear(series.year),
+    genreSlugs: toSlugs(labels),
+  }
+}
+
+export function detailsFromMangaDex(manga: any): SourceDetails {
+  return {
+    artist: joinNames(
+      (manga.relationships ?? [])
+        .filter((row: any) => row.type === 'artist')
+        .map((row: any) => row.attributes?.name)
+    ),
+    country: COUNTRY_BY_LANGUAGE[manga.attributes.originalLanguage] ?? null,
+    year: toYear(manga.attributes.year),
+    genreSlugs: toSlugs([
+      ...(manga.attributes.tags ?? []).map((tag: any) => tag.attributes.name.en),
+      manga.attributes.publicationDemographic ?? '',
+    ]),
+  }
+}
+
+function toSlugs(labels: string[]) {
+  const slugs = labels.map((label) => GENRE_SLUGS[label.toLowerCase()]).filter(Boolean)
+  return [...new Set(slugs)]
+}
+
+/** Dernier chapitre publie sur MangaDex dans une langue, ou null. */
+export function latestFromAggregate(aggregate: any): number | null {
+  // volumes et chapters valent [] (et non {}) quand ils sont vides.
+  const chapters = Object.values<any>(aggregate.volumes ?? {}).flatMap((volume) =>
+    Object.values<any>(volume.chapters ?? {}).map((chapter) => toChapter(chapter.chapter))
+  )
+  return highest(chapters)
+}
+
+interface Row {
+  id: string
+  title: string
+  description: string
+  latest_chapter_fr: number | null
+  latest_chapter_en: number | null
+  synced_at: Date | null
+}
+
+/**
+ * Lit la fiche sur les deux sites. Chacun mene a l'autre par l'identifiant
+ * MangaUpdates que MangaDex indique : seule une correspondance exacte est
+ * retenue, jamais un titre ressemblant.
+ */
+async function readSources(row: Row, get: FetchJson) {
+  let muId = row.description.match(MANGAUPDATES)?.[1] ?? null
+  const mdId = row.description.match(MANGADEX)?.[1]
+  let manga: any = null
+
+  if (!muId && mdId) {
+    const { data } = await get(`https://api.mangadex.org/manga/${mdId}?includes[]=artist`)
+    manga = data
+    // 7 caracteres : les anciens identifiants, plus courts, ne servent plus.
+    const linked = String(data.attributes.links?.mu ?? '')
+    if (/^[0-9a-z]{7}$/.test(linked)) muId = linked
+  }
+  // Identifiant d'adresse en base 36, identifiant d'API en base 10.
+  const series = muId
+    ? await get(`https://api.mangaupdates.com/v1/series/${Number.parseInt(muId, 36)}`)
+    : null
+  if (series && !manga) {
+    const query = new URLSearchParams({ title: series.title, limit: '10' })
+    query.append('includes[]', 'artist')
+    for (const rating of ['safe', 'suggestive', 'erotica']) query.append('contentRating[]', rating)
+    const { data: results = [] } = await get(`https://api.mangadex.org/manga?${query}`)
+    manga = results.find((item: any) => item.attributes.links?.mu === muId) ?? null
+  }
+
+  const latest = async (language: string) => {
+    if (!manga) return null
+    const url = `https://api.mangadex.org/manga/${manga.id}/aggregate?translatedLanguage[]=${language}`
+    return latestFromAggregate(await get(url))
+  }
+
+  return {
+    details: mergeDetails([
+      ...(series ? [detailsFromMangaUpdates(series)] : []),
+      ...(manga ? [detailsFromMangaDex(manga)] : []),
+    ]),
+    fr: await latest('fr'),
+    en: highest([toChapter(series?.latest_chapter), await latest('en')]),
+  }
+}
+
+/** Premiere valeur connue de chaque champ, union des genres. */
+function mergeDetails(sources: SourceDetails[]): SourceDetails {
+  const first = <T>(pick: (source: SourceDetails) => T | null) =>
+    sources.map(pick).find((value) => value !== null) ?? null
+  return {
+    artist: first((source) => source.artist),
+    country: first((source) => source.country),
+    year: first((source) => source.year),
+    genreSlugs: [...new Set(sources.flatMap((source) => source.genreSlugs))],
+  }
+}
+
+export interface SyncReport {
+  checked: number
+  completed: number
+  newChapters: number
+  failed: number
+}
+
+export async function syncCatalogue(options: {
+  dryRun?: boolean
+  /** Requetes sans attente, pour les tests. */
+  noDelay?: boolean
+  get?: FetchJson
+  log?: (line: string) => void
+}): Promise<SyncReport> {
+  const { dryRun = false, noDelay = false, get = fetchJson, log = () => {} } = options
+  const politeGet: FetchJson = async (url) => {
+    if (!noDelay) {
+      const isMangaDex = url.startsWith('https://api.mangadex.org/')
+      await sleep(isMangaDex ? MANGADEX_DELAY_MS : MANGAUPDATES_DELAY_MS)
+    }
+    return get(url)
+  }
+
+  const staleBefore = new Date(Date.now() - FINISHED_REFRESH_DAYS * 24 * 3600 * 1000)
+  const rows: Row[] = await db
+    .from('webtoons')
+    .whereNull('deleted_at')
+    .whereRaw("description ~ 'Source : https://(www\\.mangaupdates\\.com|mangadex\\.org)/'")
+    .where((query) =>
+      query
+        .whereNot('publication_status', 'finished')
+        .orWhereNull('synced_at')
+        .orWhere('synced_at', '<', staleBefore)
+    )
+    .orderBy('title', 'asc')
+    .select('id', 'title', 'description')
+    .select('latest_chapter_fr', 'latest_chapter_en', 'synced_at')
+
+  const report: SyncReport = { checked: 0, completed: 0, newChapters: 0, failed: 0 }
+  for (const row of rows) {
+    if (!MANGAUPDATES.test(row.description) && !MANGADEX.test(row.description)) continue
+    try {
+      const { details, fr, en } = await readSources(row, politeGet)
+      const first = row.synced_at === null
+      const isNewer = (found: number | null, known: number | null) =>
+        found !== null && found > (known ?? 0)
+      const newer = isNewer(fr, row.latest_chapter_fr) || isNewer(en, row.latest_chapter_en)
+
+      if (!dryRun) await save(row.id, first ? details : null, fr, en)
+      report.checked++
+      if (first) report.completed++
+      if (newer) report.newChapters++
+      if (first || newer) {
+        log(`${row.title} : FR ${fr ?? '-'}, EN ${en ?? '-'}${first ? ', fiche completee' : ''}`)
+      }
+    } catch (error) {
+      // Une fiche en echec n'arrete pas les autres : reprise au passage suivant.
+      report.failed++
+      log(`${row.title} : echec (${error instanceof Error ? error.message : 'erreur inconnue'})`)
+    }
+  }
+  return report
+}
+
+/**
+ * Ecrit sans passer par le modele : updated_at garde la date de la derniere
+ * modification humaine. COALESCE et GREATEST s'appliquent aux valeurs lues au
+ * moment de l'ecriture : une saisie faite pendant la synchronisation gagne.
+ */
+async function save(
+  id: string,
+  details: SourceDetails | null,
+  fr: number | null,
+  en: number | null
+) {
+  await db.transaction(async (trx) => {
+    await trx.rawQuery(
+      `UPDATE webtoons SET
+         latest_chapter_fr = GREATEST(latest_chapter_fr, ?::int),
+         latest_chapter_en = GREATEST(latest_chapter_en, ?::int),
+         artist = COALESCE(artist, ?::text),
+         origin_country = COALESCE(origin_country, ?::text),
+         -- Une fin deja saisie avant cette annee : on ne cree pas d'incoherence.
+         release_start = COALESCE(release_start,
+           CASE WHEN release_end IS NULL OR left(release_end, 4) >= ?::text THEN ?::text END),
+         synced_at = now()
+       WHERE id = ?`,
+      // Le type de rawQuery refuse null, accepte pourtant par PostgreSQL.
+      [
+        fr,
+        en,
+        details?.artist ?? null,
+        details?.country ?? null,
+        details?.year ?? null,
+        details?.year ?? null,
+        id,
+      ] as any[]
+    )
+    if (details && details.genreSlugs.length > 0) {
+      await trx.rawQuery(
+        `INSERT INTO webtoon_genres (webtoon_id, genre_id)
+         SELECT ?, id FROM genres WHERE slug = ANY(?::text[])
+         ON CONFLICT DO NOTHING`,
+        [id, details.genreSlugs]
+      )
+    }
+  })
+}

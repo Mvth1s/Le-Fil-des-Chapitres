@@ -1,6 +1,7 @@
 import vine from '@vinejs/vine'
 import { IMPORT_MAX_CHAPTERS } from '#validators/import_data'
-import { HTTP_URL, HTTPS_URL } from '#validators/url_options'
+import { HTTPS_URL } from '#validators/url_options'
+import { webtoonDetailsRules } from '#validators/webtoon_details_rules'
 import { releaseScheduleRules } from '#validators/release_schedule_rules'
 import { alternativeTitlesRule, isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 
@@ -35,7 +36,7 @@ export const createWebtoonValidator = vine.compile(
     description: vine.string().trim().optional(),
     coverUrl: vine.string().trim().maxLength(500).url(HTTPS_URL).optional(),
     chaptersTotal: vine.number().positive().withoutDecimals().max(IMPORT_MAX_CHAPTERS).optional(),
-    link: vine.string().trim().maxLength(500).url(HTTP_URL).optional(),
+    ...webtoonDetailsRules(IMPORT_MAX_CHAPTERS),
     genreIds: vine.array(vine.string().uuid()).optional(),
     alternativeTitles: alternativeTitlesRule,
     ...releaseScheduleRules,

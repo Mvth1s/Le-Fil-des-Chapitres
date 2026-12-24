@@ -15,7 +15,6 @@ function makeWebtoon(n: number, createdAt = '2026-01-01T00:00:00.000Z'): Webtoon
     description: null,
     coverUrl: null,
     chaptersTotal: 13,
-    link: null,
     publicationStatus: 'ongoing',
     releaseDay: null,
     releaseFrequency: null,

@@ -82,7 +82,12 @@ tags par nom.
 | `author` | chaîne | oui | 1 à 255 caractères. |
 | `description` | chaîne ou `null` | non | 10 000 caractères au plus. |
 | `coverUrl` | chaîne ou `null` | non | URL `https://` (500 caractères au plus), ou chemin d'une couverture envoyée `/api/covers/<uuid>.webp`. Voir 1.1. |
-| `link` | chaîne ou `null` | non | URL `http://` ou `https://`, 500 caractères au plus. |
+| `links` | tableau | non | `[{ "url", "language" }]`, 10 au plus, le premier est le lien principal ; `language` parmi `fr`, `en`, `ko`, `ja`, `zh`, `other`. |
+| `link` | chaîne ou `null` | non | Exports antérieurs à la 0.4.0 : un seul lien. Lu à l'import si `links` est absent (langue `other`), plus jamais écrit. |
+| `artist` | chaîne ou `null` | non | 255 caractères au plus. |
+| `originCountry` | chaîne ou `null` | non | `KR`, `CN`, `JP`, `TW`, `TH`, `ID`, `VN`, `FR`, `BE`, `ES`, `IT`, `GB`, `US` ou `CA`. |
+| `releaseStart`, `releaseEnd` | chaîne ou `null` | non | `AAAA`, `AAAA-MM` ou `AAAA-MM-JJ` ; la fin ne précède pas le début. |
+| `latestChapterFr`, `latestChapterEn` | entier ou `null` | non | De 1 à 1 000 000. |
 | `chaptersTotal` | entier ou `null` | non | De 1 à 1 000 000. |
 | `genres` | tableau de chaînes | non | Slugs des genres (`action`, `romance`, `tranche-de-vie`...), 50 au plus. |
 | `alternativeTitles` | tableau | non | `[{ "title", "language" }]`, 20 au plus ; `language` parmi `fr`, `en`, `ko`, `ja`, `other`. |
@@ -120,7 +125,13 @@ Indenté ici pour la lecture.
         "author": "2sung",
         "description": null,
         "coverUrl": null,
-        "link": null,
+        "links": [],
+        "artist": null,
+        "originCountry": "KR",
+        "releaseStart": "2021",
+        "releaseEnd": null,
+        "latestChapterFr": null,
+        "latestChapterEn": null,
         "chaptersTotal": 75,
         "genres": ["comedie", "drame", "sports"],
         "alternativeTitles": [{ "title": "가비지타임", "language": "ko" }],

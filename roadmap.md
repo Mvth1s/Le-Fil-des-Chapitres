@@ -151,7 +151,7 @@ Recette en ligne, à cocher une par une :
 - [x] Le frontend demande le Basic Auth ; de mauvais identifiants renvoient 401.
 - [x] `curl` direct sur le backend `/api/webtoons` sans `X-Api-Key` renvoie 401.
 - [x] `GET /health` répond 200, sans aucune information sensible dans le corps.
-- [ ] Les 14 genres et l'utilisateur unique existent en base (requête avec `_ro`).
+- [ ] Les genres et l'utilisateur unique existent en base (requête avec `_ro`).
 - [ ] Parcours complet en ligne : créer un webtoon, l'ajouter à la liste, +1 chapitre,
   voir la statistique bouger.
 - [ ] Le backend tourne bien avec `_app` (variables d'environnement du site alwaysdata).
@@ -839,9 +839,12 @@ de langue à l'affichage. Aujourd'hui, une seule description par webtoon : 41 en
 - À décider : table de traductions ou colonnes par langue ; source des textes français
   manquants (manga-scantrad, site de lecture principal de Mvth1s, ou rédaction à la main).
 
-**Plusieurs liens de lecture par webtoon.** Une table `webtoon_links` (webtoon, adresse, langue,
-nom du site, lien principal) à la place du seul champ `link`, qui serait repris comme premier
-lien.
+**Fait le 24/12/2026 (0.4.0).** Plusieurs liens de lecture par webtoon (`webtoon_links`), artiste,
+pays, dates, genres étendus et classés, dernier chapitre connu en FR et en EN avec relevé chaque
+nuit (`webtoons:sync`). Suivi FR et EN : une seule progression, le chapitre 50 est le même dans les
+deux langues ; seul le dernier chapitre disponible est séparé.
+- Reste à faire : supprimer la colonne `webtoons.link`, gardée pour un retour arrière.
+- Dates de fin : aucune des sources ne les donne, à saisir à la main.
 
 **Sources multiples pour le catalogue.** Souhait de Mvth1s : lire surtout en français
 (manga-scantrad), parfois en anglais, et ne dépendre d'aucun site en particulier. Demande
@@ -853,13 +856,8 @@ d'origine : importer tous les webtoons français de manga-scantrad.
 - Piste proposée, à valider : une table des sites (nom, langue, domaine) reliée à
   `webtoon_links`, pour corriger un changement de domaine en un seul endroit.
 
-**Mise à jour automatique du nombre de chapitres parus.** Tâche planifiée qui relève le dernier
-chapitre de chaque série en cours.
-- Stocker cette valeur à part (par exemple `latest_chapter`) : `chapters_total` sert à marquer
-  une série terminée.
-- Commencer par les API de MangaDex et MangaUpdates, plus stables qu'une lecture de pages. Le
-  dernier chapitre de MangaUpdates est incomplet : le 24/12/2026, il était inférieur au
-  chapitre déjà lu pour des dizaines de séries.
+**Sources de chapitres supplémentaires.** Le relevé de nuit couvre MangaDex et MangaUpdates. Le
+français y est incomplet : le 24/12/2026, 92 séries sur les 270 suivies ont un chapitre français sur MangaDex.
 - Lecture des pages de manga-scantrad : à étudier seulement si les API ne suffisent pas, après
   lecture de ses conditions et de son `robots.txt`, sans contourner de protection anti-robot.
 - WEBTOON officiel (vérifié le 24/12/2026) : possible par le flux RSS que le site propose sur

@@ -14,7 +14,6 @@ const WEBTOON: Webtoon = {
   description: null,
   coverUrl: null,
   chaptersTotal: 10,
-  link: null,
   publicationStatus: 'ongoing',
   releaseDay: null,
   releaseFrequency: null,
@@ -365,12 +364,40 @@ describe('fiche : visiteur sans session', () => {
     const wrapper = await mountSuspended(DetailPage, { route: '/catalogue/webtoon-1' })
 
     expect(wrapper.text()).toContain('Solo Leveling')
-    expect(wrapper.text()).toContain('Connecte-toi pour ouvrir le lien de lecture')
+    expect(wrapper.text()).toContain('Connecte-toi pour ouvrir les liens de lecture')
     expect(wrapper.text()).not.toContain('Ajouter à ma liste')
     expect(wrapper.text()).not.toContain('Modifier')
     const login = wrapper.findAll('a').find((link) => link.text() === 'Se connecter')
     expect(decodeURIComponent(login!.attributes('href')!)).toBe(
       '/connexion?redirect=/catalogue/webtoon-1'
     )
+  })
+})
+
+describe('page detail : informations et liens', () => {
+  it('affiche les informations connues et les liens dans l ordre', async () => {
+    state.webtoon = {
+      ...WEBTOON,
+      artist: 'Dessinateur',
+      originCountry: 'KR',
+      releaseStart: '2019',
+      latestChapterFr: 30,
+      latestChapterEn: null,
+      links: [
+        { url: 'https://www.a.test/vf', language: 'fr' },
+        { url: 'https://b.test/en', language: 'en' },
+      ],
+    }
+    const wrapper = await mountPage()
+    expect(wrapper.findAll('.detail__facts > div').map((item) => item.text())).toEqual([
+      'ArtisteDessinateur',
+      'PaysCorée du Sud',
+      'PublicationDepuis 2019',
+      'Dernier chapitre en français30',
+    ])
+    expect(wrapper.findAll('.detail__links a').map((item) => item.text())).toEqual([
+      'a.test (Français)',
+      'b.test (Anglais)',
+    ])
   })
 })

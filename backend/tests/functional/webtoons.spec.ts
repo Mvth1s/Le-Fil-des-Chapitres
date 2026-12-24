@@ -32,13 +32,14 @@ test.group('Webtoons API', () => {
 })
 
 test.group('Webtoons API - protocoles des URL', () => {
-  for (const field of ['link', 'coverUrl']) {
+  for (const field of ['links', 'coverUrl']) {
+    const value = (url: string) => (field === 'links' ? [{ url, language: 'fr' }] : url)
     for (const url of UNSAFE_URLS) {
       test(`POST /api/webtoons refuse ${field} = ${url}`, async ({ client }) => {
         const response = await client
           .post('/api/webtoons')
           .loginAs(await testUser())
-          .json({ title: `Test protocole ${field} ${url}`, author: 'Test', [field]: url })
+          .json({ title: `Test protocole ${field} ${url}`, author: 'Test', [field]: value(url) })
 
         response.assertStatus(422)
       })
@@ -50,7 +51,7 @@ test.group('Webtoons API - protocoles des URL', () => {
         const response = await client
           .put(`/api/webtoons/${webtoon.id}`)
           .loginAs(await testUser())
-          .json({ title: webtoon.title, author: 'Test', [field]: 'javascript:alert(1)' })
+          .json({ title: webtoon.title, author: 'Test', [field]: value('javascript:alert(1)') })
 
         response.assertStatus(422)
       } finally {
@@ -66,7 +67,7 @@ test.group('Webtoons API - protocoles des URL', () => {
       .json({
         title: 'Test protocole https',
         author: 'Test',
-        link: 'https://example.com/webtoon',
+        links: [{ url: 'https://example.com/webtoon', language: 'fr' }],
         coverUrl: 'https://example.com/cover.jpg',
       })
     try {
@@ -121,9 +122,18 @@ test.group('Webtoons API - protocoles des URL', () => {
       description: 'Texte',
       coverUrl: 'https://example.com/c.jpg',
       chaptersTotal: 12,
-      link: 'https://example.com',
+      artist: 'Dessin',
+      originCountry: 'KR',
+      releaseStart: '2020',
     })
-    const cleared = { description: null, coverUrl: null, chaptersTotal: null, link: null }
+    const cleared = {
+      description: null,
+      coverUrl: null,
+      chaptersTotal: null,
+      artist: null,
+      originCountry: null,
+      releaseStart: null,
+    }
     try {
       const response = await client
         .put(`/api/webtoons/${webtoon.id}`)
@@ -132,20 +142,19 @@ test.group('Webtoons API - protocoles des URL', () => {
 
       response.assertStatus(200)
       const fresh = await Webtoon.findOrFail(webtoon.id)
-      const { description, coverUrl, chaptersTotal, link } = fresh
-      assert.deepEqual({ description, coverUrl, chaptersTotal, link }, cleared)
+      assert.containSubset(fresh.serialize(), cleared)
     } finally {
       await webtoon.delete()
     }
   })
 
-  test('POST /api/webtoons accepte un link en http', async ({ client }) => {
+  test('POST /api/webtoons accepte un lien en http', async ({ client }) => {
     const title = 'Test link http POST'
     try {
       const response = await client
         .post('/api/webtoons')
         .loginAs(await testUser())
-        .json({ title, author: 'Test', link: 'http://example.com/w' })
+        .json({ title, author: 'Test', links: [{ url: 'http://example.com/w', language: 'fr' }] })
 
       response.assertStatus(201)
     } finally {
@@ -153,13 +162,17 @@ test.group('Webtoons API - protocoles des URL', () => {
     }
   })
 
-  test('PUT /api/webtoons/:id accepte un link en http', async ({ client }) => {
+  test('PUT /api/webtoons/:id accepte un lien en http', async ({ client }) => {
     const webtoon = await Webtoon.create({ title: 'Test link http PUT', author: 'Test' })
     try {
       const response = await client
         .put(`/api/webtoons/${webtoon.id}`)
         .loginAs(await testUser())
-        .json({ title: webtoon.title, author: 'Test', link: 'http://example.com/w' })
+        .json({
+          title: webtoon.title,
+          author: 'Test',
+          links: [{ url: 'http://example.com/w', language: 'fr' }],
+        })
 
       response.assertStatus(200)
     } finally {
@@ -190,4 +203,66 @@ test.group('Webtoons API - protocoles des URL', () => {
       await webtoon.delete()
     }
   })
+})
+
+test.group('Webtoons API - informations et liens', (group) => {
+  group.each.teardown(async () => {
+    await Webtoon.query().where('title', 'Test informations').delete()
+  })
+
+  const details = {
+    artist: 'Dessinatrice',
+    originCountry: 'KR',
+    releaseStart: '2020-05',
+    releaseEnd: '2020',
+    latestChapterFr: 12,
+    latestChapterEn: 20,
+    links: [
+      { url: 'https://example.com/vf', language: 'fr' },
+      { url: 'https://example.com/en', language: 'en' },
+    ],
+  }
+
+  test('creation puis modification : ordre des liens et champs absents conserves', async ({
+    client,
+    assert,
+  }) => {
+    const user = await testUser()
+    const created = await client
+      .post('/api/webtoons')
+      .loginAs(user)
+      .json({ title: 'Test informations', author: 'Test', ...details })
+    created.assertStatus(201)
+    assert.containSubset(created.body(), details)
+
+    const base = { title: 'Test informations', author: 'Test' }
+    const url = `/api/webtoons/${created.body().id}`
+    const untouched = await client.put(url).loginAs(user).json(base)
+    untouched.assertStatus(200)
+    assert.deepEqual(untouched.body().links, details.links)
+
+    const reversed = [...details.links].reverse()
+    const updated = await client
+      .put(url)
+      .loginAs(user)
+      .json({ ...base, links: reversed })
+    assert.deepEqual(updated.body().links, reversed)
+  })
+
+  for (const [name, fields] of Object.entries({
+    'date impossible': { releaseStart: '2021-02-30' },
+    'fin avant le debut': { releaseStart: '2021-06', releaseEnd: '2021-05' },
+    'pays inconnu': { originCountry: 'XX' },
+    'chapitre nul': { latestChapterFr: 0 },
+    'lien en double': { links: [details.links[0], details.links[0]] },
+    'langue de lien inconnue': { links: [{ url: 'https://example.com', language: 'xx' }] },
+  })) {
+    test(`refuse : ${name}`, async ({ client }) => {
+      const response = await client
+        .post('/api/webtoons')
+        .loginAs(await testUser())
+        .json({ title: 'Test informations', author: 'Test', ...fields })
+      response.assertStatus(422)
+    })
+  }
 })

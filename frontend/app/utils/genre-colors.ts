@@ -17,26 +17,35 @@ export const GENRE_TONE_COLORS: Record<GenreTone, TagColors> = {
   neutral: { bg: 'var(--color-bg-sunken)', fg: 'var(--color-text)' },
 }
 
-// Les 14 genres du referentiel (backend genre_seeder.ts), indexes par nom.
-// Science-Fiction, Isekai, Sports et Historique sont absents du UI kit.
+// Les genres du referentiel (backend genre_seeder.ts), indexes par nom. Themes
+// et public gardent le ton neutre : la couleur distingue les genres.
 export const GENRE_TONES: Record<string, GenreTone> = {
   'Action': 'sage',
   'Comédie': 'sage',
   'Sports': 'sage',
   'Historique': 'sage',
+  'Arts martiaux': 'sage',
+  'Aventure': 'sage',
+  'Super-héros': 'sage',
   'Romance': 'rose',
   'Horreur': 'rose',
   'Isekai': 'rose',
+  "Boys' Love": 'rose',
+  "Girls' Love": 'rose',
   'Fantasy': 'beige',
   'Drame': 'beige',
   'Tranche de vie': 'beige',
+  'Tragédie': 'beige',
   'Thriller': 'blue',
   'Mystère': 'blue',
   'Surnaturel': 'blue',
   'Science-Fiction': 'blue',
+  'Crime': 'blue',
+  'Mecha': 'blue',
+  'Psychologique': 'blue',
 }
 
-// Repli neutre pour tout genre inconnu (genre ajoute plus tard, faute de frappe).
+// Repli neutre : themes, public et genre inconnu.
 export function genreColors(name: string): TagColors {
   return GENRE_TONE_COLORS[GENRE_TONES[name] ?? 'neutral']
 }

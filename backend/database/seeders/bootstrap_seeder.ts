@@ -13,7 +13,7 @@ import { ensureGenres } from '#database/seeders/genre_seeder'
  * - l'utilisateur unique n'est cree que si la table "users" est vide, avec
  *   le role admin (roadmap etape 25) ; un utilisateur existant n'est
  *   jamais modifie (mot de passe et role compris) ;
- * - les 14 genres passent par ensureGenres() (updateOrCreateMany).
+ * - les genres passent par ensureGenres() (updateOrCreateMany).
  *
  * Limite a la production : ignore par "node ace db:seed" en dev et en
  * test, ou user_seeder.ts cree deja l'utilisateur local.

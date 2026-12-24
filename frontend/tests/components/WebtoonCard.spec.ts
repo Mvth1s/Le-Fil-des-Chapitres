@@ -9,6 +9,7 @@ const GENRES = ['Action', 'Romance', 'Drame'].map((name, i) => ({
   id: `genre-${String(i)}`,
   name,
   slug: name.toLowerCase(),
+  kind: 'genre' as const,
 }))
 
 function makeWebtoon(overrides: Partial<Webtoon> = {}): Webtoon {
@@ -19,7 +20,6 @@ function makeWebtoon(overrides: Partial<Webtoon> = {}): Webtoon {
     description: null,
     coverUrl: null,
     chaptersTotal: 50,
-    link: null,
     publicationStatus: 'ongoing',
     releaseDay: null,
     releaseFrequency: null,

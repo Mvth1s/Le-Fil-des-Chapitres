@@ -127,7 +127,12 @@ test('visiteur : catalogue et fiche lisibles, sans lien de lecture ni action', a
   const title = `E2E visiteur ${String(Date.now())}`
   const link = 'https://example.com/lire-e2e'
   const created = await admin.post('/api/webtoons', {
-    data: { title, author: 'Auteur E2E', publicationStatus: 'ongoing', link },
+    data: {
+      title,
+      author: 'Auteur E2E',
+      publicationStatus: 'ongoing',
+      links: [{ url: link, language: 'fr' }],
+    },
   })
   const { id } = (await created.json()) as { id: string }
   try {

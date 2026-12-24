@@ -31,7 +31,6 @@ function makeEntry(
       description: null,
       coverUrl: null,
       chaptersTotal,
-      link: null,
       publicationStatus,
       releaseDay: null,
       releaseFrequency: null,

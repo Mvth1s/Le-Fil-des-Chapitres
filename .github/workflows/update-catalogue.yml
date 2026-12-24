@@ -1,0 +1,104 @@
+# Releve quotidien du catalogue : lance "node ace webtoons:sync" sur
+# alwaysdata, dans la release en service. La base n'est pas joignable de
+# l'exterieur, d'ou le passage par SSH. Regles de la synchronisation :
+# backend/app/services/catalogue_sync.ts.
+#
+# Memes secrets (environnement "production") et memes precautions que
+# deploy-backend.yml, qui les explique : script et valeurs sur l'entree
+# standard, jamais en argument.
+
+name: Update catalogue
+
+on:
+  schedule:
+    # 04:17 UTC : heure creuse, minute decalee (GitHub est charge a l'heure pile).
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Groupe a part : partager celui du deploiement pourrait annuler un
+# deploiement en attente.
+concurrency:
+  group: update-catalogue
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Configure SSH
+        # Identique a deploy-backend.yml.
+        env:
+          SSH_HOST: ${{ secrets.ALWAYSDATA_SSH_HOST }}
+          SSH_USER: ${{ secrets.ALWAYSDATA_SSH_USER }}
+          SSH_KEY: ${{ secrets.ALWAYSDATA_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.ALWAYSDATA_SSH_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          dir="$RUNNER_TEMP/deploy-ssh"
+          mkdir -p "$dir"
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$dir/known_hosts"
+          cat > "$dir/config" <<EOF
+          Host alwaysdata
+            HostName $SSH_HOST
+            User $SSH_USER
+            IdentityFile $dir/key
+            IdentitiesOnly yes
+            UserKnownHostsFile $dir/known_hosts
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+          EOF
+          echo "SSH_CONFIG=$dir/config" >> "$GITHUB_ENV"
+
+      - name: Sync catalogue
+        env:
+          APP_DIR: ${{ vars.ALWAYSDATA_APP_DIR || secrets.ALWAYSDATA_APP_DIR }}
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_OWNER_USER: ${{ secrets.DB_OWNER_USER }}
+          DB_OWNER_PASSWORD: ${{ secrets.DB_OWNER_PASSWORD }}
+        run: |
+          throwaway_app_key=$(openssl rand -hex 16)
+          throwaway_api_key=$(openssl rand -hex 32)
+          echo "::add-mask::$throwaway_app_key"
+          echo "::add-mask::$throwaway_api_key"
+          {
+            printf 'export %s=%q\n' \
+              NODEJS_VERSION 24 \
+              NODE_OPTIONS --max-old-space-size=96 \
+              NODE_ENV production \
+              TZ UTC \
+              PORT 3333 \
+              HOST 127.0.0.1 \
+              LOG_LEVEL info \
+              APP_KEY "$throwaway_app_key" \
+              API_KEY "$throwaway_api_key" \
+              DB_HOST "$DB_HOST" \
+              DB_PORT 5432 \
+              DB_DATABASE "$DB_NAME" \
+              DB_USER "$DB_OWNER_USER" \
+              DB_PASSWORD "$DB_OWNER_PASSWORD" \
+              COVERS_DIR "$APP_DIR/shared/covers"
+            printf 'app_dir=%q\n' "$APP_DIR"
+            cat <<'REMOTE'
+          main() {
+            set -euo pipefail
+            cd "$app_dir/current"
+            node ace webtoons:sync
+          }
+          main </dev/null
+          REMOTE
+          } | ssh -F "$SSH_CONFIG" -o ServerAliveInterval=30 alwaysdata 'bash -s'
+
+      - name: Remove SSH material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/deploy-ssh"

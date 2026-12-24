@@ -6,7 +6,7 @@
 
 **Suivez, organisez et gérez votre lecture de webtoons.**
 
-[![Version](https://img.shields.io/badge/version-0.1.3-blue?style=flat-square)](https://github.com/Mvth1s/Le-Fil-des-Chapitres)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue?style=flat-square)](CHANGELOG.md)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green?style=flat-square)](LICENSE)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4.x-00DC82?style=flat-square&logo=nuxt.js)](https://nuxt.com)
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-7.x-5A45FF?style=flat-square)](https://adonisjs.com)
@@ -21,19 +21,29 @@
 
 **Le Fil des Chapitres** est une application web personnelle pour suivre sa progression de lecture de webtoons. Elle comble le manque d'outils dédiés aux webtoons sur des plateformes comme MyAnimeList ou AniList, en proposant une solution auto-hébergeable, libre et sur-mesure.
 
-> ⚠️ Ce projet est en cours de développement actif (Phase 1 — MVP).
+**En ligne : [le-fil-des-chapitres.vercel.app](https://le-fil-des-chapitres.vercel.app).** Le catalogue se consulte sans compte. L'inscription se fait sur invitation.
 
 ---
 
 ## ✨ Fonctionnalités
 
-- 📚 **Catalogue global** — Référencez n'importe quel webtoon, même ceux absents des plateformes officielles
-- 📋 **Liste de lecture** — Suivez votre progression chapitre par chapitre
-- 🏷️ **Genres & filtres** — Organisez et filtrez votre bibliothèque facilement
-- ⭐ **Notes & commentaires** — Gardez vos avis personnels sur chaque titre
-- ➕ **Progression rapide** — Bouton `+1 chapitre` en un clic, sans formulaire
-- 📊 **Statistiques** — Visualisez vos habitudes de lecture
-- 🐳 **Auto-hébergeable** — Lancement complet avec une seule commande Docker
+**Catalogue**
+- 📚 Fiches partagées : auteur, artiste, pays, dates, genres, thèmes, public, titres alternatifs, rythme de parution
+- 🔗 Plusieurs liens de lecture par titre, chacun avec sa langue, visibles des seuls comptes connectés
+- 🔎 Recherche par titre, auteur ou artiste, filtres par genre, thème, public et pays, alerte de doublon à l'ajout
+- 🔄 Dernier chapitre connu en français et en anglais, relevé chaque nuit sur MangaUpdates et MangaDex
+- 🗑️ Corbeille de 30 jours
+
+**Ma lecture**
+- 📋 Statut, progression, note, commentaire et tags personnels
+- ➕ Bouton `+1 chapitre` en un clic, et chapitres restants par langue
+- 📊 Statistiques, calendrier d'activité et historique de lecture
+- 💾 Export JSON et CSV, import JSON
+
+**Application**
+- 👥 Comptes sur invitation, données isolées par compte, rôle administrateur
+- 🌗 Thème clair ou sombre, application installable (PWA)
+- 🐳 Lancement complet avec Docker Compose
 
 ---
 
@@ -82,7 +92,7 @@ docker compose up
 
 Les migrations (compte `lfdc_owner`), puis les seeders et le serveur (compte `lfdc_app`), s'exécutent automatiquement. L'application est disponible sur [http://localhost:3000](http://localhost:3000).
 
-**Connexion (étape 24).** Toute page demande une session. Au premier lancement, le seeder crée le compte de développement `mvth1s` et affiche **une fois** son mot de passe aléatoire dans les logs du backend (`docker compose logs backend`, ligne « Compte de dev cree »). Pour le (re)définir, ou pour un compte créé avant l'étape 24 : `docker compose exec backend node ace user:reset-password mvth1s`, puis ouvrir `http://localhost:3000` suivi du chemin affiché. Pour inviter un autre compte : `docker compose exec backend node ace user:invite`. Rôles (étape 25) : `mvth1s` est `admin` (seul à modifier ou supprimer des fiches et à gérer la corbeille), tout compte invité est `user` ; changer un rôle : `docker compose exec backend node ace user:role <pseudo> <admin|user>`.
+**Connexion.** Le catalogue et les fiches sont publics, le reste demande une session. Au premier lancement, le seeder crée le compte de développement `mvth1s` et affiche **une fois** son mot de passe aléatoire dans les logs du backend (`docker compose logs backend`, ligne « Compte de dev cree »). Pour le (re)définir, `docker compose exec backend node ace user:reset-password mvth1s`, puis ouvrir `http://localhost:3000` suivi du chemin affiché. Pour inviter un autre compte : `docker compose exec backend node ace user:invite`. Rôles : `mvth1s` est `admin` (seul à modifier ou supprimer des fiches et à gérer la corbeille), tout compte invité est `user` ; changer un rôle : `docker compose exec backend node ace user:role <pseudo> <admin|user>`.
 
 > Si vous aviez un volume local créé avant ce changement des comptes PostgreSQL : `docker compose down -v` (base locale uniquement), puis relancez.
 >
@@ -140,7 +150,7 @@ cp .env.example .env
 | `NUXT_API_UPSTREAM` | URL du backend jointe par le proxy `/api/**` | `http://localhost:3333/api` (en Docker : `http://backend:3333/api`) |
 | `NUXT_API_KEY` | Valeur de l'en-tête `X-Api-Key`, identique à `API_KEY` du backend | vide en développement |
 
-En production, ces quatre variables sont obligatoires (voir `docs/DEPLOIEMENT.md`).
+En production, ces deux variables sont obligatoires (voir `docs/DEPLOIEMENT.md`).
 
 ```bash
 npm ci
@@ -155,6 +165,17 @@ npm run dev
 | `npm run test:e2e` | Tests de bout en bout Playwright, contre la stack qui tourne déjà |
 
 Côté backend : `node ace test` (Japa, contre un vrai PostgreSQL).
+
+### Compléter le catalogue
+
+```bash
+cd backend
+node ace webtoons:sync --dry-run   # affiche sans rien écrire
+node ace webtoons:sync
+```
+
+La commande suit les fiches dont la description contient une ligne `Source : ` vers MangaUpdates
+ou MangaDex. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
 
 Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
 Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
@@ -215,39 +236,25 @@ le-fil-des-chapitres/
 
 ## 📖 Documentation
 
-- [Cahier des charges](CAHIER_DES_CHARGES.md) — Spécifications complètes du projet
+- [Cahier des charges](CAHIER_DES_CHARGES.md) : spécifications complètes, schéma de base et endpoints de l'API
+- [Roadmap](roadmap.md) : détail des étapes, idées et décisions
+- [Changelog](CHANGELOG.md) : contenu de chaque version
 - [Déploiement](docs/DEPLOIEMENT.md) : hébergement alwaysdata et Vercel, pas à pas
 - [Sécurité](docs/SECURITE.md) : socle de sécurité et rotation des secrets
 - [Incident](docs/INCIDENT.md) : que faire si un hébergeur est piraté
-- [API Reference](docs/api.md) *(à venir)* — Documentation des endpoints
-- [Guide de contribution](CONTRIBUTING.md) *(à venir)*
+- [Format d'export](docs/FORMAT_EXPORT.md) : fichiers JSON et CSV, règles d'import
 
 ---
 
 ## 🗺️ Roadmap
 
-### Phase 1 : MVP *(livrée : `v0.1.0` fonctionnel, puis `v0.1.1` refonte visuelle)*
-- [x] Mise en place du projet et de l'environnement Docker
-- [x] Schéma de base de données et migrations
-- [x] API REST complète (webtoons, liste de lecture, genres)
-- [x] Interface : catalogue, fiche webtoon, liste de lecture
-- [x] Interface : statistiques basiques
-- [x] Intégration de la charte graphique
-- [ ] Mise en ligne (étape 11) : voir [Déploiement](docs/DEPLOIEMENT.md)
+| Phase | Contenu | État |
+|---|---|---|
+| 1. MVP (`0.1.x`) | Catalogue, liste de lecture, statistiques, mise en ligne | Livrée, recette en ligne à finir |
+| 2. Amélioration (`0.2.0`) | Historique, titres alternatifs, tags, corbeille, import et export, couvertures, thème sombre, PWA | Livrée |
+| 3. Multi-utilisateurs (`1.0.0`) | Comptes et isolation livrés ; restent la page de profil, la suppression de compte et le renforcement des sessions | En cours |
 
-Deux petits points restent ouverts :
-- Tuile « Genres explorés » du UI kit : remplacée par « En cours », car `GET /api/stats` ne renvoie que le top 3 des genres. Il faudrait ajouter un champ à l'API.
-- `cover_url` : le backend accepte `http` et `https`, mais la CSP bloque `http`. À restreindre aux URL `https`.
-
-### Phase 2 — Améliorations `v0.2.0`
-- [ ] Import / Export CSV ou JSON
-- [ ] Upload d'image de couverture en local
-- [ ] Mode sombre / clair
-
-### Phase 3 — Multi-utilisateurs `v1.0.0`
-- [x] Authentification (session par cookie, inscription sur invitation)
-- [ ] Isolation des données par utilisateur
-- [ ] Déploiement VPS avec reverse proxy
+Détail et idées à venir : [roadmap.md](roadmap.md).
 
 ---
 
@@ -259,5 +266,5 @@ Ce projet est personnel et n'accepte pas de contributions externes pour le momen
 
 ## 📄 Licence
 
-Ce projet est sous licence [MIT](LICENSE) — © 2026 Mvth1s.
+Ce projet est sous licence [MIT](LICENSE), © 2026 Mvth1s.
 

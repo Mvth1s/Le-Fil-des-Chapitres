@@ -28,7 +28,6 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
       description: null,
       coverUrl: null,
       chaptersTotal: 13,
-      link: null,
       publicationStatus: 'ongoing',
       releaseDay: null,
       releaseFrequency: null,

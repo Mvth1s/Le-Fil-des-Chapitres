@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Webtoon } from '~/types/webtoon'
+import { ORIGIN_COUNTRIES, type GenreKind, type OriginCountry, type Webtoon } from '~/types/webtoon'
 import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 import { STATUS_LABELS } from '~/utils/status-labels'
 import {
@@ -93,20 +93,35 @@ watch(debouncedSearch, (value) => {
   void router.replace({ query: { ...route.query, q: value || undefined } })
 })
 const genreId = ref('')
+const themeId = ref('')
+const audienceId = ref('')
+const country = ref<OriginCountry | ''>('')
 const status = ref<CatalogueCriteria['status']>('')
 const author = ref('')
 const sort = ref<CatalogueSort>('title')
 
-const genreOptions = computed(() => {
+// Seuls les genres, themes, publics et pays presents dans le catalogue.
+function optionsOfKind(kind: GenreKind) {
   const genres = new Map<string, string>()
   for (const webtoon of webtoons.value ?? []) {
-    for (const genre of webtoon.genres) genres.set(genre.id, genre.name)
+    for (const genre of webtoon.genres) {
+      if (genre.kind === kind) genres.set(genre.id, genre.name)
+    }
   }
   const options = [...genres]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
   return [{ value: '', label: 'Tous' }, ...options]
-})
+}
+const genreOptions = computed(() => optionsOfKind('genre'))
+const themeOptions = computed(() => optionsOfKind('theme'))
+const audienceOptions = computed(() => optionsOfKind('public'))
+const countryOptions = computed(() => [
+  { value: '', label: 'Tous' },
+  ...ORIGIN_COUNTRIES.filter((code) =>
+    webtoons.value?.some((webtoon) => webtoon.originCountry === code)
+  ).map((code) => ({ value: code, label: COUNTRY_LABELS[code] })),
+])
 
 const authorOptions = computed(() => {
   const authors = [...new Set((webtoons.value ?? []).map((webtoon) => webtoon.author))]
@@ -135,6 +150,9 @@ const results = computed(() =>
     {
       search: debouncedSearch.value,
       genreId: genreId.value,
+      themeId: themeId.value,
+      audienceId: audienceId.value,
+      country: country.value,
       status: status.value,
       author: author.value,
       sort: sort.value,
@@ -144,12 +162,25 @@ const results = computed(() =>
 )
 
 const hasActiveFilters = computed(
-  () => !!(search.value || genreId.value || status.value || author.value || sort.value !== 'title')
+  () =>
+    !!(
+      search.value ||
+      genreId.value ||
+      themeId.value ||
+      audienceId.value ||
+      country.value ||
+      status.value ||
+      author.value ||
+      sort.value !== 'title'
+    )
 )
 
 function resetFilters() {
   search.value = ''
   genreId.value = ''
+  themeId.value = ''
+  audienceId.value = ''
+  country.value = ''
   status.value = ''
   author.value = ''
   sort.value = 'title'
@@ -206,7 +237,7 @@ function setView(next: 'grid' | 'list') {
       <section class="filters" aria-label="Recherche et filtres">
         <div class="filters__rail">
           <div class="search">
-            <label for="catalogue-search" class="sr-only">Rechercher par titre, titre alternatif ou auteur</label>
+            <label for="catalogue-search" class="sr-only">Rechercher par titre, titre alternatif, auteur ou artiste</label>
             <svg
               class="search__icon"
               width="16"
@@ -230,7 +261,7 @@ function setView(next: 'grid' | 'list') {
             >
           </div>
           <span class="filters__divider" aria-hidden="true" />
-          <div class="chips" role="group" aria-label="Genre">
+          <div class="chips chips--genres" role="group" aria-label="Genre">
             <button
               v-for="option in genreOptions"
               :key="option.value"
@@ -252,6 +283,9 @@ function setView(next: 'grid' | 'list') {
             :options="statusOptions"
             :disabled="!!listError"
           />
+          <AppSelect v-model="themeId" label="Thème" :options="themeOptions" />
+          <AppSelect v-model="audienceId" label="Public" :options="audienceOptions" />
+          <AppSelect v-model="country" label="Pays" :options="countryOptions" />
           <AppSelect v-model="author" label="Auteur" :options="authorOptions" />
           <AppSelect v-model="sort" label="Trier par" :options="sortOptions" />
         </div>
@@ -358,7 +392,7 @@ function setView(next: 'grid' | 'list') {
               <td>
                 <span class="table__tags">
                   <AppGenreTag
-                    v-for="genre in webtoon.genres"
+                    v-for="genre in webtoon.genres.slice(0, 4)"
                     :key="genre.id"
                     :name="genre.name"
                   />
@@ -395,7 +429,8 @@ function setView(next: 'grid' | 'list') {
 }
 
 /* .filter-rail du UI kit : recherche, filet, puces de genre ; retour a la
-   ligne plutot que defilement (14 genres au plus, tout reste visible). */
+   ligne. Sur mobile, une seule rangee qui defile : une vingtaine de genres
+   repousseraient les resultats hors de l'ecran. */
 .filters__rail {
   display: flex;
   flex-wrap: wrap;
@@ -621,6 +656,23 @@ function setView(next: 'grid' | 'list') {
 
   .search {
     flex-basis: 100%;
+  }
+
+  /* Deux colonnes : six listes empilees cacheraient les resultats. */
+  .filters__selects {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chips--genres {
+    flex-wrap: nowrap;
+    width: 100%;
+    /* Place pour le contour de focus, coupe sinon par overflow. */
+    padding: 4px;
+    overflow-x: auto;
+  }
+
+  .chips--genres .chip {
+    flex-shrink: 0;
   }
 }
 </style>
