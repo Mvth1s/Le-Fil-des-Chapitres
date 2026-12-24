@@ -6,6 +6,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-24
+
 ### Modifié
 
 - Documentation : README, cahier des charges, `CLAUDE.md` et `docs/SECURITE.md` remis au niveau du site (inscription ouverte, deux langues, relevé de nuit, fin du Basic Auth, adresses des pages). Aucun changement dans l'application.
@@ -329,7 +331,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.1...v0.10.0
