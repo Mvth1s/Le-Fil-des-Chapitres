@@ -84,6 +84,8 @@ manuellement avant d'écrire la moindre page Nuxt.
 
 ## Conventions Git détaillées
 
+![Branches : feature vers dev, release vers main, resynchronisation, mise en production](docs/schemas/branches-git.excalidraw.svg)
+
 **Branches**
 
 - `main` : code stable, déployé. Jamais de commit direct.

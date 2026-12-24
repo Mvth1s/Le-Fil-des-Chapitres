@@ -56,8 +56,8 @@ router
   .use(middleware.apiKey())
 
 /*
-| Lecture publique du catalogue : fiches, couvertures et genres. Le lien de
-| lecture n'est renvoye qu'avec une session (services/public_webtoon.ts).
+| Lecture publique du catalogue : fiches, couvertures et genres. Les liens de
+| lecture ne sont renvoyes qu'avec une session (WebtoonsController).
 */
 router
   .group(() => {

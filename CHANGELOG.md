@@ -6,6 +6,10 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Documentation : six schémas Excalidraw modifiables dans `docs/schemas/` (architecture, base, déploiement, relevé, contrôles de sécurité, branches).
+
 ## [0.6.0] - 2026-12-24
 
 ### Ajouté

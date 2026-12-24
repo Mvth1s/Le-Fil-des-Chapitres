@@ -381,28 +381,9 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitat
 
 ### Vue d'ensemble
 
-```
-┌─────────────────────────────────────────────┐
-│                   CLIENT                    │
-│              Nuxt 4 (Vue 3)                 │
-│         Interface utilisateur web           │
-└─────────────────┬───────────────────────────┘
-                  │ HTTP / REST API (JSON)
-┌─────────────────▼───────────────────────────┐
-│                  SERVEUR                    │
-│                AdonisJS 7                   │
-│        API REST + Logique métier            │
-└─────────────────┬───────────────────────────┘
-                  │ Requêtes SQL (via Lucid ORM)
-┌─────────────────▼───────────────────────────┐
-│              BASE DE DONNÉES                │
-│               PostgreSQL 17                 │
-│           Stockage persistant               │
-└─────────────────────────────────────────────┘
+![Architecture de production : Vercel, alwaysdata, GitHub Actions et sources externes](docs/schemas/architecture.excalidraw.svg)
 
-      En local, tous les services tournent dans Docker.
-      En production : Vercel (frontend), alwaysdata (backend et PostgreSQL).
-```
+En local, tous les services tournent dans Docker.
 
 ### Stack technologique
 
@@ -452,48 +433,7 @@ Le projet repose sur une séparation claire entre :
 - Le **catalogue global** : les webtoons qui existent indépendamment de tout utilisateur
 - La **liste de lecture** : la relation entre un utilisateur et un webtoon, avec sa progression personnelle
 
-```
-┌─────────────┐       ┌──────────────────┐       ┌─────────────┐
-│    users    │       │  user_webtoons   │       │  webtoons   │
-│─────────────│       │──────────────────│       │─────────────│
-│ id          │◄──────│ user_id (FK)     │──────►│ id          │
-│ username    │       │ webtoon_id (FK)  │       │ title       │
-│ password    │       │ status           │       │ author      │
-│ created_at  │       │ chapters_read    │       │ description │
-│ updated_at  │       │ rating           │       │ cover_url   │
-└─────────────┘       │ comment          │       │ chapters_total│
-                      │ started_at       │       │ link        │
-                      │ finished_at      │       │ created_at  │
-                      │ created_at       │       │ updated_at  │
-                      │ updated_at       │       └──────┬──────┘
-                      └────────┬─────────┘              │
-                               │                        │ many-to-many
-                ┌──────────────▼───────────┐  ┌─────────▼──────────┐
-                │       reading_logs       │  │  webtoon_genres    │
-                │──────────────────────────│  │────────────────────│
-                │ id                       │  │ webtoon_id (FK)    │
-                │ user_webtoon_id (FK)     │  │ genre_id (FK)      │
-                │ chapters_before          │  └─────────┬──────────┘
-                │ chapters_after           │            │
-                │ created_at               │  ┌─────────▼──────────┐
-                └──────────────────────────┘  │      genres        │
-                                              │────────────────────│
-                                              │ id                 │
-                                              │ name               │
-                                              │ slug               │
-                                              └────────────────────┘
-
-webtoons : aussi publication_status, release_day, release_frequency (rythme de parution)
-
-webtoons 1 ──── n webtoon_titles (titres alternatifs)
-  webtoon_titles : id, webtoon_id (FK), title, language, normalized_title,
-                   created_at, updated_at
-
-users 1 ──── n tags (tags personnels)
-user_webtoons n ──── n tags (via user_webtoon_tags)
-  tags : id, user_id (FK), name, color, created_at, updated_at
-  user_webtoon_tags : user_webtoon_id (FK), tag_id (FK)
-```
+![Schéma de la base : comptes, données de chaque utilisateur, catalogue partagé](docs/schemas/base-de-donnees.excalidraw.svg)
 
 ### Détail des tables
 
