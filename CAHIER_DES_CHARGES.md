@@ -327,7 +327,8 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitat
 **Fonctionnalités :**
 - Connexion par pseudo ou adresse e-mail (sans tenir compte de la casse) et mot de passe ; en cas d'échec, toujours le même message « Identifiants invalides », que le compte existe ou non
 - La session dure 14 jours sans activité (expiration glissante), y compris dans l'application installée
-- Toute page demande une session : sans session, redirection vers la connexion puis retour sur la page demandée (chemin interne uniquement)
+- Le catalogue et ses fiches se lisent sans compte, sans le lien de lecture ni aucune action ; l'accueil renvoie alors vers le catalogue
+- Toute autre page demande une session : sans session, redirection vers la connexion puis retour sur la page demandée (chemin interne uniquement)
 - Pseudo et bouton « Se déconnecter » dans l'en-tête ; après déconnexion, plus aucune donnée n'est accessible
 
 #### US-17 - Réinitialiser mon mot de passe
@@ -435,9 +436,9 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitat
 | Backend | alwaysdata, offre Free | Site Node.js (1 Go disque, 256 Mo RAM, usage personnel non lucratif) |
 | Base de données | PostgreSQL alwaysdata | Même compte que le backend |
 
-**Protection de l'instance publique.** Le navigateur ne parle qu'au frontend. Toutes les requêtes `/api/**` passent par une route serveur Nitro (proxy) qui les relaie au backend en ajoutant un en-tête `X-Api-Key`. Le frontend entier est protégé par HTTP Basic Auth (retrait prévu à l'étape 28). Le backend exige `X-Api-Key` en production. `GET /health` est public et n'expose aucune information sensible.
+**Protection de l'instance publique.** Le navigateur ne parle qu'au frontend. Toutes les requêtes `/api/**` passent par une route serveur Nitro (proxy) qui les relaie au backend en ajoutant un en-tête `X-Api-Key`. Le proxy refuse les écritures envoyées par un autre site (`Sec-Fetch-Site: cross-site`, `403`). Le site n'est pas référencé (`noindex`) tant qu'il n'a pas son propre domaine. Le backend exige `X-Api-Key` en production. `GET /health` est public et n'expose aucune information sensible.
 
-**Authentification des utilisateurs (étape 24).** Session par cookie, pas de JWT : le navigateur ne parle qu'au frontend (même origine), aucun jeton n'est stocké côté navigateur. Paquets officiels `@adonisjs/session` (store base de données, table `sessions`) et `@adonisjs/auth` (guard session). Cookie `lfdc_session` : `HttpOnly`, `SameSite=Lax`, `Secure` en production, sans `Domain`, identifiant signé avec `APP_KEY`, expiration glissante de 14 jours. Le proxy Nitro transmet au backend le seul cookie de session et relaie chaque `Set-Cookie` au navigateur sans attribut `Domain`. Toute route `/api/**` exige une session (`401` JSON sinon), sauf la connexion, l'inscription et la réinitialisation du mot de passe ; `X-Api-Key` reste exigé en plus en production.
+**Authentification des utilisateurs (étape 24).** Session par cookie, pas de JWT : le navigateur ne parle qu'au frontend (même origine), aucun jeton n'est stocké côté navigateur. Paquets officiels `@adonisjs/session` (store base de données, table `sessions`) et `@adonisjs/auth` (guard session). Cookie `lfdc_session` : `HttpOnly`, `SameSite=Lax`, `Secure` en production, sans `Domain`, identifiant signé avec `APP_KEY`, expiration glissante de 14 jours. Le proxy Nitro transmet au backend le seul cookie de session et relaie chaque `Set-Cookie` au navigateur sans attribut `Domain`. Toute route `/api/**` exige une session (`401` JSON sinon), sauf la connexion, l'inscription, la réinitialisation du mot de passe et la lecture du catalogue ; `X-Api-Key` reste exigé en plus en production.
 
 Détails opérationnels : `docs/DEPLOIEMENT.md` et `docs/SECURITE.md`.
 
@@ -826,7 +827,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/inscription` | Inscription | Lit `?token=` (invitation). Publique |
 | `/reinitialisation` | Nouveau mot de passe | Lit `?token=` (lien de réinitialisation). Publique |
 
-Toute autre page exige une session (middleware de route global) : sans session, redirection vers `/connexion?redirect=<page demandée>`. L'état du compte est résolu au rendu serveur par `GET /api/auth/me`, sans flash. Seule une `401` vaut « pas de session » ; si le serveur ne répond pas (502, 504, réseau), une alerte le dit sans rediriger. Une `401` reçue sur un autre appel `/api` ramène à la connexion.
+`/catalogue` et `/catalogue/:id` se lisent sans session ; `/` y renvoie alors. Toute autre page exige une session (middleware de route global) : sans session, redirection vers `/connexion?redirect=<page demandée>`. L'état du compte est résolu au rendu serveur par `GET /api/auth/me`, sans flash. Seule une `401` vaut « pas de session » ; si le serveur ne répond pas (502, 504, réseau), une alerte le dit sans rediriger. Une `401` reçue sur un autre appel `/api` ramène à la connexion.
 
 Fichiers de l'application installable (étape 23, servis depuis `frontend/public/`, hors routes Nuxt) :
 `/manifest.webmanifest` (`start_url` `/liste`), `/sw.js` (service worker, portée `/`),
@@ -847,7 +848,9 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 
 Règles de contrat de l'authentification :
 
-- Toute autre route `/api/**`, catalogue et couvertures compris, renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
+- Lecture publique, sans session : `GET /api/webtoons`, `/api/webtoons/:id`, `/api/genres`, `/api/covers/:file`. Le champ `link` est alors absent de la réponse.
+- Essais limités par adresse IP : 5 échecs de connexion par identifiant et 20 au total, 30 requêtes d'inscription et 30 de réinitialisation. Au-delà, `429` `{ "message": "Trop de tentatives..." }` et `Retry-After` pendant 15 minutes.
+- Toute autre route `/api/**` renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
 - Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
 - Jeton d'invitation ou de réinitialisation inconnu, expiré ou déjà utilisé : `422` sur le champ `token`, même message pour les trois cas. Une invitation réservée à une adresse refuse toute autre adresse avec la même `422`.
 - Validation (`422` au format VineJS) : pseudo 3 à 30 caractères (`[A-Za-z0-9._-]`), mot de passe 12 à 128 caractères. Le jeton est vérifié ensuite, avant tout hachage du mot de passe. Pseudo et e-mail uniques sans tenir compte de la casse : vérifiés par les index **après** une invitation valide (violation traduite en `422` sur le champ), pour qu'un tiers sans invitation ne puisse pas savoir si un pseudo existe. Une inscription refusée ne consomme pas l'invitation.
@@ -899,7 +902,7 @@ Règles de contrat des couvertures :
 
 - `POST .../cover` : `404` si le webtoon est inconnu ou en corbeille ; `403` si le compte n'est ni admin ni créateur de la fiche depuis moins de 15 minutes (étape 25) ; `413` au-delà de 4 Mo (sous le plafond de 4,5 Mo que Vercel impose au corps des requêtes) ; `422` si le champ `cover` manque, si le contenu n'est pas une image JPEG, PNG, WebP, GIF ou AVIF (contrôle par le contenu, extension et `Content-Type` ignorés) ou s'il dépasse 16 mégapixels (SVG et document balisé refusés dès les premiers octets). Une seule conversion à la fois (file d'attente en mémoire, 256 Mo de RAM). Conversion en WebP (600 px de large au plus, 1 200 px de haut, sans agrandissement, orientation EXIF appliquée puis métadonnées retirées, qualité réduite par paliers pour viser 100 Ko), nom `<uuid>.webp`, écriture atomique dans `COVERS_DIR`. `cover_url` devient `/api/covers/<uuid>.webp` ; l'ancien fichier local est supprimé après la validation en base ; si la mise à jour en base échoue, le nouveau fichier est supprimé.
 - `DELETE .../cover` : idempotent (`204` même sans couverture) ; `404` si le webtoon est inconnu ou en corbeille.
-- `GET /api/covers/:file` : nom contraint à `<uuid>.webp` (sinon `404`, aucune traversée de chemin), `404` si le fichier n'existe pas. En-têtes `Content-Type: image/webp`, `Cache-Control: public, max-age=31536000, immutable` (réécrit en `private` par le proxy Nitro, derrière la Basic Auth) et `X-Content-Type-Options: nosniff`.
+- `GET /api/covers/:file` : nom contraint à `<uuid>.webp` (sinon `404`, aucune traversée de chemin), `404` si le fichier n'existe pas. En-têtes `Content-Type: image/webp`, `Cache-Control: public, max-age=31536000, immutable` (réécrit en `private` par le proxy Nitro) et `X-Content-Type-Options: nosniff`.
 - `coverUrl` en `POST /api/webtoons` : URL `https` uniquement. En `PUT` : URL `https`, ou le chemin local **actuel** du webtoon (lu sous verrou de ligne dans la transaction) renvoyé tel quel (`422`, règle `localCover`, pour tout autre chemin local). Remplacer une couverture locale par une URL externe supprime le fichier.
 - Mise en corbeille : le fichier est gardé (restauration). Suppression définitive (`DELETE /api/trash/:id` ou purge après 30 jours) : le fichier est supprimé.
 
@@ -1022,7 +1025,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - Isolation et autorisation côté backend (étape 25) : données de lecture filtrées par le compte connecté (`404` pour celles d'autrui), écritures réservées du catalogue en `403` pour un compte non admin ; masquer les boutons n'est qu'un confort
 - Les variables sensibles sont stockées dans un fichier **`.env`** non versionné, présent dans le `.gitignore`
 - Trois comptes PostgreSQL distincts : `_owner` (migrations, GRANT, bootstrap ; mot de passe uniquement dans l'environnement GitHub `production`), `_app` (DML seul, utilisé par le backend), `_ro` (lecture seule, consultation et sauvegardes)
-- Instance publique protégée : proxy Nitro, HTTP Basic Auth sur le frontend, en-tête `X-Api-Key` exigé par le backend en production (voir section 7)
+- Instance publique protégée : proxy Nitro, en-tête `X-Api-Key` exigé par le backend en production (voir section 7)
 - Envoi de couvertures : seule route multipart, 4 Mo au plus, type contrôlé sur le contenu, limite de pixels, conversion systématique en WebP sous un nom généré, fichiers servis uniquement par un nom `<uuid>.webp`
 - En-têtes de sécurité HTTP et CORS en liste blanche
 - `npm audit` et gitleaks bloquants en CI, dependabot activé

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Header du UI kit (Maquette/ui-kit/nav.jsx). Pas d'avatar (decision V3).
-const links = [
+const allLinks = [
   { to: '/', label: 'Accueil' },
   { to: '/catalogue', label: 'Catalogue' },
   { to: '/liste', label: 'Ma liste' },
@@ -9,13 +9,19 @@ const links = [
 
 const route = useRoute()
 
-// Compte connecte (roadmap etape 24). Sans session (pages de connexion,
-// d'inscription, de reinitialisation), seuls le logo et le theme restent :
-// les liens meneraient tous a la connexion. null = aucune session ;
-// undefined (etat pas encore resolu, tests de composant) garde la barre
-// complete.
+// Compte connecte (roadmap etape 24). Sans session, seul le catalogue est
+// lisible : les autres liens meneraient a la connexion. null = aucune
+// session ; undefined (etat pas encore resolu, tests de composant) garde la
+// barre complete.
 const { user, logout } = useAuth()
 const signedOut = computed(() => user.value === null)
+const links = computed(() =>
+  signedOut.value ? allLinks.filter((link) => isPublicPage(link.to)) : allLinks
+)
+// Retour a la page courante apres la connexion ; inutile sur /connexion.
+const loginTarget = computed(() =>
+  signedOut.value && !isAuthPage(route.path) ? loginLocation(route.fullPath) : null
+)
 const loggingOut = ref(false)
 async function handleLogout() {
   if (loggingOut.value) return
@@ -75,7 +81,6 @@ watch(
     </NuxtLink>
 
     <button
-      v-if="!signedOut"
       ref="toggleRef"
       type="button"
       class="nav__toggle"
@@ -92,9 +97,7 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       </svg>
     </button>
 
-    <ThemeSwitcher v-if="signedOut" class="nav__theme nav__theme--alone" />
-
-    <div v-else :id="panelId" class="nav__panel" :class="{ 'is-open': menuOpen }">
+    <div :id="panelId" class="nav__panel" :class="{ 'is-open': menuOpen }">
       <nav class="nav__links-wrapper" aria-label="Navigation principale">
         <ul class="nav__links">
           <li v-for="link in links" :key="link.to">
@@ -138,6 +141,9 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           Se déconnecter
         </AppButton>
       </div>
+      <AppButton v-else-if="loginTarget" :to="loginTarget" variant="outline" size="sm">
+        Se connecter
+      </AppButton>
     </div>
   </header>
 </template>
@@ -268,10 +274,6 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 .nav__theme {
   flex-shrink: 0;
-}
-
-.nav__theme--alone {
-  margin-left: auto;
 }
 
 .nav__account {

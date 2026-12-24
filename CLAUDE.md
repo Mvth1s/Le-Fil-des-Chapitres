@@ -65,7 +65,9 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    session par cookie `HttpOnly` (`@adonisjs/session`, store base de données, table
    `sessions` ; `@adonisjs/auth`, guard `web`), pas de JWT. Toute route `/api/**` exige une
    session (middleware nommé `auth`, `401` JSON), sauf `POST /api/auth/login`, `/register`
-   et `/reset-password` ; `GET /health` reste public. L'utilisateur de la requête se lit
+   et `/reset-password` (essais limités par adresse, `services/auth_throttle.ts`) et la
+   lecture du catalogue (`GET /api/webtoons`, `/webtoons/:id`, `/genres`, `/covers/:file`).
+   Sans session, `link` n'est jamais renvoyé (`services/public_webtoon.ts`) ; `GET /health` reste public. L'utilisateur de la requête se lit
    uniquement par `getCurrentUser(ctx)` (`backend/app/services/current_user.ts`).
    Inscription sur invitation (`node ace user:invite`), réinitialisation par lien
    (`node ace user:reset-password`), pas d'envoi d'e-mail.
@@ -176,21 +178,21 @@ POST   /api/auth/logout
 GET    /api/auth/me
 POST   /api/auth/reset-password    (public)
 
-GET    /api/webtoons
+GET    /api/webtoons               (public, sans link)
 GET    /api/webtoons/check-duplicate
-GET    /api/webtoons/:id
+GET    /api/webtoons/:id           (public, sans link)
 POST   /api/webtoons
 PUT    /api/webtoons/:id
 DELETE /api/webtoons/:id
 POST   /api/webtoons/:id/restore
 POST   /api/webtoons/:id/cover
 DELETE /api/webtoons/:id/cover
-GET    /api/covers/:file
+GET    /api/covers/:file           (public)
 
 GET    /api/trash
 DELETE /api/trash/:id
 
-GET    /api/genres
+GET    /api/genres                 (public)
 
 GET    /api/user/list
 GET    /api/user/list/to-read-this-week

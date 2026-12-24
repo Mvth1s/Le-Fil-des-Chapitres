@@ -355,3 +355,22 @@ describe('page detail : actions reservees a l administrateur (roadmap etape 25)'
     ])
   })
 })
+
+describe('fiche : visiteur sans session', () => {
+  it('invite a se connecter, sans formulaire ni action', async () => {
+    useState('auth-user').value = null
+    state.webtoon = WEBTOON
+    state.webtoonError = null
+    state.list = []
+    const wrapper = await mountSuspended(DetailPage, { route: '/catalogue/webtoon-1' })
+
+    expect(wrapper.text()).toContain('Solo Leveling')
+    expect(wrapper.text()).toContain('Connecte-toi pour ouvrir le lien de lecture')
+    expect(wrapper.text()).not.toContain('Ajouter à ma liste')
+    expect(wrapper.text()).not.toContain('Modifier')
+    const login = wrapper.findAll('a').find((link) => link.text() === 'Se connecter')
+    expect(decodeURIComponent(login!.attributes('href')!)).toBe(
+      '/connexion?redirect=/catalogue/webtoon-1'
+    )
+  })
+})

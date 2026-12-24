@@ -15,8 +15,8 @@ Dans tout le guide, `<compte>` est le nom de votre compte alwaysdata.
 | Frontend Nuxt | Vercel (Hobby), région `cdg1` | Intégration Git native de Vercel, branche `main` |
 
 Le navigateur ne parle qu'au frontend. Les requêtes `/api/**` passent par un proxy
-Nitro qui ajoute l'en-tête `X-Api-Key` exigé par le backend. Le frontend est derrière
-une HTTP Basic Auth. `GET /health` reste public.
+Nitro qui ajoute l'en-tête `X-Api-Key` exigé par le backend. Le catalogue
+se lit sans compte, le reste demande une connexion. `GET /health` reste public.
 
 Ordre à suivre : sections 1 à 8 (backend), puis 9 (frontend), puis 10 (vérification).
 
@@ -458,13 +458,11 @@ Chaque commande affiche le lien complet. Le transmettre soi-même, par un canal 
 variables disparaissent avec elle.
 
 Remarques :
-- tant que la Basic Auth globale est active (retrait à l'étape 28), une personne invitée a
-  aussi besoin de ses identifiants pour ouvrir le lien ;
 - le compte du propriétaire n'a pas d'e-mail : il se connecte par son pseudo (l'ajout d'un
   e-mail viendra avec la page profil, étape 26) ;
 - une réinitialisation ferme toutes les sessions ouvertes du compte ;
-- tant que la limitation de débit de l'étape 27 n'est pas en place, ne pas inviter d'autres
-  personnes : c'est un prérequis à l'ouverture de l'instance.
+- après trop d'essais, la connexion est bloquée 15 minutes pour l'adresse concernée.
+  Redémarrer le site alwaysdata remet les compteurs à zéro.
 
 ### 8.4 Rôles : vérifier que le propriétaire est admin (étape 25)
 
@@ -518,20 +516,12 @@ peut pas être rétrogradé). Aucune route de l'API ne change un rôle.
 
 ### 9.2 Variables d'environnement (environnement Production)
 
-Générer le mot de passe Basic Auth sur votre poste :
-
-```bash
-openssl rand -base64 24
-```
-
 | Variable | Valeur |
 |---|---|
 | `NUXT_API_UPSTREAM` | `https://<compte>.alwaysdata.net/api` |
 | `NUXT_API_KEY` | la même valeur que `API_KEY` du site alwaysdata |
-| `NUXT_BASIC_AUTH_USER` | un identifiant de votre choix |
-| `NUXT_BASIC_AUTH_PASSWORD` | sortie de `openssl rand -base64 24` |
 
-Les quatre sont obligatoires : sans l'une d'elles (ou avec un marqueur `<...>`), le
+Les deux sont obligatoires : sans l'une d'elles (ou avec un marqueur `<...>`), le
 frontend refuse de démarrer et les pages dynamiques répondent 500
 (`frontend/server/plugins/check-env.ts`). Elles ne sont jamais envoyées au navigateur.
 
@@ -544,26 +534,19 @@ frontend refuse de démarrer et les pages dynamiques répondent 500
 
 Lancer le déploiement (**Deploy**). Chaque push sur `main` redéploie ensuite.
 
-### 9.4 Ce que Vercel sert sans Basic Auth
-
-Les fichiers statiques (`/_nuxt/*` et le contenu de `frontend/public/`) sont servis
-directement par le CDN, sans passer par la fonction : la Basic Auth ne les couvre
-pas. Ils ne contiennent aucune donnée. Pour aller plus loin, la fonction **Deployment
-Protection** de Vercel peut être activée en option (selon l'offre).
-
 ## 10. Vérification finale
 
 | Contrôle | Commande ou action | Attendu |
 |---|---|---|
-| Basic Auth | Ouvrir l'URL Vercel dans un navigateur privé | Fenêtre d'identifiants ; refus sans bons identifiants |
+| Visiteur | Ouvrir l'URL Vercel dans un navigateur privé | Le catalogue s'affiche, sans « Ajouter un webtoon » ; une fiche n'a pas de bouton « Lire ce webtoon » |
 | Santé du backend | `curl -i https://<compte>.alwaysdata.net/health` | `200` `{"status":"ok"}` |
 | Backend sans clé | `curl -i https://<compte>.alwaysdata.net/api/genres` | `401` `{"message":"Unauthorized"}` |
-| Backend avec clé, sans session | `curl -i -H "X-Api-Key: <API_KEY>" https://<compte>.alwaysdata.net/api/genres` | `401` `{"message":"Unauthorized"}` (session exigée depuis l'étape 24) |
-| Page sans session | Ouvrir `https://<url-vercel>/liste` (identifiants Basic Auth fournis, aucune session) | Redirection vers `/connexion?redirect=/liste` |
+| Backend avec clé, sans session | `curl -i -H "X-Api-Key: <API_KEY>" https://<compte>.alwaysdata.net/api/user/list` | `401` `{"message":"Unauthorized"}` (session exigée) |
+| Page sans session | Ouvrir `https://<url-vercel>/liste` | Redirection vers `/connexion?redirect=/liste` |
 | Connexion | Se connecter avec le compte du propriétaire (section 8.3) | Retour sur la page demandée, pseudo et « Se déconnecter » dans l'en-tête ; cookie `lfdc_session` `HttpOnly`, `Secure`, `SameSite=Lax` (outils de développement du navigateur) |
 | Rôle du propriétaire | Une fois connecté, ouvrir `https://<url-vercel>/api/auth/me` | `"role":"admin"` ; le bouton « Corbeille » est visible sur le catalogue (section 8.4) |
 | Déconnexion | Bouton « Se déconnecter » | Retour sur `/connexion` ; `/liste` redirige de nouveau vers la connexion |
-| En-têtes de sécurité | `curl -sI -u <user>:<mdp> https://<url-vercel>/` | `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY` |
+| En-têtes de sécurité | `curl -sI https://<url-vercel>/catalogue` | `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY` |
 
 Parcours fonctionnel complet, dans le navigateur, une fois connecté (section 8.3) :
 
@@ -584,7 +567,7 @@ alwaysdata) : c'est normal.
 condition "Terminé quand" de l'étape ; elle ne peut pas être vérifiée en CI.
 
 Prérequis : un téléphone Android avec Chrome à jour, l'URL de production Vercel (HTTPS,
-obligatoire pour un service worker) et les identifiants de la Basic Auth.
+obligatoire pour un service worker) et un compte.
 
 1. **Contrôle préalable sur ordinateur (facultatif).** Ouvrir l'URL de production dans
    Chrome, se connecter, puis outils de développement > **Application** :
@@ -592,15 +575,15 @@ obligatoire pour un service worker) et les identifiants de la Basic Auth.
      ni avertissement en haut du panneau ;
    - **Service workers** : `/sw.js` au statut "activated and is running" ;
    - **Cache storage** : `lfdc-shell-v2` et `lfdc-assets-v2`, sans aucune URL `/api/`.
-2. **Installation.** Sur le téléphone, ouvrir l'URL dans Chrome, saisir les
-   identifiants. Menu (trois points) > **Ajouter à l'écran d'accueil** > **Installer**
+2. **Installation.** Sur le téléphone, ouvrir l'URL dans Chrome, se
+   connecter. Menu (trois points) > **Ajouter à l'écran d'accueil** > **Installer**
    (et non "Créer un raccourci", qui ouvrirait un simple onglet). Si seul "Créer un
    raccourci" est proposé, l'installation a échoué : voir les causes plus bas.
 3. **Icône.** L'icône (pile de livres sur fond crème) apparaît sur l'écran d'accueil,
    entière dans le masque du lanceur (rond, carré arrondi...), sans livre coupé.
 4. **Ouverture.** Toucher l'icône : l'app s'ouvre sur "Ma liste", **sans barre
-   d'adresse**, barre d'état couleur crème. Si la fenêtre d'identifiants apparaît, la
-   remplir : c'est la Basic Auth, normale après un redémarrage du téléphone ou de Chrome.
+   d'adresse**, barre d'état couleur crème. Sans session, la page de connexion s'affiche
+   d'abord.
 5. **+1.** Sur une lecture en cours, toucher "+1 chapitre" : la progression augmente.
 6. **Raccourci.** Appui long sur l'icône > **Reprendre ma lecture** : la liste s'ouvre
    sur l'onglet "En cours".
@@ -610,14 +593,10 @@ obligatoire pour un service worker) et les identifiants de la Basic Auth.
    - fermer l'app (balayage dans les apps récentes) puis la rouvrir : page "Pas de
      connexion" aux couleurs de l'app, bouton "Réessayer".
    Quitter le mode avion, toucher "Réessayer" : la liste revient.
-8. **Redémarrage.** Redémarrer le téléphone, rouvrir l'app : la fenêtre d'identifiants
-   s'affiche. En ligne, le service worker ne répond pas aux navigations : le navigateur
-   les traite lui-même, et l'invite native de la Basic Auth fonctionne comme sans
-   service worker. Il ne sert la page "Pas de connexion" que si le téléphone se sait
-   hors ligne (`navigator.onLine` faux, par exemple en mode avion). Cas non couvert :
-   un téléphone qui se croit connecté sans l'être (Wi-Fi sans Internet, réseau qui
-   vient de tomber) ; Chrome affiche alors sa propre page d'erreur au lieu de "Pas de
-   connexion". C'est voulu, en échange d'une invite d'identifiants toujours fiable.
+8. **Redémarrage.** Redémarrer le téléphone, rouvrir l'app : elle s'ouvre toujours sur
+   "Ma liste", la session dure 14 jours. Le service worker ne sert la page "Pas de
+   connexion" que si le téléphone se sait hors ligne (mode avion, par exemple). S'il se
+   croit connecté sans l'être (Wi-Fi sans Internet), Chrome affiche sa propre page.
 
 **Mise à jour de l'app.** Un nouveau déploiement est pris en compte au prochain
 démarrage complet de l'app (fermée dans les apps récentes, puis rouverte), pas pendant
@@ -720,7 +699,6 @@ La procédure détaillée de chaque secret est dans `docs/SECURITE.md`. Résumé
 | Mot de passe `_ro` | Interface alwaysdata, usage manuel seulement | `openssl rand -hex 32` |
 | Clé SSH de déploiement | Retirer l'ancienne clé de Remote access > SSH/SFTP, ajouter la nouvelle, secret `ALWAYSDATA_SSH_KEY` | `ssh-keygen -t ed25519 -C deploy-lfdc -N "" -f ./deploy-lfdc` |
 | Jeton API | Révoquer dans alwaysdata, nouveau jeton, secret `ALWAYSDATA_API_TOKEN` | interface |
-| Basic Auth | Variables `NUXT_BASIC_AUTH_*` sur Vercel, redéployer | `openssl rand -base64 24` |
 | Mot de passe du compte applicatif | Ne se change pas par le workflow (ignoré après le 1er déploiement) : voir `docs/SECURITE.md` | `openssl rand -base64 24` |
 
 Changer le mot de passe d'un utilisateur dans l'interface peut réinitialiser ses droits :
@@ -768,7 +746,6 @@ ce dump ni dans l'export JSON : les copier à part (section 4.4).
 | `APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD` | **jamais** | | oui | facultatif |
 | `NUXT_API_UPSTREAM` | | oui | | `frontend/.env` |
 | `NUXT_API_KEY` | | oui (= `API_KEY`) | | facultatif |
-| `NUXT_BASIC_AUTH_USER`, `NUXT_BASIC_AUTH_PASSWORD` | | oui | | facultatif |
 | `ALWAYSDATA_SSH_HOST`, `_SSH_USER`, `_SSH_KEY`, `_SSH_KNOWN_HOSTS` | | | oui | |
 | `ALWAYSDATA_API_TOKEN`, `_ACCOUNT`, `_SITE_ID` | | | oui | |
 | `ALWAYSDATA_APP_DIR` | | | variable | |

@@ -278,7 +278,7 @@ jobs:
   # --- Bout en bout : stack complete, comme en production ---
   # PostgreSQL avec les memes scripts d'init, backend avec API_KEY (le
   # middleware X-Api-Key est donc actif), frontend en build de production
-  # derriere la Basic Auth. Playwright traverse tout : Basic Auth, proxy
+  # avec X-Api-Key. Playwright traverse tout : proxy
   # Nitro, backend, base. Secrets aleatoires propres au run, comme backend-test.
   e2e:
     needs: changes
@@ -303,7 +303,7 @@ jobs:
           persist-credentials: false
       - name: Generate ephemeral secrets
         run: |
-          for spec in POSTGRES_PASSWORD:32 DB_OWNER_PASSWORD:32 DB_APP_PASSWORD:32 DB_RO_PASSWORD:32 APP_KEY:16 API_KEY:32 BASIC_AUTH_PASSWORD:16; do
+          for spec in POSTGRES_PASSWORD:32 DB_OWNER_PASSWORD:32 DB_APP_PASSWORD:32 DB_RO_PASSWORD:32 APP_KEY:16 API_KEY:32; do
             v=$(openssl rand -hex "${spec#*:}")
             echo "::add-mask::$v"
             echo "${spec%%:*}=$v" >> "$GITHUB_ENV"
@@ -357,20 +357,18 @@ jobs:
           exit 1
       - name: Build and start frontend
         working-directory: frontend
-        # Build de production : check-env.ts exige les quatre variables, la
-        # Basic Auth et l'en-tete X-Api-Key sont actifs comme sur Vercel.
+        # Build de production : check-env.ts exige les deux variables,
+        # l'en-tete X-Api-Key est actif comme sur Vercel.
         env:
           NUXT_API_UPSTREAM: http://127.0.0.1:3333/api
-          NUXT_BASIC_AUTH_USER: e2e
           PORT: 3000
         run: |
-          export NUXT_API_KEY="$API_KEY" NUXT_BASIC_AUTH_PASSWORD="$BASIC_AUTH_PASSWORD"
+          export NUXT_API_KEY="$API_KEY"
           npm ci
           npm run build
           nohup node .output/server/index.mjs > "$RUNNER_TEMP/frontend.log" 2>&1 &
           for _ in $(seq 1 30); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ || true)
-            [ "$code" = "401" ] && exit 0
+            curl -fsS -o /dev/null http://127.0.0.1:3000/connexion && exit 0
             sleep 2
           done
           cat "$RUNNER_TEMP/frontend.log"
@@ -387,8 +385,7 @@ jobs:
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:3000
-          E2E_BASIC_AUTH_USER: e2e
-        run: E2E_BASIC_AUTH_PASSWORD="$BASIC_AUTH_PASSWORD" npx playwright test
+        run: npx playwright test
       - name: Logs on failure
         if: failure()
         run: |

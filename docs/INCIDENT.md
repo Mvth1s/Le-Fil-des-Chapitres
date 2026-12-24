@@ -26,7 +26,7 @@ secret est dans `docs/SECURITE.md` section 3, l'installation dans `docs/DEPLOIEM
 | Hébergeur touché | À changer tout de suite | Ensuite |
 |---|---|---|
 | alwaysdata | Mots de passe et 2FA du compte, jeton API, mot de passe SSH, puis `DB_PASSWORD` (`_app`), `API_KEY`, `APP_KEY` | `_owner`, `_ro`, clé SSH de déploiement |
-| Vercel | Mot de passe et 2FA du compte, `NUXT_API_KEY` (et `API_KEY`, même valeur), `NUXT_BASIC_AUTH_*` | Accès GitHub de Vercel |
+| Vercel | Mot de passe et 2FA du compte, `NUXT_API_KEY` (et `API_KEY`, même valeur) | Accès GitHub de Vercel |
 | GitHub | Mot de passe, 2FA et sessions du compte, clé SSH de déploiement, jeton API alwaysdata, `DB_OWNER_PASSWORD`, `APP_OWNER_PASSWORD` | Historique des runs et des commits |
 
 La suite décrit le cas alwaysdata, le plus complet.
@@ -105,10 +105,9 @@ Changer `APP_KEY` déconnecte tous les comptes (sessions de l'étape 24) : c'est
 |---|---|---|
 | Backend et base | `curl -i https://<compte>.alwaysdata.net/health` | `200` |
 | Clé exigée | `curl -i https://<compte>.alwaysdata.net/api/genres` | `401` |
-| Même `API_KEY` des deux côtés | `curl -s -o /dev/null -w '%{http_code}\n' -u <basic-auth-user> https://<url-vercel>/api/genres` | `200` jusqu'à l'étape 24 ; ensuite, se connecter sur le site |
+| Même `API_KEY` des deux côtés | `curl -s -o /dev/null -w '%{http_code}\n' https://<url-vercel>/api/genres` | `200` |
 | Écriture | +1 chapitre sur un webtoon, puis recharger la page | La valeur reste |
 
-L'identifiant demandé par `curl -u` est celui de la Basic Auth Vercel, pas un compte de base.
 Ces contrôles passent aussi avec les anciennes valeurs : ils ne prouvent pas la rotation.
 
 ## 5. Chercher des traces

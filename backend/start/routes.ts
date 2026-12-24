@@ -21,6 +21,10 @@ const UserDataController = () => import('#controllers/user_data_controller')
 const CoversController = () => import('#controllers/covers_controller')
 const AuthController = () => import('#controllers/auth_controller')
 
+// A non-UUID :id matches no route (404) instead of reaching PostgreSQL (500).
+// Strict hex regex: router.matchers.uuid() uses [0-9a-zA-F], which lets 'zzzzzzzz-...' through.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 /*
 | Public health check (UptimeRobot, alwaysdata), outside /api so it needs
 | no X-Api-Key. Reports only up/down: no version, no error detail.
@@ -38,8 +42,7 @@ router.get('/health', async ({ response }) => {
 })
 
 /*
-| Authentification (roadmap etape 24). Seules routes /api accessibles sans
-| session : connexion, inscription sur invitation, reinitialisation du mot
+| Authentification (roadmap etape 24), accessible sans session : connexion, inscription sur invitation, reinitialisation du mot
 | de passe par lien. X-Api-Key reste exige en production, comme partout
 | sous /api.
 */
@@ -53,19 +56,34 @@ router
   .use(middleware.apiKey())
 
 /*
+| Lecture publique du catalogue : fiches, couvertures et genres. Le lien de
+| lecture n'est renvoye qu'avec une session (services/public_webtoon.ts).
+*/
+router
+  .group(() => {
+    router.get('/webtoons', [WebtoonsController, 'index'])
+    router.get('/webtoons/:id', [WebtoonsController, 'show'])
+    router.get('/genres', [GenresController, 'index'])
+    // Nom contraint a <uuid>.webp : tout autre nom (traversee comprise) ne
+    // correspond a aucune route (404) et n'atteint jamais le disque.
+    router
+      .get('/covers/:file', [CoversController, 'show'])
+      .where('file', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/)
+  })
+  .prefix('/api')
+  .use(middleware.apiKey())
+  .where('id', UUID)
+
+/*
 | Tout le reste de /api exige une session (middleware "auth", 401 JSON
-| sans session), catalogue et couvertures compris. Ordre : la cle du proxy
-| d'abord, puis la session.
+| sans session). Ordre : la cle du proxy d'abord, puis la session.
 */
 router
   .group(() => {
     router.post('/auth/logout', [AuthController, 'logout'])
     router.get('/auth/me', [AuthController, 'me'])
 
-    router.get('/webtoons', [WebtoonsController, 'index'])
-    // Avant /webtoons/:id par lisibilite (:id n'accepte de toute facon que des UUID).
     router.get('/webtoons/check-duplicate', [WebtoonsController, 'checkDuplicate'])
-    router.get('/webtoons/:id', [WebtoonsController, 'show'])
     // Droits sur le catalogue partage (roadmap etape 25,
     // services/catalogue_permissions.ts) : tout compte connecte cree une
     // fiche ; modifier (titres alternatifs compris), mettre en corbeille,
@@ -82,17 +100,10 @@ router
     // sa creation (verifie par le controller, la regle depend de la fiche).
     router.post('/webtoons/:id/cover', [CoversController, 'store'])
     router.delete('/webtoons/:id/cover', [CoversController, 'destroy']).use(middleware.admin())
-    // Nom contraint a <uuid>.webp : tout autre nom (traversee comprise) ne
-    // correspond a aucune route (404) et n'atteint jamais le disque.
-    router
-      .get('/covers/:file', [CoversController, 'show'])
-      .where('file', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/)
 
     // Corbeille (roadmap etape 19), reservee a l'admin (etape 25).
     router.get('/trash', [TrashController, 'index']).use(middleware.admin())
     router.delete('/trash/:id', [TrashController, 'destroy']).use(middleware.admin())
-
-    router.get('/genres', [GenresController, 'index'])
 
     router.get('/user/list', [UserListController, 'index'])
     router.post('/user/list', [UserListController, 'store'])
@@ -117,6 +128,4 @@ router
   })
   .prefix('/api')
   .use([middleware.apiKey(), middleware.auth()])
-  // A non-UUID :id matches no route (404) instead of reaching PostgreSQL (500).
-  // Strict hex regex: router.matchers.uuid() uses [0-9a-zA-F], which lets 'zzzzzzzz-...' through.
-  .where('id', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+  .where('id', UUID)

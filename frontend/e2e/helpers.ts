@@ -39,11 +39,8 @@ export async function deleteWebtoonForever(page: Pick<Page, 'request'>, id: stri
  * A fermer par dispose() apres usage.
  */
 export function adminRequest(): Promise<APIRequestContext> {
-  const user = process.env.E2E_BASIC_AUTH_USER
-  const password = process.env.E2E_BASIC_AUTH_PASSWORD
   return request.newContext({
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
-    httpCredentials: user && password ? { username: user, password } : undefined,
     storageState: STORAGE_STATE,
   })
 }

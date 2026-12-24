@@ -8,6 +8,21 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Catalogue et fiches lisibles sans compte, en lecture seule. Le lien de lecture n'est renvoyé qu'aux comptes connectés. Sans session, l'accueil mène au catalogue et l'en-tête propose « Se connecter ».
+
+### Modifié
+
+- **Basic Auth retirée** : plus de fenêtre d'identifiants avant le site. Les variables `NUXT_BASIC_AUTH_*` ne servent plus.
+
+### Sécurité
+
+- Essais de connexion, d'inscription et de réinitialisation limités par adresse, `429` pendant 15 minutes (`@adonisjs/limiter` 3.1.0, nouvelle dépendance).
+- Le proxy refuse les écritures envoyées par un autre site (#121).
+
+## [0.2.0] - 2026-12-24
+
+### Ajouté
+
 - Documentation : `docs/INCIDENT.md`, procédure à suivre quand un hébergeur est piraté ou qu'un secret a fuité.
 - Tests de bout en bout Playwright et job CI `e2e` : stack complète en conditions de production (#88).
 - Catalogue : bouton +1 chapitre sur les titres « à lire » et « en cours », en vue grille et en vue liste, avec la progression `X / Y` (#76).
@@ -176,7 +191,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.0...v0.1.1

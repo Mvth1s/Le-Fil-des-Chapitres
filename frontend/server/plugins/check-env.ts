@@ -14,7 +14,7 @@
  * recoit une 500 de la plateforme. Les fichiers statiques servis par le CDN
  * ne passent pas par cette fonction.
  */
-const REQUIRED_KEYS = ['basicAuthUser', 'basicAuthPassword', 'apiKey', 'apiUpstream'] as const
+const REQUIRED_KEYS = ['apiKey', 'apiUpstream'] as const
 
 export default defineNitroPlugin(() => {
   if (import.meta.dev) return

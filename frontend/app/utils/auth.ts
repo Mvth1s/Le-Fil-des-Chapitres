@@ -42,6 +42,14 @@ export function isAuthPage(path: string): boolean {
   return (AUTH_PAGES as readonly string[]).includes(path.replace(/\/+$/, '') || '/')
 }
 
+/**
+ * Pages lisibles sans session : le catalogue et ses fiches. Pas l'ajout, la
+ * modification ni la corbeille.
+ */
+export function isPublicPage(path: string): boolean {
+  return /^\/catalogue(?:\/(?!new\/?$|corbeille\/?$)[^/]+)?\/?$/.test(path)
+}
+
 // Endpoints dont une 401 ne doit pas renvoyer vers la connexion : /me sert
 // justement a savoir si une session existe.
 export function isAuthEndpoint(url: string): boolean {

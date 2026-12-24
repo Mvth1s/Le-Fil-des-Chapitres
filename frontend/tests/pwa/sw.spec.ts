@@ -184,7 +184,7 @@ describe('sw.js : ce qui ne passe jamais par le cache', () => {
 })
 
 describe('sw.js : navigations', () => {
-  it('en ligne : aucune reponse, le navigateur gere la requete (invite Basic Auth native)', async () => {
+  it('en ligne : aucune reponse, le navigateur gere la requete', async () => {
     fetchMock.mockClear()
     expect(await dispatchFetch('/liste', { mode: 'navigate' })).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
