@@ -17,7 +17,8 @@ import { findPossibleDuplicates } from '#services/duplicate_finder'
 import { normalizeTitle } from '#services/title_normalizer'
 import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
-import { isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
+import { isNormalizedTitleTaken, isTitleInTrash } from '#validators/webtoon_title_rules'
+import { canManageCatalogue } from '#services/catalogue_permissions'
 import { getCurrentUser } from '#services/current_user'
 
 export default class WebtoonsController {
@@ -75,6 +76,27 @@ export default class WebtoonsController {
     }
 
     const { alternativeTitles, links, ...webtoonFields } = fields
+
+    // Un titre en corbeille ne se recree pas : l'admin ne pourrait plus
+    // restaurer l'ancienne fiche (409). Lui peut le faire, en connaissance
+    // de cause. Meme regle qu'a l'import (services/data_import.ts).
+    if (!canManageCatalogue(user)) {
+      const titles = [webtoonFields.title, ...(alternativeTitles ?? []).map(({ title }) => title)]
+      for (const title of titles) {
+        if (await isTitleInTrash(db, title)) {
+          return response.unprocessableEntity({
+            errors: [
+              {
+                message:
+                  "Ce webtoon est dans la corbeille : seul l'administrateur peut le restaurer.",
+                rule: 'trashed',
+                field: 'title',
+              },
+            ],
+          })
+        }
+      }
+    }
 
     // Transaction : le webtoon, ses genres et ses titres alternatifs sont
     // crees ensemble ou pas du tout.

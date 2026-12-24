@@ -84,7 +84,7 @@ test.group('Synchronisation du catalogue', (group) => {
     })
 
     const first = await run(volumes('12.5', '3', 'none'), volumes('45'))
-    assert.deepEqual(first, { checked: 1, completed: 1, newChapters: 1, failed: 0 })
+    assert.containSubset(first, { checked: 1, completed: 1, newChapters: 1, failed: 0 })
     await webtoon.refresh()
     await webtoon.load('genres')
     assert.containSubset(webtoon.serialize(), {
@@ -157,7 +157,13 @@ test.group('Synchronisation du catalogue', (group) => {
       },
     ])
     const report = await run([], [])
-    assert.deepEqual(report, { checked: 1, completed: 0, newChapters: 1, failed: 0 })
+    assert.containSubset(report, { checked: 1, completed: 0, newChapters: 1, failed: 0 })
+    assert.deepEqual(report.changes, [
+      { title: 'Sync G', completed: false, fr: { from: null, to: 96 }, en: null },
+    ])
+    assert.deepEqual(report.errors, [
+      { title: 'Sync G', message: 'flux WEBTOON illisible (HTTP 500)' },
+    ])
     await webtoon.refresh()
     assert.equal(webtoon.latestChapterFr, 96)
     assert.isNull(webtoon.latestChapterEn)
@@ -183,7 +189,7 @@ test.group('Synchronisation du catalogue', (group) => {
     })
 
     const report = await run([], [], true)
-    assert.deepEqual(report, { checked: 1, completed: 1, newChapters: 1, failed: 1 })
+    assert.containSubset(report, { checked: 1, completed: 1, newChapters: 1, failed: 1 })
     await kept.refresh()
     assert.isNull(kept.latestChapterEn)
     assert.isNull(kept.syncedAt)

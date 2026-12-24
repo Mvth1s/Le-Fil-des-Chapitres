@@ -105,7 +105,8 @@ jobs:
           } | ssh -F "$SSH_CONFIG" -o ServerAliveInterval=30 alwaysdata 'bash -s' | tee "$RUNNER_TEMP/sync.log"
 
       - name: Discord summary
-        # Bilan (derniere ligne du journal), puis les fiches qui ont bouge.
+        # Bilan ecrit par la commande (backend/app/services/sync_summary.ts), apres
+        # le repere. Sans lui, le releve s'est arrete en route : fin du journal.
         if: always()
         env:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_CATALOGUE }}
@@ -113,16 +114,20 @@ jobs:
           STATUS: ${{ job.status }}
         run: |
           log="$RUNNER_TEMP/sync.log"
-          if [ "$STATUS" = success ]; then
-            export TITLE="Relevé du catalogue" COLOR=9149290
-          else
+          summary=$([ -f "$log" ] && sed '1,/^=== BILAN ===$/d' "$log" || true)
+          if [ "$STATUS" != success ]; then
             export TITLE="Relevé du catalogue en échec" COLOR=13147045
+          elif ! grep -qx '\*\*Erreurs (0)\*\*' <<< "$summary"; then
+            export TITLE="Relevé du catalogue terminé, avec des erreurs" COLOR=14201402
+          else
+            export TITLE="Relevé du catalogue terminé" COLOR=9149290
           fi
-          {
-            [ -s "$log" ] && printf '**%s**\n\n' "$(tail -n 1 "$log")"
-            [ -s "$log" ] && head -n -1 "$log" | head -n 40 | cut -c 1-150
-            true
-          } | .github/scripts/discord.sh
+          if [ -n "$summary" ]; then
+            printf '%s\n' "$summary"
+          else
+            echo "Le relevé s'est arrêté avant son bilan. Fin du journal :"
+            printf '```\n%s\n```\n' "$(tail -n 15 "$log" 2>/dev/null | cut -c 1-150)"
+          fi | .github/scripts/discord.sh
 
       - name: Remove SSH material
         if: always()

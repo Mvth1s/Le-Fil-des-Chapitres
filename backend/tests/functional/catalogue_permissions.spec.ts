@@ -331,3 +331,33 @@ test.group('Droits du catalogue - couverture du createur', (group) => {
     response.assertStatus(404)
   })
 })
+
+test.group('Titre en corbeille', (group) => {
+  isolate(group)
+
+  test('un membre ne peut pas le recreer, l admin oui', async ({ client }) => {
+    const reader = await createUser('brisevent-lectrice')
+    const trashed = await Webtoon.create({
+      title: 'Brisevent Corbeille',
+      author: 'Auteur',
+      deletedAt: DateTime.now(),
+    })
+    await trashed
+      .related('alternativeTitles')
+      .create({ title: 'Brisevent Autre Nom', language: 'en' })
+
+    for (const title of ['brisevent corbeille', 'Brisevent autre nom']) {
+      const response = await client
+        .post('/api/webtoons')
+        .loginAs(reader)
+        .json({ title, author: 'Auteur' })
+      response.assertStatus(422)
+      response.assertBodyContains({ errors: [{ field: 'title', rule: 'trashed' }] })
+    }
+    const created = await client
+      .post('/api/webtoons')
+      .loginAs(await adminUser())
+      .json({ title: 'Brisevent Corbeille', author: 'Auteur' })
+    created.assertStatus(201)
+  })
+})
