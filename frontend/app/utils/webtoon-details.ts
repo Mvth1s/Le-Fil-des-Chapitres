@@ -1,4 +1,4 @@
-import type { LinkLanguage, OriginCountry, Webtoon } from '~/types/webtoon'
+import type { LinkLanguage, OriginCountry, Webtoon, WebtoonLink } from '~/types/webtoon'
 import type { UserWebtoon } from '~/types/user-webtoon'
 
 // Libelles des informations de la fiche (formulaire, fiche, filtres).
@@ -58,6 +58,12 @@ export function linkSite(url: string): string {
   return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
 }
 
+// Lien ouvert par le bouton "Lire" : le premier en francais, sinon le premier.
+export function readingLink(webtoon: Pick<Webtoon, 'links'>): WebtoonLink | null {
+  const links = webtoon.links ?? []
+  return links.find((link) => link.language === 'fr') ?? links[0] ?? null
+}
+
 export interface RemainingChapters {
   language: 'fr' | 'en'
   count: number
@@ -78,14 +84,28 @@ export function remainingChapters(
     .filter(({ count }) => count > 0)
 }
 
-// "12 à lire en FR, 20 en EN", null si rien de plus n'est connu. Seulement
-// pour une lecture commencee : ailleurs, tout serait "a lire".
+// Seulement pour une lecture commencee : ailleurs, tout serait "a lire".
+function unreadChapters(
+  entry: Pick<UserWebtoon, 'status' | 'chaptersRead'>,
+  webtoon: Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
+): RemainingChapters[] {
+  const started = entry.status === 'reading' || entry.status === 'on_hold'
+  return started ? remainingChapters(entry.chaptersRead, webtoon) : []
+}
+
+// Chapitres a lire dans la langue la plus avancee, null si aucun (tri de la
+// liste) : meme regle que le badge.
+export function unreadCount(entry: UserWebtoon): number | null {
+  const counts = unreadChapters(entry, entry.webtoon).map(({ count }) => count)
+  return counts.length > 0 ? Math.max(...counts) : null
+}
+
+// "12 à lire en FR, 20 en EN", null si rien de plus n'est connu.
 export function remainingChaptersLabel(
   entry: Pick<UserWebtoon, 'status' | 'chaptersRead'>,
   webtoon: Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
 ): string | null {
-  if (entry.status !== 'reading' && entry.status !== 'on_hold') return null
-  const [first, second] = remainingChapters(entry.chaptersRead, webtoon)
+  const [first, second] = unreadChapters(entry, webtoon)
   if (!first) return null
   const label = t('{0} à lire en {1}', [first.count, first.language.toUpperCase()])
   return second

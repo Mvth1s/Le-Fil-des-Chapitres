@@ -163,7 +163,13 @@ test.group('Synchronisation du catalogue', (group) => {
     const report = await run([], [])
     assert.containSubset(report, { checked: 1, completed: 0, newChapters: 1, failed: 0 })
     assert.deepEqual(report.changes, [
-      { title: 'Sync G', completed: false, fr: { from: null, to: 96 }, en: null },
+      {
+        id: webtoon.id,
+        title: 'Sync G',
+        completed: false,
+        fr: { from: null, to: 96 },
+        en: null,
+      },
     ])
     assert.deepEqual(report.errors, [
       { title: 'Sync G', message: 'flux WEBTOON illisible (HTTP 500)' },

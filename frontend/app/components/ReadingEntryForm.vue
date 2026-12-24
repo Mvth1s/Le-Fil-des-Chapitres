@@ -2,9 +2,11 @@
 import type { Tag } from '~/types/tag'
 import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 
-// Formulaire d'edition d'une entree de la liste de lecture (US-07), affiche
-// dans une AppModal par pages/liste/index.vue. Il valide cote client avant
-// d'emettre `submit` ; les erreurs serveur (422) sont fournies par le parent.
+// Formulaire d'edition d'une entree de la liste de lecture (US-07) : dans une
+// AppModal sur la liste (crayon des cartes), ou dans la fiche (`inline` :
+// l'essentiel sur une ligne, le reste replie, pas d'annulation). Il valide cote
+// client avant d'emettre `submit` ; les erreurs serveur (422) sont fournies
+// par le parent.
 const props = withDefaults(
   defineProps<{
     entry: UserWebtoon
@@ -13,12 +15,14 @@ const props = withDefaults(
     errors?: Record<string, string>
     globalError?: string
     submitting?: boolean
+    inline?: boolean
   }>(),
   {
     tags: () => [],
     errors: () => ({}),
     globalError: '',
     submitting: false,
+    inline: false,
   }
 )
 
@@ -32,15 +36,13 @@ const statusOptions = USER_WEBTOON_STATUSES.map((value) => ({
   label: t(STATUS_LABELS[value]),
 }))
 
-const values = reactive<ReadingEntryFormValues>({
-  status: props.entry.status,
-  chaptersRead: props.entry.chaptersRead,
-  rating: props.entry.rating ?? '',
-  comment: props.entry.comment ?? '',
-  startedAt: toDateInputValue(props.entry.startedAt),
-  finishedAt: toDateInputValue(props.entry.finishedAt),
-  tagIds: props.entry.tags.map((tag) => tag.id),
-})
+const values = reactive(readingEntryValues(props.entry))
+// Entree changee ailleurs (+1 de la fiche, valeurs ajustees par le serveur) :
+// seuls les champs non modifies suivent, une saisie en cours est gardee.
+watch(
+  () => props.entry,
+  (entry, previous) => Object.assign(values, changedValues(previous, entry, values))
+)
 
 const clientErrors = ref<Record<string, string>>({})
 const shownErrors = computed(() => ({ ...props.errors, ...clientErrors.value }))
@@ -62,6 +64,13 @@ const chaptersLabel =
     : chaptersMax === null
       ? t('Chapitres lus ({0} parus)', [chaptersTotal])
       : t('Chapitres lus (sur {0})', [chaptersTotal])
+
+// Champs replies dans la fiche ; ouverts d'office s'il y a un commentaire ou
+// une erreur a montrer.
+const moreOpen = ref(!!props.entry.comment)
+watch(shownErrors, (errors) => {
+  if (errors.comment || errors.startedAt || errors.finishedAt || errors.tagIds) moreOpen.value = true
+})
 
 const formRef = ref<HTMLFormElement | null>(null)
 
@@ -88,56 +97,67 @@ async function handleSubmit() {
       {{ globalError }}
     </p>
 
-    <AppSelect v-model="values.status" :label="t('Statut')" :options="statusOptions" />
+    <div class="reading-entry-form__main" :class="{ 'is-inline': inline }">
+      <AppSelect v-model="values.status" :label="t('Statut')" :options="statusOptions" />
 
-    <AppInput
-      v-model="values.chaptersRead"
-      :label="chaptersLabel"
-      type="number"
-      :min="0"
-      :max="inputMax"
-      :step="1"
-      :error="shownErrors.chaptersRead"
-    />
-
-    <AppInput
-      v-model="values.rating"
-      :label="t('Note (0 à 10, facultative)')"
-      type="number"
-      :min="0"
-      :max="10"
-      :step="0.5"
-      :error="shownErrors.rating"
-    />
-
-    <div class="reading-entry-form__field">
-      <label :for="commentId" class="reading-entry-form__label">{{ t('Commentaire (facultatif)') }}</label>
-      <textarea
-        :id="commentId"
-        v-model="values.comment"
-        rows="4"
-        class="reading-entry-form__textarea"
-        :aria-invalid="!!shownErrors.comment"
-        :aria-describedby="shownErrors.comment ? `${commentId}-error` : undefined"
+      <AppInput
+        v-model="values.chaptersRead"
+        :label="chaptersLabel"
+        type="number"
+        :min="0"
+        :max="inputMax"
+        :step="1"
+        :error="shownErrors.chaptersRead"
       />
-      <p v-if="shownErrors.comment" :id="`${commentId}-error`" class="reading-entry-form__error">
-        {{ shownErrors.comment }}
-      </p>
+
+      <AppInput
+        v-model="values.rating"
+        :label="t('Note (0 à 10, facultative)')"
+        type="number"
+        :min="0"
+        :max="10"
+        :step="0.5"
+        :error="shownErrors.rating"
+      />
     </div>
 
-    <div class="reading-entry-form__dates">
-      <AppInput
-        v-model="values.startedAt"
-        :label="t('Date de début')"
-        type="date"
-        :error="shownErrors.startedAt"
-      />
-      <AppInput
-        v-model="values.finishedAt"
-        :label="t('Date de fin')"
-        type="date"
-        :error="shownErrors.finishedAt"
-      />
+    <component
+      :is="inline ? 'details' : 'div'"
+      :open="inline ? moreOpen : undefined"
+      @toggle="moreOpen = ($event.target as HTMLDetailsElement).open"
+    >
+      <summary v-if="inline" class="reading-entry-form__summary">
+        {{ t('Commentaire, dates et tags') }}
+      </summary>
+      <div class="reading-entry-form__more">
+        <div class="reading-entry-form__field">
+          <label :for="commentId" class="reading-entry-form__label">{{ t('Commentaire (facultatif)') }}</label>
+          <textarea
+            :id="commentId"
+            v-model="values.comment"
+            rows="4"
+            class="reading-entry-form__textarea"
+            :aria-invalid="!!shownErrors.comment"
+            :aria-describedby="shownErrors.comment ? `${commentId}-error` : undefined"
+          />
+          <p v-if="shownErrors.comment" :id="`${commentId}-error`" class="reading-entry-form__error">
+            {{ shownErrors.comment }}
+          </p>
+      </div>
+
+      <div class="reading-entry-form__dates">
+        <AppInput
+          v-model="values.startedAt"
+          :label="t('Date de début')"
+          type="date"
+          :error="shownErrors.startedAt"
+        />
+        <AppInput
+          v-model="values.finishedAt"
+          :label="t('Date de fin')"
+          type="date"
+          :error="shownErrors.finishedAt"
+        />
     </div>
 
     <!-- Cases a cocher natives dans un fieldset : selection multiple
@@ -164,9 +184,13 @@ async function handleSubmit() {
         {{ shownErrors.tagIds }}
       </p>
     </fieldset>
+    </div>
+    </component>
 
     <div class="reading-entry-form__actions">
+      <slot name="actions" />
       <AppButton
+        v-if="!inline"
         variant="outline"
         size="sm"
         :aria-disabled="submitting"
@@ -182,10 +206,35 @@ async function handleSubmit() {
 </template>
 
 <style scoped>
-.reading-entry-form {
+.reading-entry-form,
+.reading-entry-form__main,
+.reading-entry-form__more {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-md);
+}
+
+/* Fiche : statut, chapitres et note cote a cote si la place le permet. */
+.reading-entry-form__main.is-inline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  align-items: start;
+}
+
+.reading-entry-form__summary {
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reading-entry-form__summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+details[open] > .reading-entry-form__more {
+  margin-top: var(--spacing-md);
 }
 
 /* Meme style que les champs d'AppInput (voir WebtoonForm.vue pour la

@@ -11,7 +11,8 @@ const MAX_LENGTH = 3900
 const MAX_ERRORS = 10
 
 /** Un titre ne doit pas etre lu comme du Markdown. */
-const escape = (text: string) => text.slice(0, 90).replace(/[\\*_~`|>#[\]()]/g, '\\$&')
+export const escapeMarkdown = (text: string) =>
+  text.slice(0, 90).replace(/[\\*_~`|>#[\]()]/g, '\\$&')
 
 function duration(ms: number) {
   const seconds = Math.round(ms / 1000)
@@ -34,7 +35,7 @@ function changeLine({ title, completed, fr, en }: SyncReport['changes'][number])
     ...chapters('EN', en),
     ...(completed ? ['fiche complétée'] : []),
   ]
-  return `- ${escape(title)} : ${details.join(', ')}`
+  return `- ${escapeMarkdown(title)} : ${details.join(', ')}`
 }
 
 export function syncSummary(report: SyncReport, elapsedMs: number): string {
@@ -53,7 +54,7 @@ export function syncSummary(report: SyncReport, elapsedMs: number): string {
   // Les erreurs d'abord dans le budget : elles demandent une action.
   const errors = report.errors
     .slice(0, MAX_ERRORS)
-    .map(({ title, message }) => `- ${escape(title)} : ${escape(message)}`)
+    .map(({ title, message }) => `- ${escapeMarkdown(title)} : ${escapeMarkdown(message)}`)
   const hiddenErrors = report.errors.length - errors.length
   if (hiddenErrors > 0) errors.push(`- et ${hiddenErrors} de plus, dans le journal`)
 

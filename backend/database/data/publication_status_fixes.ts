@@ -67,3 +67,38 @@ export const PUBLICATION_STATUS_FIXES = {
     'chin5uq', // The Greatest Estate Developer
   ],
 }
+
+/*
+| Suite du meme releve (migration 1798900000002) : etats que MangaUpdates ecrit
+| autrement (Completed, Axed, Discontinued, Dropped).
+*/
+export const PUBLICATION_STATUS_FIXES_2 = {
+  cancelled: [
+    '76fidgc', // Academy's Undercover Professor
+    'zafbgd1', // I Am Han Sanqian
+    'udohxph', // I Became the Successor of the Martial God
+    '5h5roux', // I Stand Beyond the Heavens
+    'zsgtiof', // Is This Hero for Real?
+    'w9rit2e', // Please Have a Meal
+    'e9scqbw', // Rebirth of the Urban Mad Immortal
+    'yhflqwb', // Rise of the Demon King
+    '2y5ed4f', // Sono Mono. Nochi ni...
+    'fcefln5', // Sword Breaker
+    '6tpxfh0', // The Iron-Blooded Necromancer Has Returned
+    'n048hww', // The Sword God From a Ruined World
+    '1gb1z4v', // Vengeance of the Heavenly Demon
+    'egvweo7', // White Dragon Duke: Pendragon
+    'k6675h7', // World's Apocalypse Online
+  ],
+  finished: [
+    '2el52g6', // Another Emperor Reborn
+    'pij8829', // Born to Be a God
+    'zewuyhl', // Boss in School
+    'j7x0kkd', // Damn Reincarnation
+    'bo7urlk', // I Picked Up an Attribute
+    'grf54ro', // My Daughter Is a Dragon
+    'mvvxdnp', // The Late Game Healer Is Way Too Strong
+    '8e04iz6', // The Tutorial Tower of the Advanced Player
+    'qu9pvzg', // Transcension Academy
+  ],
+}

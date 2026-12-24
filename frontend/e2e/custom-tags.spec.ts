@@ -53,7 +53,7 @@ test('tags personnels : creation, assignation, filtre, suppression', async ({ pa
 
   // 2. Assignation dans la modale d'edition de l'entree.
   await gotoHydrated(page, '/liste')
-  await page.getByRole('button', { name: title, exact: true }).click()
+  await page.getByRole('button', { name: `Modifier ma lecture, ${title}` }).click()
   const edit = page.getByRole('dialog', { name: 'Modifier ma lecture' })
   await edit.getByRole('checkbox', { name: tagName }).check()
   await edit.getByRole('button', { name: 'Enregistrer' }).click()
@@ -63,8 +63,8 @@ test('tags personnels : creation, assignation, filtre, suppression', async ({ pa
 
   // 3. Filtre par tag, combine a la recherche et a l'onglet.
   await page.getByLabel('Tag', { exact: true }).selectOption({ label: tagName })
-  await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: otherTitle, exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: otherTitle, exact: true })).toHaveCount(0)
   await expect(page.locator('.toolbar__count')).toHaveText('1 titre')
   await page.getByRole('button', { name: /^En cours/ }).click()
   await expect(page.locator('.toolbar__count')).toHaveText('1 titre')
@@ -79,7 +79,7 @@ test('tags personnels : creation, assignation, filtre, suppression', async ({ pa
   await expect(row).toHaveCount(0)
 
   await gotoHydrated(page, '/liste')
-  await expect(page.getByRole('button', { name: title, exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: title, exact: true })).toBeVisible()
   await expect(page.locator('.wt-card').filter({ hasText: title }).first()).not.toContainText(
     tagName
   )
