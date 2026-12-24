@@ -33,6 +33,11 @@ jobs:
       run:
         shell: bash
     steps:
+      # Pour .github/scripts/discord.sh.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Configure SSH
         # Identique a deploy-backend.yml.
         env:
@@ -97,8 +102,28 @@ jobs:
           }
           main </dev/null
           REMOTE
-          } | ssh -F "$SSH_CONFIG" -o ServerAliveInterval=30 alwaysdata 'bash -s'
+          } | ssh -F "$SSH_CONFIG" -o ServerAliveInterval=30 alwaysdata 'bash -s' | tee "$RUNNER_TEMP/sync.log"
+
+      - name: Discord summary
+        # Bilan (derniere ligne du journal), puis les fiches qui ont bouge.
+        if: always()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_CATALOGUE }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STATUS: ${{ job.status }}
+        run: |
+          log="$RUNNER_TEMP/sync.log"
+          if [ "$STATUS" = success ]; then
+            export TITLE="Relevé du catalogue" COLOR=9149290
+          else
+            export TITLE="Relevé du catalogue en échec" COLOR=13147045
+          fi
+          {
+            [ -s "$log" ] && printf '**%s**\n\n' "$(tail -n 1 "$log")"
+            [ -s "$log" ] && head -n -1 "$log" | head -n 40 | cut -c 1-150
+            true
+          } | .github/scripts/discord.sh
 
       - name: Remove SSH material
         if: always()
-        run: rm -rf "$RUNNER_TEMP/deploy-ssh"
+        run: rm -rf "$RUNNER_TEMP/deploy-ssh" "$RUNNER_TEMP/sync.log"

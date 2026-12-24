@@ -3,18 +3,20 @@ import db from '@adonisjs/lucid/services/db'
 import type { OriginCountry } from '#models/webtoon'
 
 /*
-| Complete les fiches a partir de MangaUpdates et MangaDex (commande
+| Complete les fiches a partir de MangaUpdates, MangaDex et WEBTOON (commande
 | webtoons:sync, lancee chaque nuit par .github/workflows/update-catalogue.yml).
 |
 | Une fiche est suivie si sa description contient une ligne
 | "Source : https://www.mangaupdates.com/series/<id>/..." ou
-| "Source : https://mangadex.org/title/<uuid>".
+| "Source : https://mangadex.org/title/<uuid>", ou si un de ses liens de
+| lecture mene a une serie WEBTOON officielle (webtoons.com, /fr/ ou /en/) :
+| le flux RSS que le site publie donne alors le dernier episode.
 |
 | - Au premier passage seulement : artiste, pays, annee de debut (champs
 |   vides) et genres (ajoutes, jamais retires). Ensuite les corrections
 |   faites a la main ne sont plus touchees.
-| - A chaque passage : dernier chapitre connu en FR (MangaDex) et en EN (le
-|   plus haut des deux sites). Jamais en baisse : une source en retard ou
+| - A chaque passage : dernier chapitre connu en FR (MangaDex, WEBTOON)
+|   et en EN (MangaUpdates, MangaDex, WEBTOON), le plus haut l'emporte. Jamais en baisse : une source en retard ou
 |   une saisie manuelle plus recente ne fait pas reculer le compteur.
 |
 | Une fiche terminee n'est relue que tous les 30 jours.
@@ -23,6 +25,8 @@ import type { OriginCountry } from '#models/webtoon'
 const MANGAUPDATES = /Source : https:\/\/www\.mangaupdates\.com\/series\/([0-9a-z]{1,12})\b/
 const MANGADEX =
   /Source : https:\/\/mangadex\.org\/title\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/
+const WEBTOON =
+  /^https:\/\/www\.webtoons\.com\/(fr|en)\/([a-z0-9-]+)\/([a-z0-9-]+)\/list\?title_no=(\d+)$/
 const USER_AGENT = 'LeFilDesChapitres/1.0 (+https://github.com/Mvth1s/Le-Fil-des-Chapitres)'
 // MangaDex accepte 5 requetes par seconde, MangaUpdates demande un rythme
 // raisonnable sans donner de chiffre.
@@ -156,13 +160,15 @@ export interface SourceDetails {
   genreSlugs: string[]
 }
 
-export async function fetchJson(url: string) {
+/** Corps JSON, ou texte pour un flux RSS. */
+export async function fetchSource(url: string) {
   const response = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' },
+    headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json, application/rss+xml' },
     signal: AbortSignal.timeout(20_000),
   })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return response.json()
+  const type = response.headers.get('content-type') ?? ''
+  return type.includes('json') ? response.json() : response.text()
 }
 
 /** "AAAA" ou null : l'annee est un texte libre sur MangaUpdates. */
@@ -233,10 +239,25 @@ export function latestFromAggregate(aggregate: any): number | null {
   return highest(chapters)
 }
 
+/**
+ * Dernier episode d'un flux RSS WEBTOON : "Ep. 96", "EP188", "Ep.24 Titre".
+ * Un titre marque d'une saison est ignore : sa numerotation peut repartir de 1.
+ */
+export function latestFromWebtoonRss(xml: string): number | null {
+  // Le premier bloc est l'en-tete du flux (titre de la serie).
+  const titles = xml
+    .split('<item>')
+    .slice(1)
+    .map((item) => item.match(/<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/)?.[1] ?? '')
+  return highest(titles.map((title) => toChapter(title.match(/^[ée]p(?:isode)?\.?\s*(\d+)/i)?.[1])))
+}
+
 interface Row {
   id: string
   title: string
-  description: string
+  description: string | null
+  /** Liens vers webtoons.com seulement. */
+  webtoon_urls: string[]
   latest_chapter_fr: number | null
   latest_chapter_en: number | null
   synced_at: Date | null
@@ -248,8 +269,9 @@ interface Row {
  * retenue, jamais un titre ressemblant.
  */
 async function readSources(row: Row, get: FetchJson) {
-  let muId = row.description.match(MANGAUPDATES)?.[1] ?? null
-  const mdId = row.description.match(MANGADEX)?.[1]
+  const description = row.description ?? ''
+  let muId = description.match(MANGAUPDATES)?.[1] ?? null
+  const mdId = description.match(MANGADEX)?.[1]
   let manga: any = null
 
   if (!muId && mdId) {
@@ -277,14 +299,39 @@ async function readSources(row: Row, get: FetchJson) {
     return latestFromAggregate(await get(url))
   }
 
+  const details = [
+    ...(series ? [detailsFromMangaUpdates(series)] : []),
+    ...(manga ? [detailsFromMangaDex(manga)] : []),
+  ]
   return {
-    details: mergeDetails([
-      ...(series ? [detailsFromMangaUpdates(series)] : []),
-      ...(manga ? [detailsFromMangaDex(manga)] : []),
-    ]),
+    // null : aucune de ces deux sources, rien pour completer la fiche.
+    details: details.length > 0 ? mergeDetails(details) : null,
     fr: await latest('fr'),
     en: highest([toChapter(series?.latest_chapter), await latest('en')]),
   }
+}
+
+/** Derniers episodes WEBTOON. Un flux en panne n'empeche pas de lire le reste. */
+async function readWebtoon(row: Row, get: FetchJson, log: (line: string) => void) {
+  const latest: Record<string, number | null> = { fr: null, en: null }
+  for (const url of row.webtoon_urls) {
+    const match = url.match(WEBTOON)
+    if (!match) continue
+    const [, language, genre, slug, titleNo] = match
+    try {
+      const xml = await get(
+        `https://www.webtoons.com/${language}/${genre}/${slug}/rss?title_no=${titleNo}`
+      )
+      latest[language] = highest([latest[language], latestFromWebtoonRss(String(xml))])
+    } catch (error) {
+      log(`${row.title} : flux WEBTOON illisible (${errorMessage(error)})`)
+    }
+  }
+  return latest
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'erreur inconnue'
 }
 
 /** Premiere valeur connue de chaque champ, union des genres. */
@@ -306,6 +353,9 @@ export interface SyncReport {
   failed: number
 }
 
+const WEBTOON_LINKS = `SELECT url FROM webtoon_links
+  WHERE webtoon_id = webtoons.id AND url LIKE 'https://www.webtoons.com/%'`
+
 export async function syncCatalogue(options: {
   dryRun?: boolean
   /** Requetes sans attente, pour les tests. */
@@ -313,7 +363,7 @@ export async function syncCatalogue(options: {
   get?: FetchJson
   log?: (line: string) => void
 }): Promise<SyncReport> {
-  const { dryRun = false, noDelay = false, get = fetchJson, log = () => {} } = options
+  const { dryRun = false, noDelay = false, get = fetchSource, log = () => {} } = options
   const politeGet: FetchJson = async (url) => {
     if (!noDelay) {
       const isMangaDex = url.startsWith('https://api.mangadex.org/')
@@ -326,7 +376,11 @@ export async function syncCatalogue(options: {
   const rows: Row[] = await db
     .from('webtoons')
     .whereNull('deleted_at')
-    .whereRaw("description ~ 'Source : https://(www\\.mangaupdates\\.com|mangadex\\.org)/'")
+    .where((query) =>
+      query
+        .whereRaw("description ~ 'Source : https://(www\\.mangaupdates\\.com|mangadex\\.org)/'")
+        .orWhereRaw(`EXISTS (${WEBTOON_LINKS})`)
+    )
     .where((query) =>
       query
         .whereNot('publication_status', 'finished')
@@ -335,19 +389,24 @@ export async function syncCatalogue(options: {
     )
     .orderBy('title', 'asc')
     .select('id', 'title', 'description')
+    .select(db.raw(`ARRAY(${WEBTOON_LINKS} ORDER BY position) AS webtoon_urls`))
     .select('latest_chapter_fr', 'latest_chapter_en', 'synced_at')
 
   const report: SyncReport = { checked: 0, completed: 0, newChapters: 0, failed: 0 }
   for (const row of rows) {
-    if (!MANGAUPDATES.test(row.description) && !MANGADEX.test(row.description)) continue
     try {
-      const { details, fr, en } = await readSources(row, politeGet)
-      const first = row.synced_at === null
+      const sources = await readSources(row, politeGet)
+      const webtoon = await readWebtoon(row, politeGet, log)
+      const fr = highest([sources.fr, webtoon.fr])
+      const en = highest([sources.en, webtoon.en])
+      const { details } = sources
+      const first = row.synced_at === null && details !== null
       const isNewer = (found: number | null, known: number | null) =>
         found !== null && found > (known ?? 0)
       const newer = isNewer(fr, row.latest_chapter_fr) || isNewer(en, row.latest_chapter_en)
 
-      if (!dryRun) await save(row.id, first ? details : null, fr, en)
+      if (!dryRun)
+        await save(row.id, { details: first ? details : null, synced: details !== null, fr, en })
       report.checked++
       if (first) report.completed++
       if (newer) report.newChapters++
@@ -357,7 +416,7 @@ export async function syncCatalogue(options: {
     } catch (error) {
       // Une fiche en echec n'arrete pas les autres : reprise au passage suivant.
       report.failed++
-      log(`${row.title} : echec (${error instanceof Error ? error.message : 'erreur inconnue'})`)
+      log(`${row.title} : echec (${errorMessage(error)})`)
     }
   }
   return report
@@ -370,10 +429,16 @@ export async function syncCatalogue(options: {
  */
 async function save(
   id: string,
-  details: SourceDetails | null,
-  fr: number | null,
-  en: number | null
+  values: {
+    details: SourceDetails | null
+    /** Faux sans MangaUpdates ni MangaDex : une source ajoutee plus tard doit
+     * encore completer la fiche. */
+    synced: boolean
+    fr: number | null
+    en: number | null
+  }
 ) {
+  const { details, synced, fr, en } = values
   await db.transaction(async (trx) => {
     await trx.rawQuery(
       `UPDATE webtoons SET
@@ -384,7 +449,7 @@ async function save(
          -- Une fin deja saisie avant cette annee : on ne cree pas d'incoherence.
          release_start = COALESCE(release_start,
            CASE WHEN release_end IS NULL OR left(release_end, 4) >= ?::text THEN ?::text END),
-         synced_at = now()
+         synced_at = CASE WHEN ?::boolean THEN now() ELSE synced_at END
        WHERE id = ?`,
       // Le type de rawQuery refuse null, accepte pourtant par PostgreSQL.
       [
@@ -394,6 +459,7 @@ async function save(
         details?.country ?? null,
         details?.year ?? null,
         details?.year ?? null,
+        synced,
         id,
       ] as any[]
     )

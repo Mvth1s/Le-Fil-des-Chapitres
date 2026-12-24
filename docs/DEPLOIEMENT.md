@@ -750,3 +750,18 @@ ce dump ni dans l'export JSON : les copier à part (section 4.4).
 | `ALWAYSDATA_API_TOKEN`, `_ACCOUNT`, `_SITE_ID` | | | oui | |
 | `ALWAYSDATA_APP_DIR` | | | variable | |
 | `BACKEND_HEALTH_URL` | | | oui | |
+
+---
+
+## Notifications Discord (facultatif)
+
+Deux webhooks, un par salon, enregistrés comme secrets du **dépôt** (Settings > Secrets and
+variables > Actions > New repository secret), pas de l'environnement `production` :
+
+| Secret | Salon | Contenu |
+|---|---|---|
+| `DISCORD_WEBHOOK_CATALOGUE` | Relevé | Bilan de chaque relevé de nuit (`update-catalogue.yml`) |
+| `DISCORD_WEBHOOK_PROJET` | Projet | Déploiements, CI en échec sur `dev` et `main`, PR, issues, versions (`notify-discord.yml`) |
+
+L'adresse d'un webhook vaut mot de passe : quiconque la possède peut écrire dans le salon. Si elle
+fuite, supprimer le webhook dans Discord, en créer un autre et remplacer le secret.

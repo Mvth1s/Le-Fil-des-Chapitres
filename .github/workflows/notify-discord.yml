@@ -1,0 +1,98 @@
+# Vie du projet sur Discord : deploiements, CI rouge sur dev ou main, PR
+# ouvertes et fusionnees, issues, versions. Le releve du catalogue a son
+# propre salon (update-catalogue.yml).
+#
+# Secret de depot DISCORD_WEBHOOK_PROJET (Settings > Secrets and variables >
+# Actions). Absent, le job ne fait rien.
+#
+# Securite : titres et noms viennent de l'exterieur, ils passent par des
+# variables d'environnement, jamais dans le texte du script. Une PR de fork
+# n'a pas acces au secret (evenement pull_request) : aucun message.
+
+name: Notify Discord
+
+on:
+  workflow_run:
+    workflows: ['CI', 'Deploy backend']
+    types: [completed]
+  # Vercel ne signale ses deploiements que par un statut de commit. Pas
+  # deployment_status : GitHub l'emet pour chaque job de l'environnement
+  # "production", releve du catalogue compris.
+  status:
+  pull_request:
+    types: [opened, closed]
+  issues:
+    types: [opened, closed]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    # CI : seulement les echecs sur dev et main. Vercel : seulement la fin
+    # d'un deploiement de production. PR fermee sans fusion : rien.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+        (github.event.workflow_run.name != 'CI' ||
+          (github.event.workflow_run.conclusion == 'failure' &&
+            contains(fromJSON('["dev", "main"]'), github.event.workflow_run.head_branch)))) ||
+      (github.event_name == 'status' && github.event.context == 'Vercel' &&
+        github.event.state != 'pending' &&
+        contains(github.event.branches.*.name, 'main')) ||
+      (github.event_name == 'pull_request' &&
+        (github.event.action == 'opened' || github.event.pull_request.merged)) ||
+      github.event_name == 'issues' ||
+      github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Send message
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_PROJET }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          RESULT: ${{ github.event.workflow_run.conclusion || github.event.state }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch || github.event.pull_request.base.ref }}
+          NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          SUBJECT: ${{ github.event.pull_request.title || github.event.issue.title || github.event.release.name || github.event.release.tag_name || github.event.workflow_run.display_title || github.event.commit.commit.message }}
+          LINK: ${{ github.event.workflow_run.html_url || github.event.pull_request.html_url || github.event.issue.html_url || github.event.release.html_url || github.event.target_url }}
+        run: |
+          # Verts, rose et bleu de la charte, en decimal.
+          green=9149290 red=13147045 blue=9416389
+          COLOR=$blue
+          case "$EVENT" in
+            workflow_run | status)
+              case "$EVENT:$WORKFLOW" in
+                workflow_run:CI) what="CI sur $BRANCH" ;;
+                workflow_run:*) what="Déploiement du backend" ;;
+                *) what="Déploiement du site" ;;
+              esac
+              if [ "$RESULT" = success ]; then
+                TITLE="$what réussi" COLOR=$green
+              else
+                TITLE="$what en échec" COLOR=$red
+              fi ;;
+            pull_request)
+              if [ "$ACTION" = opened ]; then
+                TITLE="PR #$NUMBER ouverte"
+              else
+                TITLE="PR #$NUMBER fusionnée dans $BRANCH" COLOR=$green
+              fi ;;
+            issues)
+              if [ "$ACTION" = opened ]; then
+                TITLE="Issue #$NUMBER ouverte"
+              else
+                TITLE="Issue #$NUMBER fermée" COLOR=$green
+              fi ;;
+            release) TITLE="Nouvelle version" COLOR=$green ;;
+          esac
+          export TITLE COLOR
+          # Premiere ligne : un message de commit peut etre long.
+          printf '%s' "${SUBJECT%%$'\n'*}" | .github/scripts/discord.sh

@@ -1,7 +1,8 @@
 import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Webtoon from '#models/webtoon'
-import { syncCatalogue, type FetchJson } from '#services/catalogue_sync'
+import WebtoonLink from '#models/webtoon_link'
+import { latestFromWebtoonRss, syncCatalogue, type FetchJson } from '#services/catalogue_sync'
 
 const MANGADEX_ID = '11111111-2222-4333-8444-555555555555'
 const DESCRIPTION = 'Resume.\n\nSource : https://www.mangaupdates.com/series/abc1234/titre'
@@ -34,10 +35,19 @@ const manga = {
   relationships: [],
 }
 
+const rss = (...titles: string[]) =>
+  `<rss><channel><title><![CDATA[Ep. 999]]></title>${titles
+    .map((title) => `<item><title><![CDATA[${title}]]></title></item>`)
+    .join('')}</channel></rss>`
+
 /** Fausses API : aucune requete reseau dans les tests. */
 const fakeGet =
   (chapters: { fr: unknown; en: unknown }): FetchJson =>
   async (url) => {
+    if (url.includes('webtoons.com')) {
+      if (!url.endsWith('/fr/action/titre/rss?title_no=12')) throw new Error('HTTP 500')
+      return rss('Ep. 96', 'Ep. 95')
+    }
     if (url.startsWith('https://api.mangaupdates.com/v1/series/')) {
       if (url !== `https://api.mangaupdates.com/v1/series/${Number.parseInt('abc1234', 36)}`) {
         throw new Error('HTTP 404')
@@ -63,6 +73,7 @@ test.group('Synchronisation du catalogue', (group) => {
   // Les autres fiches de la base de test ne sont pas concernees.
   group.each.setup(async () => {
     await Webtoon.query().update({ description: null })
+    await WebtoonLink.query().delete()
   })
 
   test('complete une fiche, puis ne suit plus que les chapitres', async ({ assert }) => {
@@ -127,6 +138,38 @@ test.group('Synchronisation du catalogue', (group) => {
     assert.equal(webtoon.artist, 'Dessinateur')
     assert.equal(webtoon.latestChapterFr, 8)
     assert.equal(webtoon.latestChapterEn, 40)
+  })
+
+  test('lien WEBTOON : dernier episode du flux, un flux en panne est ignore', async ({
+    assert,
+  }) => {
+    const webtoon = await Webtoon.create({ title: 'Sync G', author: 'Auteur' })
+    await webtoon.related('links').createMany([
+      {
+        url: 'https://www.webtoons.com/en/action/titre/list?title_no=13',
+        language: 'en',
+        position: 0,
+      },
+      {
+        url: 'https://www.webtoons.com/fr/action/titre/list?title_no=12',
+        language: 'fr',
+        position: 1,
+      },
+    ])
+    const report = await run([], [])
+    assert.deepEqual(report, { checked: 1, completed: 0, newChapters: 1, failed: 0 })
+    await webtoon.refresh()
+    assert.equal(webtoon.latestChapterFr, 96)
+    assert.isNull(webtoon.latestChapterEn)
+    // Une source ajoutee plus tard doit encore completer la fiche.
+    assert.isNull(webtoon.syncedAt)
+  })
+
+  test('numeros des episodes WEBTOON', ({ assert }) => {
+    assert.equal(latestFromWebtoonRss(rss('EP188', 'EP187')), 188)
+    assert.equal(latestFromWebtoonRss(rss('Ep.24 Trouvé !', 'Épilogue')), 24)
+    assert.isNull(latestFromWebtoonRss(rss('[Saison 2] Ep. 4', 'Prologue')))
+    assert.isNull(latestFromWebtoonRss('<html></html>'))
   })
 
   test('fiche en echec ou sans source et dry-run', async ({ assert }) => {

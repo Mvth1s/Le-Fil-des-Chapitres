@@ -6,7 +6,7 @@
 
 **Suivez, organisez et gérez votre lecture de webtoons.**
 
-[![Version](https://img.shields.io/badge/version-0.4.0-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue?style=flat-square)](CHANGELOG.md)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green?style=flat-square)](LICENSE)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4.x-00DC82?style=flat-square&logo=nuxt.js)](https://nuxt.com)
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-7.x-5A45FF?style=flat-square)](https://adonisjs.com)
@@ -31,7 +31,7 @@
 - 📚 Fiches partagées : auteur, artiste, pays, dates, genres, thèmes, public, titres alternatifs, rythme de parution
 - 🔗 Plusieurs liens de lecture par titre, chacun avec sa langue, visibles des seuls comptes connectés
 - 🔎 Recherche par titre, auteur ou artiste, filtres par genre, thème, public et pays, alerte de doublon à l'ajout
-- 🔄 Dernier chapitre connu en français et en anglais, relevé chaque nuit sur MangaUpdates et MangaDex
+- 🔄 Dernier chapitre connu en français et en anglais, relevé chaque nuit sur MangaUpdates, MangaDex et WEBTOON
 - 🗑️ Corbeille de 30 jours
 
 **Ma lecture**
@@ -175,7 +175,7 @@ node ace webtoons:sync
 ```
 
 La commande suit les fiches dont la description contient une ligne `Source : ` vers MangaUpdates
-ou MangaDex. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
+ou MangaDex, et celles qui ont un lien de lecture `webtoons.com`. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
 
 Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
 Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
