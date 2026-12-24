@@ -6,6 +6,15 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Relevé de nuit : flux RSS de WEBTOON, pour toute fiche avec un lien `webtoons.com` en français ou en anglais. 16 liens officiels français ajoutés au catalogue.
+- Notifications Discord sur deux salons : bilan du relevé, et vie du projet (déploiements, CI en échec, PR, issues, versions). Sans webhook configuré, rien n'est envoyé.
+
+### Modifié
+
+- Liens manga-scantrad : `.io` devient `.com`.
+
 ## [0.4.0] - 2026-12-24
 
 ### Ajouté

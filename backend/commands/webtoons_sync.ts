@@ -11,7 +11,7 @@ import { syncCatalogue } from '#services/catalogue_sync'
  */
 export default class WebtoonsSyncCommand extends BaseCommand {
   static commandName = 'webtoons:sync'
-  static description = 'Complete the catalogue from MangaUpdates and MangaDex'
+  static description = 'Complete the catalogue from MangaUpdates, MangaDex and WEBTOON'
   static options: CommandOptions = { startApp: true }
 
   @flags.boolean({ description: 'Show what would change without writing anything' })

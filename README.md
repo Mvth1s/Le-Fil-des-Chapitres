@@ -31,7 +31,7 @@
 - 📚 Fiches partagées : auteur, artiste, pays, dates, genres, thèmes, public, titres alternatifs, rythme de parution
 - 🔗 Plusieurs liens de lecture par titre, chacun avec sa langue, visibles des seuls comptes connectés
 - 🔎 Recherche par titre, auteur ou artiste, filtres par genre, thème, public et pays, alerte de doublon à l'ajout
-- 🔄 Dernier chapitre connu en français et en anglais, relevé chaque nuit sur MangaUpdates et MangaDex
+- 🔄 Dernier chapitre connu en français et en anglais, relevé chaque nuit sur MangaUpdates, MangaDex et WEBTOON
 - 🗑️ Corbeille de 30 jours
 
 **Ma lecture**
@@ -175,7 +175,7 @@ node ace webtoons:sync
 ```
 
 La commande suit les fiches dont la description contient une ligne `Source : ` vers MangaUpdates
-ou MangaDex. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
+ou MangaDex, et celles qui ont un lien de lecture `webtoons.com`. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
 
 Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
 Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,

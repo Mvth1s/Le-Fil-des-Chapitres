@@ -860,11 +860,11 @@ d'origine : importer tous les webtoons français de manga-scantrad.
 français y est incomplet : le 24/12/2026, 92 séries sur les 270 suivies ont un chapitre français sur MangaDex.
 - Lecture des pages de manga-scantrad : à étudier seulement si les API ne suffisent pas, après
   lecture de ses conditions et de son `robots.txt`, sans contourner de protection anti-robot.
-- WEBTOON officiel (vérifié le 24/12/2026) : possible par le flux RSS que le site propose sur
-  la page de chaque série (`.../rss?title_no=<id>`). Le flux testé, en anglais, donne les 20
-  derniers épisodes avec leur date. Son `robots.txt` ne l'interdit pas ; ses conditions
-  interdisent en revanche le scraping des pages et ne parlent pas du RSS dans les parties lues.
-  - Ne couvre que les séries publiées sur WEBTOON.
-  - Le numéro dans l'adresse (`episode_no`) peut être décalé du numéro de chapitre (prologue).
-  - À vérifier : flux des séries en français.
+- WEBTOON officiel : fait le 24/12/2026, par le flux RSS du site, français compris. Il suffit d'un
+  lien `https://www.webtoons.com/fr/.../list?title_no=...` sur la fiche. Pas de lecture des pages,
+  interdite par leurs conditions. Trois séries écartées, leur flux français s'arrête à l'épisode 6
+  ou 7 : Seoul Station Druid, The Greatest Estate Developer, The Last Adventurer.
+- Sites de scans français regardés le 24/12/2026 (Blossom Scans, Poseidon Scans, Toonaki, Rimu
+  Scans) : leur page d'accueil ne propose ni flux RSS ni API documentée. Non retenus.
+- manga-scantrad.com : `robots_disallowed` le 24/12/2026, comme le `.io`. Liens seulement.
 - AniList est exclu : ses conditions interdisent l'usage par un site de suivi de lecture.
