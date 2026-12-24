@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "UNLICENSED",
@@ -55,6 +55,7 @@
     "@adonisjs/auth": "^10.1.0",
     "@adonisjs/core": "^7.6.0",
     "@adonisjs/cors": "^3.0.0",
+    "@adonisjs/limiter": "3.1.0",
     "@adonisjs/lucid": "^22.4.2",
     "@adonisjs/session": "8.4.0",
     "@vinejs/vine": "^4.4.0",

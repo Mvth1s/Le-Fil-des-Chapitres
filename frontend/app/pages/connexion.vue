@@ -31,11 +31,11 @@ async function handleSubmit() {
   } catch (err) {
     errors.value = extractValidationErrors(err)
     if (Object.keys(errors.value).length === 0) {
-      const status = (err as { statusCode?: number }).statusCode
-      globalError.value =
-        status === 400
-          ? 'Identifiants invalides.'
-          : 'La connexion a échoué. Réessaie dans un instant.'
+      const { statusCode, data } = err as { statusCode?: number; data?: { message?: string } }
+      if (statusCode === 400) globalError.value = 'Identifiants invalides.'
+      // 429 : trop d'essais, le backend donne le delai restant.
+      else if (statusCode === 429 && data?.message) globalError.value = data.message
+      else globalError.value = 'La connexion a échoué. Réessaie dans un instant.'
     }
     password.value = ''
     await form.value?.focusFirstError()

@@ -4,7 +4,7 @@ import { deleteWebtoonForever, gotoHydrated } from './helpers'
 
 // Couverture envoyee (roadmap etape 21) : creation d'un webtoon avec un
 // fichier, conversion en WebP par le backend, puis affichage sur la fiche a
-// travers le proxy Nitro et la Basic Auth.
+// travers le proxy Nitro.
 const title = `E2E couverture ${String(Date.now())}`
 let createdId: string | null = null
 

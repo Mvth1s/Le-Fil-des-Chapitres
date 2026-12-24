@@ -64,6 +64,8 @@ export default defineConfig({
     // et config/auth.ts.
     () => import('@adonisjs/session/session_provider'),
     () => import('@adonisjs/auth/auth_provider'),
+    // Limitation des essais de connexion : config/limiter.ts.
+    () => import('@adonisjs/limiter/limiter_provider'),
   ],
 
   /*

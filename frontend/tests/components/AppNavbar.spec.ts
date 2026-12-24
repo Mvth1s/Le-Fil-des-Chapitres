@@ -189,12 +189,22 @@ describe('AppNavbar - compte (etape 24)', () => {
     ])
   })
 
-  it('sans session : ni liens, ni recherche, ni bouton de deconnexion', async () => {
+  it('sans session : catalogue, recherche et connexion avec retour a la page', async () => {
+    useState('auth-user').value = null
+    const wrapper = await mountSuspended(AppNavbar, { route: '/catalogue?q=solo' })
+
+    expect(navLinks(wrapper).map((link) => link.text())).toEqual(['Catalogue'])
+    expect(wrapper.find('form[role="search"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Se déconnecter')
+    const login = wrapper.findAll('a').find((link) => link.text() === 'Se connecter')
+    expect(decodeURIComponent(login!.attributes('href')!)).toBe(
+      '/connexion?redirect=/catalogue?q=solo'
+    )
+  })
+
+  it('sur la page de connexion : pas de bouton Se connecter', async () => {
     useState('auth-user').value = null
     const wrapper = await mountSuspended(AppNavbar, { route: '/connexion' })
-
-    expect(navLinks(wrapper)).toHaveLength(0)
-    expect(wrapper.find('form[role="search"]').exists()).toBe(false)
-    expect(wrapper.text()).not.toContain('Se déconnecter')
+    expect(wrapper.text()).not.toContain('Se connecter')
   })
 })

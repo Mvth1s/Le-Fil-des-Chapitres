@@ -65,6 +65,9 @@ async function createListedWebtoon(
       userWebtoonId: entry.id,
       chaptersBefore: entry.chaptersRead,
       chaptersAfter: chapters,
+      // Dates distinctes et passees : deux lignes de la meme milliseconde
+      // seraient triees par id aleatoire.
+      createdAt: DateTime.now().minus({ minutes: 100 - chapters }),
     })
     entry.chaptersRead = chapters
     await entry.save()

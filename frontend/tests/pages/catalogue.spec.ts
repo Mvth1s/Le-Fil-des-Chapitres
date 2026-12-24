@@ -368,3 +368,16 @@ describe('page catalogue : lien vers la corbeille (roadmap etape 25)', () => {
     expect(wrapper.find('a[href="/catalogue/new"]').exists()).toBe(true)
   })
 })
+
+describe('page catalogue : visiteur sans session', () => {
+  it.each(['/catalogue', '/catalogue?vue=liste'])('%s : lecture seule', async (path) => {
+    useState('auth-user').value = null
+    const wrapper = await mountSuspended(CataloguePage, { route: path })
+
+    expect(wrapper.text()).toContain('Solo Leveling')
+    expect(wrapper.text()).not.toContain('Ajouter un webtoon')
+    expect(wrapper.text()).not.toContain('Corbeille')
+    expect(wrapper.text()).not.toContain('Statut')
+    expect(wrapper.text()).not.toContain('ma liste')
+  })
+})

@@ -16,25 +16,28 @@ import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 import { getCurrentUser } from '#services/current_user'
+import { webtoonSerializer } from '#services/public_webtoon'
 
 export default class WebtoonsController {
-  async index({ response }: HttpContext) {
+  // index et show sont publics : voir services/public_webtoon.ts.
+  async index(ctx: HttpContext) {
     const webtoons = await Webtoon.query()
       .apply((scopes) => scopes.active())
       .preload('genres')
       .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
       .orderBy('title', 'asc')
-    return response.ok(webtoons)
+    return ctx.response.ok(webtoons.map(await webtoonSerializer(ctx)))
   }
 
-  async show({ params, response }: HttpContext) {
+  async show(ctx: HttpContext) {
     const webtoon = await Webtoon.query()
       .apply((scopes) => scopes.active())
-      .where('id', params.id)
+      .where('id', ctx.params.id)
       .preload('genres')
       .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
       .firstOrFail()
-    return response.ok(webtoon)
+    const serialize = await webtoonSerializer(ctx)
+    return ctx.response.ok(serialize(webtoon))
   }
 
   /**

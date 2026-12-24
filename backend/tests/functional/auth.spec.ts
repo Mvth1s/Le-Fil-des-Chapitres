@@ -3,6 +3,7 @@ import { test } from '@japa/runner'
 import type { Group } from '@japa/runner/core'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
+import limiter from '@adonisjs/limiter/services/main'
 import hash from '@adonisjs/core/services/hash'
 import ace from '@adonisjs/core/services/ace'
 import User from '#models/user'
@@ -70,6 +71,8 @@ async function realLogin(identifier: string, password = PASSWORD, cookie?: strin
 
 function isolateEachTest(group: Group) {
   group.each.setup(async () => {
+    // Essais de connexion comptes par adresse : tous les tests partagent la meme.
+    await limiter.clear()
     await db.beginGlobalTransaction()
     return () => db.rollbackGlobalTransaction()
   })
@@ -449,18 +452,14 @@ test.group('Auth - 401 sans session', (group) => {
   const routes: [string, string][] = [
     ['GET', '/api/auth/me'],
     ['POST', '/api/auth/logout'],
-    ['GET', '/api/webtoons'],
     ['GET', '/api/webtoons/check-duplicate?title=x'],
-    ['GET', `/api/webtoons/${id}`],
     ['POST', '/api/webtoons'],
     ['PUT', `/api/webtoons/${id}`],
     ['DELETE', `/api/webtoons/${id}`],
     ['POST', `/api/webtoons/${id}/restore`],
     ['POST', `/api/webtoons/${id}/cover`],
-    ['GET', `/api/covers/${id}.webp`],
     ['GET', '/api/trash'],
     ['DELETE', `/api/trash/${id}`],
-    ['GET', '/api/genres'],
     ['GET', '/api/user/list'],
     ['GET', '/api/user/list/to-read-this-week'],
     ['POST', '/api/user/list'],

@@ -10,6 +10,7 @@ import {
   invitationAccepts,
 } from '#services/auth_tokens'
 import { verifyCredentials } from '#services/credentials'
+import { allowTokenRequest, startLoginAttempt } from '#services/auth_throttle'
 import { accountTakenErrors } from '#services/unique_violation'
 import { getCurrentUser } from '#services/current_user'
 import { registerValidator } from '#validators/register'
@@ -30,6 +31,7 @@ import { resetPasswordValidator } from '#validators/reset_password'
 | - A la connexion et a l'inscription, le guard regenere l'identifiant de
 |   session (pas de fixation de session) ; la session est rattachee a
 |   l'utilisateur (session.tag) pour l'invalidation de l'etape 27.
+| - Trop d'essais depuis une meme adresse : 429 (services/auth_throttle.ts).
 */
 const INVALID_CREDENTIALS = { message: 'Identifiants invalides' }
 
@@ -66,6 +68,7 @@ export default class AuthController {
    */
   async register(ctx: HttpContext) {
     const { request, response } = ctx
+    if (!(await allowTokenRequest(ctx, 'register'))) return
     const payload = await request.validateUsing(registerValidator)
     const invalidInvitation = () =>
       response.unprocessableEntity(
@@ -104,8 +107,11 @@ export default class AuthController {
   async login(ctx: HttpContext) {
     const { request, response } = ctx
     const { identifier, password } = await request.validateUsing(loginValidator)
+    const succeed = await startLoginAttempt(ctx, identifier)
+    if (!succeed) return
     const user = await verifyCredentials(identifier, password)
     if (!user) return response.badRequest(INVALID_CREDENTIALS)
+    await succeed()
 
     await startSession(ctx, user)
     return response.ok(serializeUser(user))
@@ -135,7 +141,9 @@ export default class AuthController {
    * survit pas). Le jeton est verifie avant le hachage, comme a
    * l'inscription. Pas de connexion automatique.
    */
-  async resetPassword({ request, response }: HttpContext) {
+  async resetPassword(ctx: HttpContext) {
+    const { request, response } = ctx
+    if (!(await allowTokenRequest(ctx, 'reset'))) return
     const { token, password } = await request.validateUsing(resetPasswordValidator)
     const invalidLink = () =>
       response.unprocessableEntity(

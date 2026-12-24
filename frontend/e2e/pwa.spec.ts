@@ -75,19 +75,11 @@ test('Chromium lit et analyse le manifeste sans erreur', async ({ page }) => {
   expect(manifest.errors).toEqual([])
 })
 
-test('Basic Auth : pages et API protegees, fichiers PWA sans donnee', async ({ baseURL }) => {
-  // Seulement quand la Basic Auth est active (build de production local).
-  test.skip(!process.env.E2E_BASIC_AUTH_USER, 'Basic Auth desactivee')
-  // fetch de Node : request.newContext heriterait des httpCredentials de la config.
-  const anonymous = (path: string) => fetch(new URL(path, baseURL))
-  // Cible de start_url et du raccourci, et donnees : identifiants exiges.
-  for (const path of ['/liste', '/liste?statut=reading', '/api/user/list']) {
-    expect((await anonymous(path)).status, path).toBe(401)
-  }
-  // Les fichiers de public/ (manifeste, sw.js, icones, page hors ligne) sont
-  // servis avant le middleware, en local comme sur le CDN de Vercel : ils ne
-  // contiennent aucune donnee (docs/SECURITE.md, risque accepte). La page
-  // hors ligne ne doit donc jamais en contenir.
+test('fichiers PWA servis sans session et sans donnee', async ({ baseURL }) => {
+  // fetch de Node : aucune session, contrairement au contexte de la config.
+  const anonymous = (path: string) => fetch(new URL(path, baseURL), { redirect: 'manual' })
+  expect((await anonymous('/liste')).status).toBe(302)
+  expect((await anonymous('/api/user/list')).status).toBe(401)
   const offline = await anonymous('/offline.html')
   expect(offline.status).toBe(200)
   expect(await offline.text()).not.toContain('__NUXT')

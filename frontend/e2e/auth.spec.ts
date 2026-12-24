@@ -9,8 +9,7 @@ import {
 } from './helpers'
 
 // Etape 24 : authentification. Ces tests partent SANS session (le
-// storageState global est remplace par un etat vide) ; la Basic Auth reste
-// fournie par httpCredentials (playwright.config.ts).
+// storageState global est remplace par un etat vide).
 test.use({ storageState: { cookies: [], origins: [] } })
 
 // Le navigateur peut afficher ?redirect= encode (%2F) ou non : on compare
@@ -121,4 +120,47 @@ test('pages publiques : inscription et reinitialisation sans session', async ({ 
   await page.getByLabel('Confirme le mot de passe').fill('un mot de passe solide')
   await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click()
   await expect(formAlert(page)).toContainText("n'est pas valide ou a expiré")
+})
+
+test('visiteur : catalogue et fiche lisibles, sans lien de lecture ni action', async ({ page }) => {
+  const admin = await adminRequest()
+  const title = `E2E visiteur ${String(Date.now())}`
+  const link = 'https://example.com/lire-e2e'
+  const created = await admin.post('/api/webtoons', {
+    data: { title, author: 'Auteur E2E', publicationStatus: 'ongoing', link },
+  })
+  const { id } = (await created.json()) as { id: string }
+  try {
+    // L'accueil est personnel : un visiteur arrive sur le catalogue.
+    await gotoHydrated(page, '/')
+    await expect(page).toHaveURL(/\/catalogue$/)
+    await expect(page.getByText('Ajouter un webtoon')).toHaveCount(0)
+    await expect(page.getByLabel('Statut dans ma liste')).toHaveCount(0)
+    await page.getByRole('link', { name: title }).click()
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+    await expect(page.getByText('Lire ce webtoon')).toHaveCount(0)
+
+    // Ni dans la page rendue par le serveur, ni dans l'API.
+    expect(await (await page.request.get(`/catalogue/${id}`)).text()).not.toContain(link)
+    expect(await (await page.request.get('/api/webtoons')).text()).not.toContain(link)
+
+    await page.locator('main').getByRole('link', { name: 'Se connecter' }).click()
+    await expectLoginRedirect(page, `/catalogue/${id}`)
+    await page.goto('/catalogue/new')
+    await expectLoginRedirect(page, '/catalogue/new')
+  } finally {
+    await deleteWebtoonForever({ request: admin }, id)
+    await admin.dispose()
+  }
+})
+
+test('trop d essais de connexion : le delai est affiche', async ({ page }) => {
+  await gotoHydrated(page, '/connexion')
+  const identifier = `bloque-${String(Date.now())}`
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const answered = page.waitForResponse('**/api/auth/login')
+    await login(page, identifier, 'mauvais mot de passe')
+    expect((await answered).status()).toBe(attempt <= 5 ? 400 : 429)
+  }
+  await expect(formAlert(page)).toContainText('Trop de tentatives')
 })
