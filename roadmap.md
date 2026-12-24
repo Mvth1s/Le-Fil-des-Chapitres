@@ -139,7 +139,7 @@ Objectif : rendre l'application accessible en ligne, protégée, conformément �
 `CLAUDE.md` section 11 et à `CAHIER_DES_CHARGES.md` sections 7 et 11. Le détail
 opérationnel vit dans `docs/DEPLOIEMENT.md`, la politique de sécurité dans `docs/SECURITE.md`.
 
-État au 18/12/2026 :
+État au 24/12/2026 :
 - [x] Tout le code et la configuration dans le dépôt (proxy Nitro, Basic Auth, `X-Api-Key`,
   rôles PostgreSQL, `deploy-backend.yml`, `docs/DEPLOIEMENT.md`)
 - [x] Comptes alwaysdata et Vercel créés
@@ -148,14 +148,14 @@ opérationnel vit dans `docs/DEPLOIEMENT.md`, la politique de sécurité dans `d
 - [ ] Recette en ligne (étape 10 de `docs/DEPLOIEMENT.md`), voir la liste ci-dessous
 
 Recette en ligne, à cocher une par une :
-- [ ] Le frontend demande le Basic Auth ; de mauvais identifiants renvoient 401.
-- [ ] `curl` direct sur le backend `/api/webtoons` sans `X-Api-Key` renvoie 401.
-- [ ] `GET /health` répond 200, sans aucune information sensible dans le corps.
+- [x] Le frontend demande le Basic Auth ; de mauvais identifiants renvoient 401.
+- [x] `curl` direct sur le backend `/api/webtoons` sans `X-Api-Key` renvoie 401.
+- [x] `GET /health` répond 200, sans aucune information sensible dans le corps.
 - [ ] Les 14 genres et l'utilisateur unique existent en base (requête avec `_ro`).
 - [ ] Parcours complet en ligne : créer un webtoon, l'ajouter à la liste, +1 chapitre,
   voir la statistique bouger.
 - [ ] Le backend tourne bien avec `_app` (variables d'environnement du site alwaysdata).
-- [ ] Un second déploiement par `deploy-backend.yml` réussit sans intervention manuelle.
+- [x] Un second déploiement par `deploy-backend.yml` réussit sans intervention manuelle.
 - [ ] CI de sécurité verte sur `main` (gitleaks, `npm audit`).
 - [ ] Réveil après mise en veille (30 min sans requête) : le premier chargement aboutit,
   temps noté dans `docs/DEPLOIEMENT.md`.
@@ -828,3 +828,28 @@ Pistes non planifiées, à rediscuter le moment venu :
 - Migration vers un VPS ou un homelab avec reverse proxy (Caddy ou Nginx), cohérente avec
   le projet de VPS et Coolify.
 - Tests E2E sur Firefox et WebKit.
+
+### Idées notées le 24/12/2026 (à planifier)
+
+**Fiches en français et en anglais.** Titre et description dans les deux langues, avec un choix
+de langue à l'affichage. Aujourd'hui, une seule description par webtoon : 41 en français
+(MangaDex), 230 en anglais (MangaUpdates).
+- À décider : table de traductions ou colonnes par langue ; source des textes français
+  manquants (manga-scantrad, site de lecture principal de Mvth1s, ou rédaction à la main).
+
+**Plusieurs liens de lecture par webtoon.** Une table `webtoon_links` (webtoon, adresse, langue,
+nom du site, lien principal) à la place du seul champ `link`, qui serait repris comme premier
+lien.
+
+**Mise à jour automatique du nombre de chapitres parus.** Tâche planifiée qui relève le dernier
+chapitre de chaque série en cours.
+- Stocker cette valeur à part (par exemple `latest_chapter`) : `chapters_total` sert à marquer
+  une série terminée.
+- Commencer par les API de MangaDex et MangaUpdates, plus stables qu'une lecture de pages. Le
+  dernier chapitre de MangaUpdates est incomplet : le 24/12/2026, il était inférieur au
+  chapitre déjà lu pour des dizaines de séries.
+- Lecture des pages de manga-scantrad : à étudier seulement si les API ne suffisent pas, après
+  lecture de ses conditions et de son `robots.txt`, sans contourner de protection anti-robot.
+- AniList est exclu : ses conditions interdisent l'usage par un site de suivi de lecture.
+- À décider : exécution par GitHub Actions ou tâche planifiée alwaysdata (256 Mo de RAM, mise en
+  veille), fréquence, et respect des limites de débit de chaque API.

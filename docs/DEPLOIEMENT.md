@@ -698,6 +698,7 @@ Frontend : dans Vercel, **Deployments**, choisir un déploiement précédent ré
 
 ### 11.3 Rotation d'un secret compromis
 
+Hébergeur piraté ou plusieurs secrets touchés : suivre `docs/INCIDENT.md`, dans l'ordre.
 La procédure détaillée de chaque secret est dans `docs/SECURITE.md`. Résumé :
 
 | Secret | Où le changer | Commande de génération |
@@ -712,8 +713,8 @@ La procédure détaillée de chaque secret est dans `docs/SECURITE.md`. Résumé
 | Basic Auth | Variables `NUXT_BASIC_AUTH_*` sur Vercel, redéployer | `openssl rand -base64 24` |
 | Mot de passe du compte applicatif | Ne se change pas par le workflow (ignoré après le 1er déploiement) : voir `docs/SECURITE.md` | `openssl rand -base64 24` |
 
-Changer le mot de passe d'un utilisateur dans l'interface ne revalide pas ses droits.
-En cas de doute sur les GRANT, relancer le workflow.
+Changer le mot de passe d'un utilisateur dans l'interface peut réinitialiser ses droits :
+relancer ensuite le workflow, qui rejoue `grants.sql`.
 
 ### 11.4 Sauvegardes
 

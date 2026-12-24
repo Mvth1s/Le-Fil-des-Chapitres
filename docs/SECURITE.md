@@ -218,6 +218,8 @@ Vercel n'a d'effet qu'au déploiement suivant.
 | Mot de passe d'un compte utilisateur | Page `/reinitialisation` | 1. `node ace user:reset-password <e-mail ou pseudo> --base-url=<URL du frontend>` en SSH. 2. Ouvrir le lien (1 heure, usage unique) | Aucun. Le changement de mot de passe supprime toutes les sessions du compte |
 | Secrets CI | Aucun | Sans objet : valeurs générées à chaque run | Aucun |
 
+Hébergeur piraté : suivre la procédure pas à pas de `docs/INCIDENT.md`.
+
 En cas de fuite avérée : faire tourner le secret concerné **avant** toute autre action, puis
 vérifier les logs de la plateforme. Un secret poussé dans Git est considéré comme compromis
 même après suppression du commit.

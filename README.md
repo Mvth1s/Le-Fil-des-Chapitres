@@ -220,6 +220,7 @@ le-fil-des-chapitres/
 - [Cahier des charges](CAHIER_DES_CHARGES.md) — Spécifications complètes du projet
 - [Déploiement](docs/DEPLOIEMENT.md) : hébergement alwaysdata et Vercel, pas à pas
 - [Sécurité](docs/SECURITE.md) : socle de sécurité et rotation des secrets
+- [Incident](docs/INCIDENT.md) : que faire si un hébergeur est piraté
 - [API Reference](docs/api.md) *(à venir)* — Documentation des endpoints
 - [Guide de contribution](CONTRIBUTING.md) *(à venir)*
 
