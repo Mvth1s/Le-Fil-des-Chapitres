@@ -8,6 +8,7 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Documentation : `docs/INCIDENT.md`, procédure à suivre quand un hébergeur est piraté ou qu'un secret a fuité.
 - Tests de bout en bout Playwright et job CI `e2e` : stack complète en conditions de production (#88).
 - Catalogue : bouton +1 chapitre sur les titres « à lire » et « en cours », en vue grille et en vue liste, avec la progression `X / Y` (#76).
 - Historique de lecture : table `reading_logs` (une ligne par changement de chapitres lus, baisses comprises, écrite dans la même transaction que la mise à jour), endpoint `GET /api/user/list/:id/history` paginé et frise « Historique de lecture » sur la fiche webtoon avec « Voir plus ». Pas d'historique rétroactif pour les progressions existantes.
