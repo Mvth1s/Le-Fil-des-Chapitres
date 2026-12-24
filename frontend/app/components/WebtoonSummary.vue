@@ -13,15 +13,15 @@ const texts = computed(() => ({
   en: props.webtoon.descriptionEn,
 }))
 const both = computed(() => !!texts.value.fr && !!texts.value.en)
-const chosen = ref<Language>('fr')
+const chosen = ref<Language>(currentLocale())
 const language = computed<Language>(() =>
   texts.value[chosen.value] ? chosen.value : texts.value.fr ? 'fr' : 'en'
 )
 const text = computed(() => texts.value[language.value])
 
 const LANGUAGES: { value: Language; label: string }[] = [
-  { value: 'fr', label: 'Français' },
-  { value: 'en', label: 'Anglais' },
+  { value: 'fr', label: t('Français') },
+  { value: 'en', label: t('Anglais') },
 ]
 const sources = computed(() =>
   [
@@ -37,8 +37,8 @@ const sources = computed(() =>
 <template>
   <section v-if="text || sources.length" class="summary" aria-labelledby="summary-title">
     <div class="summary__head">
-      <h2 id="summary-title">Résumé</h2>
-      <div v-if="both" class="summary__languages" role="group" aria-label="Langue du résumé">
+      <h2 id="summary-title">{{ t('Résumé') }}</h2>
+      <div v-if="both" class="summary__languages" role="group" :aria-label="t('Langue du résumé')">
         <button
           v-for="option in LANGUAGES"
           :key="option.value"
@@ -50,14 +50,14 @@ const sources = computed(() =>
         </button>
       </div>
       <span v-else-if="text && language === 'en'" class="summary__note">
-        En anglais seulement pour l'instant
+        {{ t("En anglais seulement pour l'instant") }}
       </span>
     </div>
     <p v-if="text" :lang="language" class="summary__text">{{ text }}</p>
     <p v-if="sources.length" class="summary__note">
-      Fiche suivie sur
+      {{ t('Fiche suivie sur') }}
       <template v-for="(source, index) in sources" :key="source.name">
-        <template v-if="index > 0"> et </template>
+        <template v-if="index > 0">{{ ` ${t('et')} ` }}</template>
         <a :href="source.url!" target="_blank" rel="noopener noreferrer">{{ source.name }}</a>
       </template>
     </p>

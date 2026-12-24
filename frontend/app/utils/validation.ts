@@ -17,7 +17,7 @@ export function extractValidationErrors(error: unknown): Record<string, string> 
   const fieldErrors: Record<string, string> = {}
   for (const item of body.errors) {
     if (!(item.field in fieldErrors)) {
-      fieldErrors[item.field] = item.message
+      fieldErrors[item.field] = translateMessage(item.message)
     }
   }
   return fieldErrors

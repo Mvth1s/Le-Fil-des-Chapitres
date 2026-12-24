@@ -24,11 +24,11 @@ function onClick() {
   <button
     type="button"
     class="chapter-plus"
-    :aria-label="`+1 chapitre, ${title}`"
+    :aria-label="t('+1 chapitre, {0}', [title])"
     :aria-disabled="busy"
     @click="onClick"
   >
-    +1 chapitre
+    {{ t('+1 chapitre') }}
   </button>
 </template>
 

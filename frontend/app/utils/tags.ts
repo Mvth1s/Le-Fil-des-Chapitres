@@ -41,14 +41,14 @@ export function validateTag(
   const errors: Record<string, string> = {}
   const name = values.name.trim()
   if (name === '') {
-    errors.name = 'Indique un nom de tag.'
+    errors.name = t('Indique un nom de tag.')
   } else if (name.length > TAG_NAME_MAX_LENGTH) {
-    errors.name = `Le nom d'un tag ne dépasse pas ${String(TAG_NAME_MAX_LENGTH)} caractères.`
+    errors.name = t("Le nom d'un tag ne dépasse pas {0} caractères.", [TAG_NAME_MAX_LENGTH])
   } else if (existingNames.some((other) => other.toLowerCase() === name.toLowerCase())) {
-    errors.name = 'Tu as déjà un tag avec ce nom.'
+    errors.name = t('Tu as déjà un tag avec ce nom.')
   }
   if (!(TAG_COLORS as readonly string[]).includes(values.color)) {
-    errors.color = 'Choisis une couleur parmi celles proposées.'
+    errors.color = t('Choisis une couleur parmi celles proposées.')
   }
   return errors
 }

@@ -8,7 +8,7 @@ const toast = useToast()
 const memberSince = computed(() => {
   const date = user.value?.createdAt
   return date
-    ? new Date(date).toLocaleDateString('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' })
+    ? new Date(date).toLocaleDateString(dateLocale(), { dateStyle: 'long', timeZone: 'Europe/Paris' })
     : null
 })
 
@@ -18,7 +18,7 @@ function readFailure(error: unknown, fallback: string) {
   if (Object.keys(fields).length > 0) return { fields, message: '' }
   const message = (error as { data?: { message?: string } } | undefined)?.data?.message
   const status = httpStatus(error)
-  return { fields, message: message && (status === 429 || status === 409) ? message : fallback }
+  return { fields, message: message && (status === 429 || status === 409) ? translateMessage(message) : fallback }
 }
 
 type FormHandle = { focusFirstError: () => Promise<void> } | null
@@ -36,7 +36,7 @@ async function changePassword() {
   passwordFailure.value = ''
   passwordErrors.value = newPasswordErrors(password.value, confirmation.value)
   if (!currentPassword.value) {
-    passwordErrors.value.currentPassword = 'Indique ton mot de passe actuel.'
+    passwordErrors.value.currentPassword = t('Indique ton mot de passe actuel.')
   }
   if (Object.keys(passwordErrors.value).length > 0) {
     await passwordForm.value?.focusFirstError()
@@ -49,9 +49,9 @@ async function changePassword() {
       body: { currentPassword: currentPassword.value, password: password.value },
     })
     currentPassword.value = password.value = confirmation.value = ''
-    toast.success('Mot de passe changé. Tes autres appareils sont déconnectés.')
+    toast.success(t('Mot de passe changé. Tes autres appareils sont déconnectés.'))
   } catch (error) {
-    const failure = readFailure(error, 'Le changement a échoué. Réessaie dans un instant.')
+    const failure = readFailure(error, t('Le changement a échoué. Réessaie dans un instant.'))
     passwordErrors.value = failure.fields
     passwordFailure.value = failure.message
     await passwordForm.value?.focusFirstError()
@@ -69,13 +69,13 @@ async function closeOtherSessions() {
     const { closed } = await $fetch<{ closed: number }>('/api/user/sessions', { method: 'DELETE' })
     toast.success(
       closed === 0
-        ? "Aucun autre appareil n'était connecté."
+        ? t("Aucun autre appareil n'était connecté.")
         : closed === 1
-          ? 'Un autre appareil a été déconnecté.'
-          : `${String(closed)} autres appareils ont été déconnectés.`
+          ? t('Un autre appareil a été déconnecté.')
+          : t('{0} autres appareils ont été déconnectés.', [closed])
     )
   } catch {
-    toast.error('La déconnexion des autres appareils a échoué. Réessaie dans un instant.')
+    toast.error(t('La déconnexion des autres appareils a échoué. Réessaie dans un instant.'))
   } finally {
     closingSessions.value = false
   }
@@ -100,7 +100,7 @@ async function deleteAccount() {
   deleteFailure.value = ''
   deleteErrors.value = deletePassword.value
     ? {}
-    : { currentPassword: 'Indique ton mot de passe actuel.' }
+    : { currentPassword: t('Indique ton mot de passe actuel.') }
   if (!deletePassword.value) {
     await deleteForm.value?.focusFirstError()
     return
@@ -113,10 +113,10 @@ async function deleteAccount() {
     })
     deleteOpen.value = false
     setUser(null)
-    toast.success('Ton compte et tes données ont été supprimés.')
+    toast.success(t('Ton compte et tes données ont été supprimés.'))
     await navigateTo('/catalogue')
   } catch (error) {
-    const failure = readFailure(error, "La suppression a échoué : ton compte n'a pas été touché.")
+    const failure = readFailure(error, t("La suppression a échoué : ton compte n'a pas été touché."))
     deleteErrors.value = failure.fields
     deleteFailure.value = failure.message
     deletePassword.value = ''
@@ -130,30 +130,30 @@ async function deleteAccount() {
 <template>
   <main class="page account">
     <AppPageHeader
-      eyebrow="Ton fil"
-      title="Mon compte"
-      subtitle="Tes informations, ta sécurité et tes données."
+      :eyebrow="t('Ton fil')"
+      :title="t('Mon compte')"
+      :subtitle="t('Tes informations, ta sécurité et tes données.')"
     />
 
     <section class="account__card" aria-labelledby="account-info">
-      <h2 id="account-info">Mes informations</h2>
+      <h2 id="account-info">{{ t('Mes informations') }}</h2>
       <dl class="account__details">
-        <div><dt>Pseudo</dt><dd>{{ user?.username }}</dd></div>
-        <div><dt>Adresse e-mail</dt><dd>{{ user?.email ?? 'Non renseignée' }}</dd></div>
-        <div v-if="memberSince"><dt>Inscription</dt><dd>{{ memberSince }}</dd></div>
-        <div><dt>Rôle</dt><dd>{{ isAdmin ? 'Administrateur' : 'Membre' }}</dd></div>
+        <div><dt>{{ t('Pseudo') }}</dt><dd>{{ user?.username }}</dd></div>
+        <div><dt>{{ t('Adresse e-mail') }}</dt><dd>{{ user?.email ?? t('Non renseignée') }}</dd></div>
+        <div v-if="memberSince"><dt>{{ t('Inscription') }}</dt><dd>{{ memberSince }}</dd></div>
+        <div><dt>{{ t('Rôle') }}</dt><dd>{{ isAdmin ? t('Administrateur') : t('Membre') }}</dd></div>
       </dl>
       <div v-if="isAdmin">
-        <AppButton to="/demandes" variant="outline" size="sm">Demandes d'inscription</AppButton>
+        <AppButton to="/demandes" variant="outline" size="sm">{{ t("Demandes d'inscription") }}</AppButton>
       </div>
     </section>
 
     <section class="account__card" aria-labelledby="account-password">
-      <h2 id="account-password">Changer de mot de passe</h2>
+      <h2 id="account-password">{{ t('Changer de mot de passe') }}</h2>
       <AuthForm
         ref="passwordForm"
         class="account__form"
-        submit-label="Changer le mot de passe"
+        :submit-label="t('Changer le mot de passe')"
         :submitting="savingPassword"
         :global-error="passwordFailure"
         @submit="changePassword"
@@ -169,7 +169,7 @@ async function deleteAccount() {
         >
         <AppInput
           v-model="currentPassword"
-          label="Mot de passe actuel"
+          :label="t('Mot de passe actuel')"
           type="password"
           name="current-password"
           autocomplete="current-password"
@@ -177,16 +177,16 @@ async function deleteAccount() {
         />
         <AppInput
           v-model="password"
-          label="Nouveau mot de passe"
+          :label="t('Nouveau mot de passe')"
           type="password"
           name="new-password"
           autocomplete="new-password"
-          :hint="`${PASSWORD_MIN_LENGTH} caractères minimum, par exemple plusieurs mots sans rapport.`"
+          :hint="t('{0} caractères minimum, par exemple plusieurs mots sans rapport.', [PASSWORD_MIN_LENGTH])"
           :error="passwordErrors.password"
         />
         <AppInput
           v-model="confirmation"
-          label="Confirme le mot de passe"
+          :label="t('Confirme le mot de passe')"
           type="password"
           name="confirm-password"
           autocomplete="new-password"
@@ -196,10 +196,9 @@ async function deleteAccount() {
     </section>
 
     <section class="account__card" aria-labelledby="account-sessions">
-      <h2 id="account-sessions">Mes appareils</h2>
+      <h2 id="account-sessions">{{ t('Mes appareils') }}</h2>
       <p>
-        Un téléphone perdu, un ordinateur partagé&nbsp;? Déconnecte tout, sauf l'appareil que tu
-        utilises maintenant.
+        {{ t("Un téléphone perdu, un ordinateur partagé ? Déconnecte tout, sauf l'appareil que tu utilises maintenant.") }}
       </p>
       <div>
         <AppButton
@@ -208,59 +207,56 @@ async function deleteAccount() {
           :disabled="closingSessions"
           @click="closeOtherSessions"
         >
-          Déconnecter mes autres appareils
+          {{ t('Déconnecter mes autres appareils') }}
         </AppButton>
       </div>
     </section>
 
     <section class="account__card" aria-labelledby="account-theme">
-      <h2 id="account-theme">Apparence</h2>
-      <p>Le thème est retenu sur cet appareil.</p>
+      <h2 id="account-theme">{{ t('Apparence') }}</h2>
+      <p>{{ t('Le thème est retenu sur cet appareil.') }}</p>
       <div><ThemeSwitcher /></div>
     </section>
 
     <section class="account__card" aria-labelledby="account-data">
-      <h2 id="account-data">Mes données</h2>
+      <h2 id="account-data">{{ t('Mes données') }}</h2>
       <p>
-        Télécharge ta liste, ta progression, tes notes et ton historique. Ce que le site garde et
-        pourquoi : <NuxtLink to="/confidentialite">page Confidentialité</NuxtLink>.
+        {{ t('Télécharge ta liste, ta progression, tes notes et ton historique. Ce que le site garde et pourquoi :') }} <NuxtLink to="/confidentialite">{{ t('page Confidentialité') }}</NuxtLink>.
       </p>
-      <div><AppButton to="/liste/donnees" variant="outline" size="sm">Exporter mes données</AppButton></div>
+      <div><AppButton to="/liste/donnees" variant="outline" size="sm">{{ t('Exporter mes données') }}</AppButton></div>
     </section>
 
     <section class="account__card account__card--danger" aria-labelledby="account-delete">
-      <h2 id="account-delete">Supprimer mon compte</h2>
+      <h2 id="account-delete">{{ t('Supprimer mon compte') }}</h2>
       <p v-if="isAdmin">
-        Le compte de l'administrateur ne peut pas être supprimé : le site n'aurait plus personne
-        pour le gérer.
+        {{ t("Le compte de l'administrateur ne peut pas être supprimé : le site n'aurait plus personne pour le gérer.") }}
       </p>
       <template v-else>
         <p>
-          Ta liste, tes notes, tes tags et ton historique sont effacés définitivement. Les webtoons
-          que tu as ajoutés au catalogue restent, sans lien avec toi.
+          {{ t('Ta liste, tes notes, tes tags et ton historique sont effacés définitivement. Les webtoons que tu as ajoutés au catalogue restent, sans lien avec toi.') }}
         </p>
         <div>
-          <AppButton variant="outline" size="sm" @click="openDelete">Supprimer mon compte</AppButton>
+          <AppButton variant="outline" size="sm" @click="openDelete">{{ t('Supprimer mon compte') }}</AppButton>
         </div>
       </template>
     </section>
 
     <AppModal v-model:open="deleteOpen" :persistent="deleting">
-      <template #title>Supprimer définitivement ton compte ?</template>
+      <template #title>{{ t('Supprimer définitivement ton compte ?') }}</template>
       <p>
-        Cette action est irréversible. Pense à
-        <NuxtLink to="/liste/donnees">exporter tes données</NuxtLink> avant.
+        {{ t('Cette action est irréversible. Pense à') }}
+        <NuxtLink to="/liste/donnees">{{ t('exporter tes données') }}</NuxtLink> {{ t('avant.') }}
       </p>
       <AuthForm
         ref="deleteForm"
-        submit-label="Supprimer définitivement"
+        :submit-label="t('Supprimer définitivement')"
         :submitting="deleting"
         :global-error="deleteFailure"
         @submit="deleteAccount"
       >
         <AppInput
           v-model="deletePassword"
-          label="Ton mot de passe"
+          :label="t('Ton mot de passe')"
           type="password"
           name="current-password"
           autocomplete="current-password"
@@ -269,7 +265,7 @@ async function deleteAccount() {
       </AuthForm>
       <template #actions>
         <AppButton variant="ghost" :disabled="deleting" @click="deleteOpen = false">
-          Annuler
+          {{ t('Annuler') }}
         </AppButton>
       </template>
     </AppModal>

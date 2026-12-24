@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Header du UI kit (Maquette/ui-kit/nav.jsx). Pas d'avatar (decision V3).
 const allLinks = [
-  { to: '/', label: 'Accueil' },
-  { to: '/catalogue', label: 'Catalogue' },
-  { to: '/liste', label: 'Ma liste' },
-  { to: '/statistiques', label: 'Statistiques' },
+  { to: '/', label: t('Accueil') },
+  { to: '/catalogue', label: t('Catalogue') },
+  { to: '/liste', label: t('Ma liste') },
+  { to: '/statistiques', label: t('Statistiques') },
 ]
 
 const route = useRoute()
@@ -78,7 +78,7 @@ watch(
   <header class="nav" @keydown.esc="closeMenu(true)">
     <NuxtLink to="/" class="nav__brand">
       <img src="/logo-icon.png" alt="" class="nav__logo" width="43" height="38">
-      Le Fil des Chapitres
+      {{ t('Le Fil des Chapitres') }}
     </NuxtLink>
 
     <button
@@ -87,7 +87,7 @@ watch(
       class="nav__toggle"
       :aria-expanded="menuOpen"
       :aria-controls="panelId"
-      :aria-label="menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'"
+      :aria-label="menuOpen ? t('Fermer le menu') : t('Ouvrir le menu')"
       @click="menuOpen = !menuOpen"
     >
       <svg
@@ -99,7 +99,7 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     </button>
 
     <div :id="panelId" class="nav__panel" :class="{ 'is-open': menuOpen }">
-      <nav class="nav__links-wrapper" aria-label="Navigation principale">
+      <nav class="nav__links-wrapper" :aria-label="t('Navigation principale')">
         <ul class="nav__links">
           <li v-for="link in links" :key="link.to">
             <NuxtLink
@@ -115,7 +115,7 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       </nav>
 
       <form role="search" action="/catalogue" class="nav__search" @submit.prevent="submitSearch">
-        <label :for="searchId" class="sr-only">Rechercher un titre dans le catalogue</label>
+        <label :for="searchId" class="sr-only">{{ t('Rechercher un titre dans le catalogue') }}</label>
         <svg
 width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -127,28 +127,29 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           v-model="query"
           type="search"
           name="q"
-          placeholder="Rechercher un titre..."
+          :placeholder="t('Rechercher un titre...')"
           autocomplete="off"
         >
       </form>
 
       <ThemeSwitcher class="nav__theme" />
+      <LanguageSwitcher />
 
       <div v-if="user" class="nav__account">
         <NuxtLink v-if="pendingSignups" to="/demandes" class="nav__requests" @click="closeMenu()">
           {{ countLabel(pendingSignups, 'demande', 'demandes') }}
-          <span class="sr-only">d'inscription à traiter</span>
+          <span class="sr-only">{{ t("d'inscription à traiter") }}</span>
         </NuxtLink>
         <NuxtLink to="/compte" class="nav__user" @click="closeMenu()">
-          <span class="sr-only">Mon compte, connecté en tant que </span>{{ user.username }}
+          <span class="sr-only">{{ `${t('Mon compte, connecté en tant que')} ` }}</span>{{ user.username }}
         </NuxtLink>
         <AppButton variant="ghost" size="sm" :disabled="loggingOut" @click="handleLogout">
-          Se déconnecter
+          {{ t('Se déconnecter') }}
         </AppButton>
       </div>
       <div v-else-if="loginTarget" class="nav__account">
-        <AppButton :to="loginTarget" variant="outline" size="sm">Se connecter</AppButton>
-        <AppButton :to="SIGNUP_PATH" size="sm">Créer un compte</AppButton>
+        <AppButton :to="loginTarget" variant="outline" size="sm">{{ t('Se connecter') }}</AppButton>
+        <AppButton :to="SIGNUP_PATH" size="sm">{{ t('Créer un compte') }}</AppButton>
       </div>
     </div>
   </header>
@@ -311,7 +312,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 }
 
 /* Tablette : liens sur une seconde ligne, la premiere ne tient pas. */
-@media (min-width: 640px) and (max-width: 1023px) {
+@media (min-width: 640px) and (max-width: 1499px) {
   .nav__panel {
     display: contents;
   }

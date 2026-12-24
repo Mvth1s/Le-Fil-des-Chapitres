@@ -5,7 +5,7 @@ import type { OriginCountry } from '~/types/webtoon'
 // emojis. Le nom du pays est lu et s'affiche au survol ; label vide quand un
 // texte voisin le donne deja.
 const props = defineProps<{ country: OriginCountry; label?: string }>()
-const name = computed(() => props.label ?? COUNTRY_LABELS[props.country])
+const name = computed(() => props.label ?? t(COUNTRY_LABELS[props.country]))
 </script>
 
 <template>

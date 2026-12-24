@@ -380,6 +380,10 @@ Claude Code écrit le code. Mvth1s valide, comprend et décide.
 - **Poser une question** en cas d'ambiguïté au lieu de deviner.
 - **Commenter les fichiers structurants** (docker-compose, migrations, logique métier),
   pas le code trivial.
+- Interface en deux langues (`frontend/app/utils/i18n.ts`) : tout texte affiché s'écrit en français
+  dans `t('...')` et sa traduction va dans `frontend/app/locales/en.ts` (un test échoue s'il en
+  manque une). `t()` s'appelle à l'affichage, jamais au chargement d'un module. Le backend répond en
+  français, le frontend traduit (`translateMessage`)
 - Vocabulaire français pour les explications, anglais pour le code, les noms de variables
   et les messages de commit.
 

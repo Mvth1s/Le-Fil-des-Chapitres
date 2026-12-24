@@ -70,15 +70,15 @@ watch(
 
 <template>
   <section class="history" aria-labelledby="history-title">
-    <h2 id="history-title" class="history__title">Historique de lecture</h2>
+    <h2 id="history-title" class="history__title">{{ t('Historique de lecture') }}</h2>
 
-    <p v-if="loading && logs.length === 0" class="history__muted" role="status">Chargement...</p>
+    <p v-if="loading && logs.length === 0" class="history__muted" role="status">{{ t('Chargement...') }}</p>
     <div v-else-if="failed && logs.length === 0" class="history__error" role="alert">
-      <p>Impossible de charger l'historique pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="load(1)">Réessayer</AppButton>
+      <p>{{ t("Impossible de charger l'historique pour le moment.") }}</p>
+      <AppButton variant="outline" size="sm" @click="load(1)">{{ t('Réessayer') }}</AppButton>
     </div>
     <p v-else-if="logs.length === 0" class="history__muted">
-      Aucune progression enregistrée pour l'instant.
+      {{ t("Aucune progression enregistrée pour l'instant.") }}
     </p>
 
     <template v-else>
@@ -88,14 +88,14 @@ watch(
             {{ formatReadingLogDate(log.createdAt) }}
           </time>
           <span class="history__change">
-            Ch. {{ log.chaptersBefore }} <span aria-hidden="true">&rarr;</span
-            ><span class="sr-only">à</span>
+            {{ t('Ch. {0}', [log.chaptersBefore]) }} <span aria-hidden="true">&rarr;</span
+            ><span class="sr-only">{{ t('à') }}</span>
             {{ log.chaptersAfter }}
           </span>
         </li>
       </ol>
       <p v-if="failed" class="history__muted" role="alert">
-        Le chargement de la suite a échoué. Réessaie dans un instant.
+        {{ t('Le chargement de la suite a échoué. Réessaie dans un instant.') }}
       </p>
       <AppButton
         v-if="hasMore"
@@ -105,7 +105,7 @@ watch(
         :aria-disabled="loading"
         @click="loadMore"
       >
-        {{ loading ? 'Chargement...' : 'Voir plus' }}
+        {{ loading ? t('Chargement...') : t('Voir plus') }}
       </AppButton>
     </template>
   </section>

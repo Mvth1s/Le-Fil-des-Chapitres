@@ -1,10 +1,10 @@
 <template>
   <footer class="footer">
     <p>
-      Le Fil des Chapitres, un projet de
+      {{ t('Le Fil des Chapitres, un projet de') }}
       <a href="https://github.com/Mvth1s/Le-Fil-des-Chapitres" target="_blank" rel="noopener noreferrer">Mvth1s</a>
     </p>
-    <NuxtLink to="/confidentialite">Confidentialité</NuxtLink>
+    <NuxtLink to="/confidentialite">{{ t('Confidentialité') }}</NuxtLink>
   </footer>
 </template>
 

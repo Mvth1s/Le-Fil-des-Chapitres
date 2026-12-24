@@ -105,43 +105,43 @@ function optionsOfKind(kind: GenreKind) {
   const genres = new Map<string, string>()
   for (const webtoon of webtoons.value ?? []) {
     for (const genre of webtoon.genres) {
-      if (genre.kind === kind) genres.set(genre.id, genre.name)
+      if (genre.kind === kind) genres.set(genre.id, t(genre.name))
     }
   }
   const options = [...genres]
     .map(([value, label]) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
-  return [{ value: '', label: 'Tous' }, ...options]
+  return [{ value: '', label: t('Tous') }, ...options]
 }
 const genreOptions = computed(() => optionsOfKind('genre'))
 const themeOptions = computed(() => optionsOfKind('theme'))
 const audienceOptions = computed(() => optionsOfKind('public'))
 const countryOptions = computed(() => [
-  { value: '', label: 'Tous' },
+  { value: '', label: t('Tous') },
   ...ORIGIN_COUNTRIES.filter((code) =>
     webtoons.value?.some((webtoon) => webtoon.originCountry === code)
-  ).map((code) => ({ value: code, label: COUNTRY_LABELS[code] })),
+  ).map((code) => ({ value: code, label: t(COUNTRY_LABELS[code]) })),
 ])
 
 const authorOptions = computed(() => {
   const authors = [...new Set((webtoons.value ?? []).map((webtoon) => webtoon.author))]
   authors.sort((a, b) => a.localeCompare(b, 'fr'))
   return [
-    { value: '', label: 'Tous les auteurs' },
+    { value: '', label: t('Tous les auteurs') },
     ...authors.map((name) => ({ value: name, label: name })),
   ]
 })
 
 const statusOptions = [
-  { value: '', label: 'Tous les statuts' },
-  ...USER_WEBTOON_STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] })),
-  { value: NOT_IN_LIST, label: 'Pas dans ma liste' },
+  { value: '', label: t('Tous les statuts') },
+  ...USER_WEBTOON_STATUSES.map((value) => ({ value, label: t(STATUS_LABELS[value]) })),
+  { value: NOT_IN_LIST, label: t('Pas dans ma liste') },
 ]
 
 const sortOptions = [
-  { value: 'title', label: 'Titre (A-Z)' },
-  { value: 'recent', label: "Date d'ajout (plus récent)" },
-  { value: 'chapters', label: 'Nombre de chapitres' },
+  { value: 'title', label: t('Titre (A-Z)') },
+  { value: 'recent', label: t("Date d'ajout (plus récent)") },
+  { value: 'chapters', label: t('Nombre de chapitres') },
 ]
 
 const results = computed(() =>
@@ -200,47 +200,47 @@ function setView(next: 'grid' | 'list') {
 <template>
   <main class="page">
     <AppPageHeader
-      eyebrow="La bibliothèque"
-      title="Catalogue global"
+      :eyebrow="t('La bibliothèque')"
+      :title="t('Catalogue global')"
       :subtitle="
         signedOut
-          ? 'Tous les webtoons référencés. Cherche par titre ou auteur, filtre par genre.'
-          : 'Tous les webtoons référencés, qu\'ils soient dans ta liste ou non. Cherche par titre ou auteur, filtre par genre ou par statut.'
+          ? t('Tous les webtoons référencés. Cherche par titre ou auteur, filtre par genre.')
+          : t('Tous les webtoons référencés, qu\'ils soient dans ta liste ou non. Cherche par titre ou auteur, filtre par genre ou par statut.')
       "
     >
       <template v-if="!signedOut" #actions>
         <!-- Corbeille (roadmap etape 19) : webtoons supprimes, restaurables 30 jours.
              Reservee a l'administrateur (etape 25). -->
         <AppButton v-if="isAdmin" to="/catalogue/corbeille" variant="ghost" size="sm">
-          Corbeille
+          {{ t('Corbeille') }}
         </AppButton>
         <AppButton v-if="isAdmin" to="/catalogue/sites" variant="ghost" size="sm">
-          Sites de lecture
+          {{ t('Sites de lecture') }}
         </AppButton>
-        <AppButton to="/catalogue/new" class="cta">Ajouter un webtoon</AppButton>
+        <AppButton to="/catalogue/new" class="cta">{{ t('Ajouter un webtoon') }}</AppButton>
       </template>
     </AppPageHeader>
 
-    <p v-if="pending" class="text-secondary">Chargement du catalogue...</p>
+    <p v-if="pending" class="text-secondary">{{ t('Chargement du catalogue...') }}</p>
 
     <div v-else-if="error" class="error-box">
-      <p>Impossible de charger le catalogue pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      <p>{{ t('Impossible de charger le catalogue pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
 
     <div v-else-if="webtoons?.length === 0" class="empty">
-      <h2>Le catalogue est vide</h2>
+      <h2>{{ t('Le catalogue est vide') }}</h2>
       <template v-if="!signedOut">
-        <p>Ajoute un premier webtoon pour commencer à construire ta bibliothèque.</p>
-        <AppButton to="/catalogue/new" variant="outline" size="sm">Ajouter un webtoon</AppButton>
+        <p>{{ t('Ajoute un premier webtoon pour commencer à construire ta bibliothèque.') }}</p>
+        <AppButton to="/catalogue/new" variant="outline" size="sm">{{ t('Ajouter un webtoon') }}</AppButton>
       </template>
     </div>
 
     <template v-else>
-      <section class="filters" aria-label="Recherche et filtres">
+      <section class="filters" :aria-label="t('Recherche et filtres')">
         <div class="filters__rail">
           <div class="search">
-            <label for="catalogue-search" class="sr-only">Rechercher par titre, titre alternatif, auteur ou artiste</label>
+            <label for="catalogue-search" class="sr-only">{{ t('Rechercher par titre, titre alternatif, auteur ou artiste') }}</label>
             <svg
               class="search__icon"
               width="16"
@@ -260,11 +260,11 @@ function setView(next: 'grid' | 'list') {
               v-model="search"
               class="search__field"
               type="search"
-              placeholder="Titre ou auteur..."
+              :placeholder="t('Titre ou auteur...')"
             >
           </div>
           <span class="filters__divider" aria-hidden="true" />
-          <div class="chips chips--genres" role="group" aria-label="Genre">
+          <div class="chips chips--genres" role="group" :aria-label="t('Genre')">
             <button
               v-for="option in genreOptions"
               :key="option.value"
@@ -282,37 +282,37 @@ function setView(next: 'grid' | 'list') {
           <AppSelect
             v-if="!signedOut"
             v-model="status"
-            label="Statut dans ma liste"
+            :label="t('Statut dans ma liste')"
             :options="statusOptions"
             :disabled="!!listError"
           />
-          <AppSelect v-model="themeId" label="Thème" :options="themeOptions" />
-          <AppSelect v-model="audienceId" label="Public" :options="audienceOptions" />
-          <AppSelect v-model="country" label="Pays" :options="countryOptions" />
-          <AppSelect v-model="author" label="Auteur" :options="authorOptions" />
-          <AppSelect v-model="sort" label="Trier par" :options="sortOptions" />
+          <AppSelect v-model="themeId" :label="t('Thème')" :options="themeOptions" />
+          <AppSelect v-model="audienceId" :label="t('Public')" :options="audienceOptions" />
+          <AppSelect v-model="country" :label="t('Pays')" :options="countryOptions" />
+          <AppSelect v-model="author" :label="t('Auteur')" :options="authorOptions" />
+          <AppSelect v-model="sort" :label="t('Trier par')" :options="sortOptions" />
         </div>
       </section>
       <p v-if="listError" class="text-secondary" role="status">
-        Liste de lecture indisponible : le filtre par statut est désactivé.
+        {{ t('Liste de lecture indisponible : le filtre par statut est désactivé.') }}
       </p>
 
       <div class="toolbar">
         <p class="toolbar__count" aria-live="polite">
-          {{ results.length }} {{ results.length > 1 ? 'titres' : 'titre' }}
+          {{ countLabel(results.length, 'titre', 'titres') }}
         </p>
         <div class="toolbar__actions">
           <AppButton v-if="hasActiveFilters" variant="ghost" size="sm" @click="resetFilters">
-            Réinitialiser
+            {{ t('Réinitialiser') }}
           </AppButton>
-          <div class="chips" role="group" aria-label="Affichage">
+          <div class="chips" role="group" :aria-label="t('Affichage')">
             <button
               type="button"
               class="chip"
               :aria-pressed="view === 'grid'"
               @click="setView('grid')"
             >
-              Grille
+              {{ t('Grille') }}
             </button>
             <button
               type="button"
@@ -320,17 +320,17 @@ function setView(next: 'grid' | 'list') {
               :aria-pressed="view === 'list'"
               @click="setView('list')"
             >
-              Liste
+              {{ t('Liste') }}
             </button>
           </div>
         </div>
       </div>
 
       <div v-if="results.length === 0" class="empty">
-        <h2>Aucun résultat</h2>
-        <p>Aucun titre ne correspond à ces critères. Essaie un autre terme ou un autre filtre.</p>
+        <h2>{{ t('Aucun résultat') }}</h2>
+        <p>{{ t('Aucun titre ne correspond à ces critères. Essaie un autre terme ou un autre filtre.') }}</p>
         <AppButton variant="outline" size="sm" @click="resetFilters">
-          Réinitialiser les filtres
+          {{ t('Réinitialiser les filtres') }}
         </AppButton>
       </div>
 
@@ -350,17 +350,17 @@ function setView(next: 'grid' | 'list') {
         class="table-wrapper"
         tabindex="0"
         role="region"
-        aria-label="Liste des webtoons"
+        :aria-label="t('Liste des webtoons')"
       >
         <table class="table">
           <thead>
             <tr>
-              <th scope="col"><span class="sr-only">Couverture</span></th>
-              <th scope="col">Titre</th>
-              <th scope="col">Auteur</th>
-              <th scope="col">Chapitres</th>
-              <th scope="col">Genres</th>
-              <th v-if="!signedOut" scope="col">Statut</th>
+              <th scope="col"><span class="sr-only">{{ t('Couverture') }}</span></th>
+              <th scope="col">{{ t('Titre') }}</th>
+              <th scope="col">{{ t('Auteur') }}</th>
+              <th scope="col">{{ t('Chapitres') }}</th>
+              <th scope="col">{{ t('Genres') }}</th>
+              <th v-if="!signedOut" scope="col">{{ t('Statut') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -408,7 +408,7 @@ function setView(next: 'grid' | 'list') {
                 />
                 <!-- Liste non chargee : statut inconnu, pas "hors liste". -->
                 <span v-else-if="listError" class="table__none">-</span>
-                <span v-else class="table__none">Pas dans ma liste</span>
+                <span v-else class="table__none">{{ t('Pas dans ma liste') }}</span>
               </td>
             </tr>
           </tbody>

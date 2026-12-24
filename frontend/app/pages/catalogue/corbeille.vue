@@ -73,9 +73,9 @@ async function handleRemove() {
     // passe avant celui de removeFromList.
     removeOpen.value = false
     await removeFromList(target.id)
-    toast.success(`${target.title} a été supprimé définitivement.`)
+    toast.success(t('{0} a été supprimé définitivement.', [target.title]))
   } catch (error) {
-    toast.error(adminActionErrorMessage(error, 'La suppression a échoué. Réessaie dans un instant.'))
+    toast.error(adminActionErrorMessage(error, t('La suppression a échoué. Réessaie dans un instant.')))
   } finally {
     removing.value = false
   }
@@ -85,33 +85,33 @@ async function handleRemove() {
 <template>
   <main class="page">
     <AppPageHeader
-      eyebrow="La bibliothèque"
-      title="Corbeille"
-      subtitle="Les webtoons supprimés restent ici jusqu'à leur date de suppression définitive. Restaure-les pour retrouver ta progression, ta note et ton historique à l'identique."
+      :eyebrow="t('La bibliothèque')"
+      :title="t('Corbeille')"
+      :subtitle="t('Les webtoons supprimés restent ici jusqu\'à leur date de suppression définitive. Restaure-les pour retrouver ta progression, ta note et ton historique à l\'identique.')"
     />
 
     <p class="back">
-      <NuxtLink to="/catalogue" class="back__link">Retour au catalogue</NuxtLink>
+      <NuxtLink to="/catalogue" class="back__link">{{ t('Retour au catalogue') }}</NuxtLink>
     </p>
 
-    <p v-if="pending" class="text-secondary">Chargement de la corbeille...</p>
+    <p v-if="pending" class="text-secondary">{{ t('Chargement de la corbeille...') }}</p>
 
     <div v-else-if="error" class="error-box" role="alert">
       <!-- Droits retires depuis l'ouverture de la session (roadmap etape 25). -->
-      <p v-if="error.statusCode === 403">{{ ADMIN_ONLY_MESSAGE }}</p>
+      <p v-if="error.statusCode === 403">{{ t(ADMIN_ONLY_MESSAGE) }}</p>
       <template v-else>
-        <p>Impossible de charger la corbeille pour le moment.</p>
-        <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+        <p>{{ t('Impossible de charger la corbeille pour le moment.') }}</p>
+        <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
       </template>
     </div>
 
     <div v-else-if="!items?.length" class="empty">
-      <h2>La corbeille est vide</h2>
-      <p>Un webtoon supprimé depuis sa fiche apparaît ici, prêt à être restauré.</p>
-      <AppButton to="/catalogue" variant="outline" size="sm">Voir le catalogue</AppButton>
+      <h2>{{ t('La corbeille est vide') }}</h2>
+      <p>{{ t('Un webtoon supprimé depuis sa fiche apparaît ici, prêt à être restauré.') }}</p>
+      <AppButton to="/catalogue" variant="outline" size="sm">{{ t('Voir le catalogue') }}</AppButton>
     </div>
 
-    <ul v-else ref="listRef" class="trash-list" aria-label="Webtoons dans la corbeille">
+    <ul v-else ref="listRef" class="trash-list" :aria-label="t('Webtoons dans la corbeille')">
       <!-- tabindex="-1" : cible de focus apres une restauration ou une
            suppression (voir removeFromList). -->
       <li v-for="item in items" :key="item.id" class="trash-row" tabindex="-1">
@@ -119,38 +119,35 @@ async function handleRemove() {
           <h2 class="trash-row__title">{{ item.title }}</h2>
           <p class="trash-row__meta">{{ item.author }}</p>
           <p class="trash-row__meta">
-            Supprimé le {{ formatTrashDate(item.deletedAt) }}.
-            {{ purgeLabel(item.purgeAt) }}.
+            {{ t('Supprimé le {0}. {1}.', [formatTrashDate(item.deletedAt), purgeLabel(item.purgeAt)]) }}
           </p>
         </div>
         <span class="trash-row__actions">
           <AppButton
             variant="outline"
             size="sm"
-            :aria-label="`Restaurer ${item.title}`"
+            :aria-label="t('Restaurer {0}', [item.title])"
             :aria-disabled="busyIds.has(item.id)"
             @click="handleRestore(item)"
           >
-            {{ busyIds.has(item.id) ? 'Restauration...' : 'Restaurer' }}
+            {{ busyIds.has(item.id) ? t('Restauration...') : t('Restaurer') }}
           </AppButton>
           <AppButton
             variant="ghost"
             size="sm"
-            :aria-label="`Supprimer définitivement ${item.title}`"
+            :aria-label="t('Supprimer définitivement {0}', [item.title])"
             @click="askRemove(item)"
           >
-            Supprimer définitivement
+            {{ t('Supprimer définitivement') }}
           </AppButton>
         </span>
       </li>
     </ul>
 
     <AppModal v-model:open="removeOpen" :persistent="removing">
-      <template #title>Supprimer définitivement ?</template>
+      <template #title>{{ t('Supprimer définitivement ?') }}</template>
       <p>
-        {{ removeTarget?.title }} sera supprimé pour de bon, avec la progression, la note, le
-        commentaire et l'historique de lecture de tous les comptes qui le suivent. Cette action est
-        irréversible.
+        {{ t("{0} sera supprimé pour de bon, avec la progression, la note, le commentaire et l'historique de lecture de tous les comptes qui le suivent. Cette action est irréversible.", [removeTarget?.title]) }}
       </p>
       <template #actions>
         <AppButton
@@ -159,10 +156,10 @@ async function handleRemove() {
           :aria-disabled="removing"
           @click="!removing && (removeOpen = false)"
         >
-          Annuler
+          {{ t('Annuler') }}
         </AppButton>
         <AppButton variant="secondary" size="sm" :aria-disabled="removing" @click="handleRemove">
-          {{ removing ? 'Suppression...' : 'Supprimer définitivement' }}
+          {{ removing ? t('Suppression...') : t('Supprimer définitivement') }}
         </AppButton>
       </template>
     </AppModal>

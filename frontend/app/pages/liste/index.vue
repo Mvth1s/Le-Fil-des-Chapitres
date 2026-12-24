@@ -21,12 +21,12 @@ const [{ data: entries, pending, error, refresh }, { data: userTags }] = await P
 
 // Onglets de statut (decision V7), dans l'ordre du UI kit. '' = tous.
 const tabs: Array<{ value: UserWebtoonStatus | ''; label: string; empty: string }> = [
-  { value: '', label: 'Tous', empty: '' },
-  { value: 'reading', label: 'En cours', empty: 'Aucune lecture en cours' },
-  { value: 'completed', label: 'Terminés', empty: 'Aucun titre terminé' },
-  { value: 'on_hold', label: 'En pause', empty: 'Aucun titre en pause' },
-  { value: 'plan_to_read', label: 'À lire', empty: 'Aucun titre à lire' },
-  { value: 'dropped', label: 'Abandonnés', empty: 'Aucun titre abandonné' },
+  { value: '', label: t('Tous'), empty: '' },
+  { value: 'reading', label: t('En cours'), empty: t('Aucune lecture en cours') },
+  { value: 'completed', label: t('Terminés'), empty: t('Aucun titre terminé') },
+  { value: 'on_hold', label: t('En pause'), empty: t('Aucun titre en pause') },
+  { value: 'plan_to_read', label: t('À lire'), empty: t('Aucun titre à lire') },
+  { value: 'dropped', label: t('Abandonnés'), empty: t('Aucun titre abandonné') },
 ]
 // Onglet actif synchronise avec ?statut= (raccourci "Reprendre ma lecture"
 // de l'application installee, roadmap etape 23) : lu au chargement et a
@@ -67,18 +67,18 @@ const minRatingFilter = ref('')
 const sort = ref<ReadingListSort>('title')
 
 const minRatingOptions = [
-  { value: '', label: 'Toutes les notes' },
-  ...[5, 6, 7, 8, 9].map((n) => ({ value: String(n), label: `${String(n)} et plus` })),
+  { value: '', label: t('Toutes les notes') },
+  ...[5, 6, 7, 8, 9].map((n) => ({ value: String(n), label: t('{0} et plus', [n]) })),
 ]
 
 const sortOptions = [
-  { value: 'title', label: 'Titre (A-Z)' },
-  { value: 'title-desc', label: 'Titre (Z-A)' },
-  { value: 'recent', label: "Date d'ajout (plus récent d'abord)" },
-  { value: 'oldest', label: "Date d'ajout (plus ancien d'abord)" },
-  { value: 'rating', label: 'Note (décroissante)' },
-  { value: 'rating-asc', label: 'Note (croissante)' },
-  { value: 'progress', label: 'Progression (%)' },
+  { value: 'title', label: t('Titre (A-Z)') },
+  { value: 'title-desc', label: t('Titre (Z-A)') },
+  { value: 'recent', label: t("Date d'ajout (plus récent d'abord)") },
+  { value: 'oldest', label: t("Date d'ajout (plus ancien d'abord)") },
+  { value: 'rating', label: t('Note (décroissante)') },
+  { value: 'rating-asc', label: t('Note (croissante)') },
+  { value: 'progress', label: t('Progression (%)') },
 ]
 
 // Les genres proposes au filtre sont ceux presents dans la liste de
@@ -88,11 +88,11 @@ const genreFilterOptions = computed(() => {
   const seen = new Map<string, string>()
   for (const entry of entries.value ?? []) {
     for (const genre of entry.webtoon.genres) {
-      seen.set(genre.id, genre.name)
+      seen.set(genre.id, t(genre.name))
     }
   }
   return [
-    { value: '', label: 'Tous' },
+    { value: '', label: t('Tous') },
     ...[...seen.entries()]
       .sort((a, b) => a[1].localeCompare(b[1], 'fr'))
       .map(([value, label]) => ({ value, label })),
@@ -102,7 +102,7 @@ const genreFilterOptions = computed(() => {
 // Tous les tags de l'utilisateur, meme sans entree : un tag tout juste cree
 // doit pouvoir etre choisi (la vue vide propose alors de reinitialiser).
 const tagFilterOptions = computed(() => [
-  { value: '', label: 'Tous les tags' },
+  { value: '', label: t('Tous les tags') },
   ...(userTags.value ?? []).map((tag) => ({ value: tag.id, label: tag.name })),
 ])
 
@@ -187,8 +187,8 @@ async function handleIncrement(entry: UserWebtoon) {
   await focusCardAt(
     newIndex === -1 ? index : newIndex,
     newIndex === -1
-      ? `${entry.webtoon.title} : ${STATUS_LABELS[updated.status].toLowerCase()}, retiré de l'onglet ${activeTab.value.label}.`
-      : `${entry.webtoon.title} : ${STATUS_LABELS[updated.status].toLowerCase()}.`
+      ? t("{0} : {1}, retiré de l'onglet {2}.", [entry.webtoon.title, t(STATUS_LABELS[updated.status]).toLowerCase(), activeTab.value.label])
+      : t('{0} : {1}.', [entry.webtoon.title, t(STATUS_LABELS[updated.status]).toLowerCase()])
   )
 }
 
@@ -223,9 +223,9 @@ async function handleEditSubmit(payload: ReadingEntryPayload) {
     // qui demonterait toute la liste et ferait perdre le focus.
     patchEntry(updated.id, updated)
     editOpen.value = false
-    toast.success('Ta lecture a été mise à jour.')
+    toast.success(t('Ta lecture a été mise à jour.'))
     if (indexInView(id) === -1) {
-      await focusCardAt(index, `${webtoon.title} ne figure plus dans cette vue.`)
+      await focusCardAt(index, t('{0} ne figure plus dans cette vue.', [webtoon.title]))
     }
   } catch (error) {
     // Erreur metier sans champ (chapitres > total) en message global, erreurs
@@ -236,7 +236,7 @@ async function handleEditSubmit(payload: ReadingEntryPayload) {
     } else {
       editErrors.value = extractValidationErrors(error)
       if (Object.keys(editErrors.value).length === 0) {
-        editGlobalError.value = "L'enregistrement a échoué. Réessaie dans un instant."
+        editGlobalError.value = t("L'enregistrement a échoué. Réessaie dans un instant.")
       }
     }
   } finally {
@@ -267,10 +267,10 @@ async function handleRemove() {
     await $fetch(`${apiBase}/user/list/${id}`, { method: 'DELETE' })
     entries.value = (entries.value ?? []).filter((entry) => entry.id !== id)
     removeOpen.value = false
-    toast.success('Webtoon retiré de ta liste.')
+    toast.success(t('Webtoon retiré de ta liste.'))
     await focusCardAt(index, '')
   } catch {
-    toast.error('Le retrait a échoué. Réessaie dans un instant.')
+    toast.error(t('Le retrait a échoué. Réessaie dans un instant.'))
   } finally {
     removing.value = false
   }
@@ -280,33 +280,33 @@ async function handleRemove() {
 <template>
   <main ref="pageRef" class="page">
     <AppPageHeader
-      eyebrow="Ton fil"
-      title="Ma liste"
-      subtitle="Ta progression, tes statuts, tes notes. Le bouton +1 chapitre met à jour ton avancée en un clic ; ouvre une carte pour modifier le reste."
+      :eyebrow="t('Ton fil')"
+      :title="t('Ma liste')"
+      :subtitle="t('Ta progression, tes statuts, tes notes. Le bouton +1 chapitre met à jour ton avancée en un clic ; ouvre une carte pour modifier le reste.')"
     >
       <template #actions>
-        <AppButton to="/liste/tags" variant="outline" size="sm">Gérer mes tags</AppButton>
-        <AppButton to="/liste/donnees" variant="outline" size="sm">Mes données</AppButton>
+        <AppButton to="/liste/tags" variant="outline" size="sm">{{ t('Gérer mes tags') }}</AppButton>
+        <AppButton to="/liste/donnees" variant="outline" size="sm">{{ t('Mes données') }}</AppButton>
       </template>
     </AppPageHeader>
 
-    <p v-if="pending" class="text-secondary">Chargement de la liste...</p>
+    <p v-if="pending" class="text-secondary">{{ t('Chargement de la liste...') }}</p>
 
     <div v-else-if="error" class="error-box">
-      <p>Impossible de charger la liste pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      <p>{{ t('Impossible de charger la liste pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
 
     <div v-else-if="entries?.length === 0" class="empty">
-      <h2>Ta liste est vide</h2>
-      <p>Ajoute des webtoons depuis le catalogue pour suivre ta progression.</p>
-      <AppButton to="/catalogue" variant="outline" size="sm">Parcourir le catalogue</AppButton>
+      <h2>{{ t('Ta liste est vide') }}</h2>
+      <p>{{ t('Ajoute des webtoons depuis le catalogue pour suivre ta progression.') }}</p>
+      <AppButton to="/catalogue" variant="outline" size="sm">{{ t('Parcourir le catalogue') }}</AppButton>
     </div>
 
     <template v-else>
       <!-- Groupe de boutons aria-pressed, comme les puces du catalogue : un
            filtre de la grille, pas des panneaux distincts (pas de tablist). -->
-      <div class="tabs" role="group" aria-label="Statut">
+      <div class="tabs" role="group" :aria-label="t('Statut')">
         <button
           v-for="tab in tabs"
           :key="tab.value"
@@ -323,10 +323,10 @@ async function handleRemove() {
       <section
         class="filters"
         :class="{ 'filters--tags': userTags?.length }"
-        aria-label="Recherche, filtres et tri"
+        :aria-label="t('Recherche, filtres et tri')"
       >
         <div class="search">
-          <label for="list-search" class="sr-only">Rechercher par titre ou auteur</label>
+          <label for="list-search" class="sr-only">{{ t('Rechercher par titre ou auteur') }}</label>
           <svg
             class="search__icon"
             width="16"
@@ -346,40 +346,40 @@ async function handleRemove() {
             v-model="search"
             class="search__field"
             type="search"
-            placeholder="Titre ou auteur..."
+            :placeholder="t('Titre ou auteur...')"
           >
         </div>
-        <AppSelect v-model="genreFilter" label="Genre ou thème" :options="genreFilterOptions" />
+        <AppSelect v-model="genreFilter" :label="t('Genre ou thème')" :options="genreFilterOptions" />
         <AppSelect
           v-if="userTags?.length"
           v-model="tagFilter"
-          label="Tag"
+          :label="t('Tag')"
           :options="tagFilterOptions"
         />
-        <AppSelect v-model="minRatingFilter" label="Note minimale" :options="minRatingOptions" />
-        <AppSelect v-model="sort" label="Trier par" :options="sortOptions" />
+        <AppSelect v-model="minRatingFilter" :label="t('Note minimale')" :options="minRatingOptions" />
+        <AppSelect v-model="sort" :label="t('Trier par')" :options="sortOptions" />
       </section>
 
       <div class="toolbar">
         <p class="toolbar__count" aria-live="polite">
-          {{ filteredEntries.length }} {{ filteredEntries.length > 1 ? 'titres' : 'titre' }}
+          {{ countLabel(filteredEntries.length, 'titre', 'titres') }}
         </p>
         <AppButton v-if="hasActiveFilters" variant="ghost" size="sm" @click="resetFilters">
-          Réinitialiser
+          {{ t('Réinitialiser') }}
         </AppButton>
       </div>
       <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
       <div v-if="!tabCounts[statusFilter]" class="empty">
         <h2>{{ activeTab.empty }}</h2>
-        <p>Aucun webtoon de ta liste n'a ce statut pour le moment.</p>
+        <p>{{ t("Aucun webtoon de ta liste n'a ce statut pour le moment.") }}</p>
       </div>
 
       <div v-else-if="filteredEntries.length === 0" class="empty">
-        <h2>Aucun résultat</h2>
-        <p>Aucun titre ne correspond à ces critères. Essaie un autre terme ou un autre filtre.</p>
+        <h2>{{ t('Aucun résultat') }}</h2>
+        <p>{{ t('Aucun titre ne correspond à ces critères. Essaie un autre terme ou un autre filtre.') }}</p>
         <AppButton variant="outline" size="sm" @click="resetFilters">
-          Réinitialiser les filtres
+          {{ t('Réinitialiser les filtres') }}
         </AppButton>
       </div>
 
@@ -397,7 +397,7 @@ async function handleRemove() {
     </template>
 
     <AppModal v-model:open="editOpen" :persistent="saving">
-      <template #title>Modifier ma lecture</template>
+      <template #title>{{ t('Modifier ma lecture') }}</template>
       <template v-if="editTarget">
         <p class="text-secondary modal-subtitle">{{ editTarget.webtoon.title }}</p>
         <ReadingEntryForm
@@ -412,20 +412,19 @@ async function handleRemove() {
         />
         <div class="modal-extra">
           <NuxtLink :to="`/catalogue/${editTarget.webtoonId}`" class="modal-extra__link">
-            Voir la fiche du webtoon
+            {{ t('Voir la fiche du webtoon') }}
           </NuxtLink>
           <AppButton variant="ghost" size="sm" :aria-disabled="saving" @click="!saving && askRemove()">
-            Retirer de ma liste
+            {{ t('Retirer de ma liste') }}
           </AppButton>
         </div>
       </template>
     </AppModal>
 
     <AppModal v-model:open="removeOpen" :persistent="removing">
-      <template #title>Retirer ce webtoon de ta liste ?</template>
+      <template #title>{{ t('Retirer ce webtoon de ta liste ?') }}</template>
       <p>
-        Ta progression, ta note et ton commentaire sur {{ editTarget?.webtoon.title }} seront
-        perdus. Le webtoon reste dans le catalogue.
+        {{ t('Ta progression, ta note et ton commentaire sur {0} seront perdus. Le webtoon reste dans le catalogue.', [editTarget?.webtoon.title]) }}
       </p>
       <template #actions>
         <AppButton
@@ -434,10 +433,10 @@ async function handleRemove() {
           :aria-disabled="removing"
           @click="!removing && (removeOpen = false)"
         >
-          Annuler
+          {{ t('Annuler') }}
         </AppButton>
         <AppButton variant="secondary" size="sm" :aria-disabled="removing" @click="handleRemove">
-          {{ removing ? 'Retrait...' : 'Retirer' }}
+          {{ removing ? t('Retrait...') : t('Retirer') }}
         </AppButton>
       </template>
     </AppModal>

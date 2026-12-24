@@ -146,8 +146,9 @@ describe('AppNavbar', () => {
   it("n'affiche aucun avatar", async () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
     expect(wrapper.html().toLowerCase()).not.toContain('avatar')
-    // Seule image : le logo, decoratif.
-    expect(wrapper.findAll('img').map((img) => img.attributes('alt'))).toEqual([''])
+    // Seules images : le logo et les drapeaux des langues, decoratifs.
+    const images = wrapper.findAll('img').filter((img) => !img.classes('app-flag'))
+    expect(images.map((img) => img.attributes('alt'))).toEqual([''])
   })
 })
 

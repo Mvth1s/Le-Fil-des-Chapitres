@@ -36,7 +36,7 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
         <button
           type="button"
           class="app-toast__close"
-          aria-label="Fermer le message"
+          :aria-label="t('Fermer le message')"
           @click="dismiss(toast.id)"
         >
           &times;
@@ -65,7 +65,7 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
         <button
           type="button"
           class="app-toast__close"
-          aria-label="Fermer le message"
+          :aria-label="t('Fermer le message')"
           @click="dismiss(toast.id)"
         >
           &times;

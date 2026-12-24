@@ -89,15 +89,15 @@ const canIncrement = computed(
            "En pause", deja pris par le statut de lecture on_hold. -->
       <div v-if="remaining || newChapterLikely || isHiatus" class="wt-card__flags">
         <AppBadge v-if="remaining" variant="new_chapter">{{ remaining }}</AppBadge>
-        <AppBadge v-if="newChapterLikely" variant="new_chapter">Nouveau chapitre probable</AppBadge>
-        <AppBadge v-if="isHiatus" variant="hiatus">Série en pause</AppBadge>
+        <AppBadge v-if="newChapterLikely" variant="new_chapter">{{ t('Nouveau chapitre probable') }}</AppBadge>
+        <AppBadge v-if="isHiatus" variant="hiatus">{{ t('Série en pause') }}</AppBadge>
       </div>
 
       <div v-if="webtoon.genres.length > 0" class="wt-card__genres">
         <AppGenreTag v-for="genre in webtoon.genres.slice(0, 2)" :key="genre.id" :name="genre.name" />
       </div>
 
-      <ul v-if="tags.length > 0" class="wt-card__tags" aria-label="Tags">
+      <ul v-if="tags.length > 0" class="wt-card__tags" :aria-label="t('Tags')">
         <li v-for="tag in tags" :key="tag.id">
           <TagPill :name="tag.name" :color="tag.color" />
         </li>
@@ -109,9 +109,9 @@ const canIncrement = computed(
 
       <div class="wt-card__foot">
         <span v-if="entry" class="wt-card__chapters" aria-live="polite">
-          Ch. {{ chapterProgressLabel(entry.chaptersRead, total) }}
+          {{ t('Ch. {0}', [chapterProgressLabel(entry.chaptersRead, total)]) }}
         </span>
-        <span v-else-if="total" class="wt-card__chapters">{{ total }} chapitres</span>
+        <span v-else-if="total" class="wt-card__chapters">{{ t('{0} chapitres', [total]) }}</span>
         <ChapterIncrementButton
           v-if="canIncrement"
           :title="webtoon.title"

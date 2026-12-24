@@ -34,7 +34,7 @@ const recent = computed(() => recentActivityLabels(props.days))
 
 // Libelles des lignes : un sur deux, comme les calendriers usuels ; les cases
 // portent deja la date complete pour les lecteurs d'ecran.
-const WEEKDAY_LABELS = ['Lun', '', 'Mer', '', 'Ven', '', '']
+const WEEKDAY_LABELS = [t('Lun'), '', t('Mer'), '', t('Ven'), '', '']
 
 // Mobile : la grille defile horizontalement dans son conteneur ; on affiche
 // d'emblee la fin (semaine en cours), la plus utile.
@@ -47,11 +47,11 @@ onMounted(() => {
 <template>
   <figure class="calendar" :aria-describedby="summaryId">
     <figcaption class="calendar__caption">
-      <h3 :id="titleId" class="calendar__title">Calendrier de lecture</h3>
+      <h3 :id="titleId" class="calendar__title">{{ t('Calendrier de lecture') }}</h3>
       <p :id="summaryId" class="calendar__summary">{{ summary }}</p>
     </figcaption>
 
-    <ul v-if="recent.length > 0" class="sr-only" aria-label="Derniers jours de lecture">
+    <ul v-if="recent.length > 0" class="sr-only" :aria-label="t('Derniers jours de lecture')">
       <li v-for="label in recent" :key="label">{{ label }}</li>
     </ul>
 
@@ -101,14 +101,14 @@ onMounted(() => {
     </div>
 
     <div class="calendar__legend" aria-hidden="true">
-      <span>Moins</span>
+      <span>{{ t('Moins') }}</span>
       <span
         v-for="level in ACTIVITY_LEVELS"
         :key="level"
         class="calendar__cell"
         :class="`calendar__cell--${level}`"
       />
-      <span>Plus</span>
+      <span>{{ t('Plus') }}</span>
     </div>
   </figure>
 </template>

@@ -36,8 +36,8 @@ export function daysUntilPurge(purgeAt: string, now: Date = new Date()): number 
 export function purgeLabel(purgeAt: string, now: Date = new Date()): string {
   const days = daysUntilPurge(purgeAt, now)
   const delay =
-    days === 0 ? "aujourd'hui" : days === 1 ? 'dans 1 jour' : `dans ${String(days)} jours`
-  return `Suppression définitive le ${formatTrashDate(purgeAt)} (${delay})`
+    days === 0 ? t("aujourd'hui") : t('dans {0}', [countLabel(days, 'jour', 'jours')])
+  return t('Suppression définitive le {0} ({1})', [formatTrashDate(purgeAt), delay])
 }
 
 /**
@@ -52,9 +52,9 @@ export function restoreErrorMessage(error: unknown): string {
   }
   if (statusCode === 409) {
     const message = data?.errors?.find((entry) => entry.message)?.message
-    if (message) return message
+    if (message) return translateMessage(message)
   }
-  if (statusCode === 403) return ADMIN_ONLY_MESSAGE
-  if (statusCode === 404) return "Ce webtoon n'est plus dans la corbeille."
-  return 'La restauration a échoué. Réessaie dans un instant.'
+  if (statusCode === 403) return t(ADMIN_ONLY_MESSAGE)
+  if (statusCode === 404) return t("Ce webtoon n'est plus dans la corbeille.")
+  return t('La restauration a échoué. Réessaie dans un instant.')
 }

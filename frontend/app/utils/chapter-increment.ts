@@ -38,7 +38,7 @@ export function canIncrementEntry(
 // depasse les chapitres parus connus d'une serie non terminee.
 export function chapterProgressLabel(chaptersRead: number, chaptersTotal: number | null): string {
   if (chaptersTotal === null) return String(chaptersRead)
-  if (chaptersRead > chaptersTotal) return `${String(chaptersRead)} (${String(chaptersTotal)} parus)`
+  if (chaptersRead > chaptersTotal) return t('{0} ({1} parus)', [chaptersRead, chaptersTotal])
   return `${String(chaptersRead)} / ${String(chaptersTotal)}`
 }
 

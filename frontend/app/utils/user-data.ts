@@ -23,7 +23,7 @@ export type ParsedImportFile = { ok: true; data: unknown } | { ok: false; messag
  */
 export async function readImportFile(file: File): Promise<ParsedImportFile> {
   if (file.size > IMPORT_MAX_BYTES) {
-    return { ok: false, message: 'Ce fichier dépasse 2 Mo : il ne peut pas être importé.' }
+    return { ok: false, message: t('Ce fichier dépasse 2 Mo : il ne peut pas être importé.') }
   }
   let data: unknown
   try {
@@ -31,11 +31,11 @@ export async function readImportFile(file: File): Promise<ParsedImportFile> {
   } catch {
     return {
       ok: false,
-      message: "Ce fichier n'est pas un JSON valide. Choisis un export JSON du Fil des Chapitres.",
+      message: t("Ce fichier n'est pas un JSON valide. Choisis un export JSON du Fil des Chapitres."),
     }
   }
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    return { ok: false, message: "Ce fichier n'est pas un export du Fil des Chapitres." }
+    return { ok: false, message: t("Ce fichier n'est pas un export du Fil des Chapitres.") }
   }
   return { ok: true, data }
 }
@@ -46,7 +46,7 @@ export function canApplyImport(report: ImportReport | null) {
 }
 
 function plural(count: number, singular: string, pluralForm: string) {
-  return `${String(count)} ${count > 1 ? pluralForm : singular}`
+  return `${String(count)} ${t(isPlural(count) ? pluralForm : singular)}`
 }
 
 /** Resume d'une ligne du rapport (apercu ou resultat). */
@@ -65,23 +65,23 @@ export function importSummary(report: ImportReport) {
 }
 
 function describeProgress(progress: ProgressSnapshot) {
-  const status = STATUS_LABELS[progress.status]
-  const rating = progress.rating === null ? '' : `, note ${String(progress.rating)}`
-  return `${status}, ch. ${String(progress.chaptersRead)}${rating}`
+  const status = t(STATUS_LABELS[progress.status])
+  const rating = progress.rating === null ? '' : t(', note {0}', [progress.rating])
+  return t('{0}, ch. {1}{2}', [status, progress.chaptersRead, rating])
 }
 
 /** Phrase expliquant la resolution d'un conflit. */
 export function describeConflict(conflict: ImportConflict) {
   const kept = conflict.kept === 'imported' ? conflict.imported : conflict.existing
   const other = conflict.kept === 'imported' ? conflict.existing : conflict.imported
-  const source = conflict.kept === 'imported' ? 'celle du fichier' : 'ta liste actuelle'
-  return `Progression gardée : ${source} (${describeProgress(kept)}) plutôt que ${describeProgress(other)}.`
+  const source = conflict.kept === 'imported' ? t('celle du fichier') : t('ta liste actuelle')
+  return t('Progression gardée : {0} ({1}) plutôt que {2}.', [source, describeProgress(kept), describeProgress(other)])
 }
 
 /** Libelle du devenir du webtoon dans le catalogue. */
 export function webtoonResolutionLabel(item: { webtoon: string }) {
-  if (item.webtoon === 'create') return 'ajouté au catalogue'
-  if (item.webtoon === 'restore') return 'restauré depuis la corbeille'
+  if (item.webtoon === 'create') return t('ajouté au catalogue')
+  if (item.webtoon === 'restore') return t('restauré depuis la corbeille')
   return ''
 }
 
@@ -95,13 +95,13 @@ export function importFailureMessages(error: unknown): string[] {
     statusCode?: number
     data?: { errors?: Array<{ field?: string; message?: string }> }
   }
-  if (statusCode === 413) return ['Ce fichier dépasse 2 Mo : il ne peut pas être importé.']
+  if (statusCode === 413) return [t('Ce fichier dépasse 2 Mo : il ne peut pas être importé.')]
   const errors = data?.errors
-  if (statusCode === 409 && errors?.[0]?.message) return [errors[0].message]
+  if (statusCode === 409 && errors?.[0]?.message) return [translateMessage(errors[0].message)]
   if (statusCode === 422 && errors?.length && errors.every((item) => item.field)) {
-    const lines = errors.slice(0, 10).map((item) => `${String(item.field)} : ${String(item.message)}`)
-    if (errors.length > 10) lines.push(`... et ${String(errors.length - 10)} autres erreurs.`)
-    return ["Ce fichier n'est pas un export valide (format JSON version 1) :", ...lines]
+    const lines = errors.slice(0, 10).map((item) => `${String(item.field)} : ${translateMessage(String(item.message))}`)
+    if (errors.length > 10) lines.push(t('... et {0} autres erreurs.', [errors.length - 10]))
+    return [t("Ce fichier n'est pas un export valide (format JSON version 1) :"), ...lines]
   }
-  return ["L'import a échoué. Réessaie dans un instant."]
+  return [t("L'import a échoué. Réessaie dans un instant.")]
 }
