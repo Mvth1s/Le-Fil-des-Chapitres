@@ -210,7 +210,8 @@ principal, puis de ses titres alternatifs (sans casse, accents, apostrophes ni p
 même règle que l'anti-doublon), parmi les webtoons **actifs** (titre principal ou titre
 alternatif du catalogue).
 
-- Trouvé : le webtoon existant est utilisé. **Le catalogue n'est jamais modifié** par
+- Trouvé : le webtoon existant est utilisé. **Le catalogue n'est jamais modifié** (sauf les
+  liens de lecture absents de la fiche, ajoutés à la suite quand l'administrateur importe) par
   l'import (genres, total de chapitres, rythme... restent ceux du catalogue).
 - Non trouvé, mais un webtoon **en corbeille** correspond : l'aperçu l'indique
   (`webtoon: "restore"`, « restauré depuis la corbeille ») et il est restauré seulement à
