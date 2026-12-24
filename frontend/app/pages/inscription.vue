@@ -70,8 +70,8 @@ async function handleSubmit() {
       const message = (err as { data?: { message?: string } }).data?.message
       globalError.value =
         message && [429, 503].includes(httpStatus(err) ?? 0)
-          ? message
-          : "L'inscription a échoué. Réessaie dans un instant."
+          ? translateMessage(message)
+          : t("L'inscription a échoué. Réessaie dans un instant.")
     }
     await form.value?.focusFirstError()
   } finally {
@@ -81,33 +81,32 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <AuthPanel title="Inscription" subtitle="Crée ton compte pour suivre tes lectures.">
+  <AuthPanel :title="t('Inscription')" :subtitle="t('Crée ton compte pour suivre tes lectures.')">
     <div v-if="requested" class="auth-done" role="status">
-      <p><strong>Ta demande est envoyée.</strong></p>
+      <p><strong>{{ t('Ta demande est envoyée.') }}</strong></p>
       <p>
-        La personne qui gère le site doit l'accepter. Tu ne recevras pas d'e-mail : reviens te
-        connecter avec ton pseudo et ton mot de passe.
+        {{ t("La personne qui gère le site doit l'accepter. Tu ne recevras pas d'e-mail : reviens te connecter avec ton pseudo et ton mot de passe.") }}
       </p>
     </div>
     <AuthForm
       v-else
       ref="form"
-      :submit-label="token ? 'Créer mon compte' : 'Envoyer ma demande'"
+      :submit-label="token ? t('Créer mon compte') : t('Envoyer ma demande')"
       :submitting="submitting"
       :global-error="globalError"
       @submit="handleSubmit"
     >
       <AppInput
         v-model="username"
-        label="Pseudo"
+        :label="t('Pseudo')"
         name="username"
         autocomplete="username"
-        :hint="`De ${USERNAME_MIN_LENGTH} à ${USERNAME_MAX_LENGTH} caractères : lettres sans accent, chiffres, point, tiret, tiret bas.`"
+        :hint="t('De {0} à {1} caractères : lettres sans accent, chiffres, point, tiret, tiret bas.', [USERNAME_MIN_LENGTH, USERNAME_MAX_LENGTH])"
         :error="errors.username"
       />
       <AppInput
         v-model="email"
-        label="Adresse e-mail"
+        :label="t('Adresse e-mail')"
         type="email"
         name="email"
         autocomplete="email"
@@ -115,16 +114,16 @@ async function handleSubmit() {
       />
       <AppInput
         v-model="password"
-        label="Mot de passe"
+        :label="t('Mot de passe')"
         type="password"
         name="new-password"
         autocomplete="new-password"
-        :hint="`${PASSWORD_MIN_LENGTH} caractères minimum.`"
+        :hint="t('{0} caractères minimum.', [PASSWORD_MIN_LENGTH])"
         :error="errors.password"
       />
       <AppInput
         v-model="confirmation"
-        label="Confirme le mot de passe"
+        :label="t('Confirme le mot de passe')"
         type="password"
         name="confirm-password"
         autocomplete="new-password"
@@ -133,23 +132,23 @@ async function handleSubmit() {
       <template v-if="!token">
         <AppInput
           v-model="note"
-          label="Qui es-tu ? (facultatif)"
+          :label="t('Qui es-tu ? (facultatif)')"
           name="note"
           autocomplete="off"
-          hint="Un mot pour que la personne qui gère le site te reconnaisse."
+          :hint="t('Un mot pour que la personne qui gère le site te reconnaisse.')"
           :error="errors.note"
         />
         <div class="auth-trap" aria-hidden="true">
-          <label>Ne pas remplir<input v-model="website" name="website" tabindex="-1" autocomplete="off"></label>
+          <label>{{ t('Ne pas remplir') }}<input v-model="website" name="website" tabindex="-1" autocomplete="off"></label>
         </div>
         <p class="auth-note">
-          Ton compte sera actif une fois ta demande acceptée. Ce que le site garde :
-          <NuxtLink to="/confidentialite">page Confidentialité</NuxtLink>.
+          {{ t('Ton compte sera actif une fois ta demande acceptée. Ce que le site garde :') }}
+          <NuxtLink to="/confidentialite">{{ t('page Confidentialité') }}</NuxtLink>.
         </p>
       </template>
     </AuthForm>
     <p class="auth-note">
-      Déjà inscrit ? <NuxtLink :to="LOGIN_PATH">Se connecter</NuxtLink>
+      {{ t('Déjà inscrit ?') }} <NuxtLink :to="LOGIN_PATH">{{ t('Se connecter') }}</NuxtLink>
     </p>
   </AuthPanel>
 </template>

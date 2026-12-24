@@ -35,71 +35,70 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
 <template>
   <main class="page">
     <AppPageHeader
-      eyebrow="Tes habitudes"
-      title="Statistiques"
-      subtitle="Un résumé doux et lisible de ton activité de lecture."
+      :eyebrow="t('Tes habitudes')"
+      :title="t('Statistiques')"
+      :subtitle="t('Un résumé doux et lisible de ton activité de lecture.')"
     />
 
-    <p v-if="pending" class="text-secondary">Chargement des statistiques...</p>
+    <p v-if="pending" class="text-secondary">{{ t('Chargement des statistiques...') }}</p>
 
     <div v-else-if="error" class="error-box">
-      <p>Impossible de charger les statistiques pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      <p>{{ t('Impossible de charger les statistiques pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
 
     <div v-else-if="listIsEmpty" class="empty">
-      <h2>Pas encore de statistiques</h2>
+      <h2>{{ t('Pas encore de statistiques') }}</h2>
       <p>
-        Ajoute des titres à ta liste depuis le catalogue : tes chapitres lus, tes genres préférés
-        et tes meilleures notes apparaîtront ici.
+        {{ t('Ajoute des titres à ta liste depuis le catalogue : tes chapitres lus, tes genres préférés et tes meilleures notes apparaîtront ici.') }}
       </p>
-      <AppButton to="/catalogue" variant="outline" size="sm">Parcourir le catalogue</AppButton>
+      <AppButton to="/catalogue" variant="outline" size="sm">{{ t('Parcourir le catalogue') }}</AppButton>
     </div>
 
     <template v-else-if="stats">
       <section class="section" aria-labelledby="overview-title">
-        <h2 id="overview-title" class="sr-only">En chiffres</h2>
+        <h2 id="overview-title" class="sr-only">{{ t('En chiffres') }}</h2>
         <dl class="stat-row">
           <div class="stat">
-            <dt class="stat__label">Titres suivis</dt>
+            <dt class="stat__label">{{ t('Titres suivis') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.totalWebtoons) }}</dd>
           </div>
           <div class="stat">
-            <dt class="stat__label">Chapitres lus</dt>
+            <dt class="stat__label">{{ t('Chapitres lus') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.totalChaptersRead) }}</dd>
           </div>
           <div class="stat">
-            <dt class="stat__label">Terminés</dt>
+            <dt class="stat__label">{{ t('Terminés') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.byStatus.completed) }}</dd>
           </div>
           <div class="stat">
-            <dt class="stat__label">Genres explorés</dt>
+            <dt class="stat__label">{{ t('Genres explorés') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.distinctGenres ?? 0) }}</dd>
           </div>
         </dl>
       </section>
 
       <section class="section" aria-labelledby="activity-title">
-        <h2 id="activity-title" class="section__title">Activité de lecture</h2>
+        <h2 id="activity-title" class="section__title">{{ t('Activité de lecture') }}</h2>
         <p v-if="activityPending" class="text-secondary" role="status">
-          Chargement de ton activité...
+          {{ t('Chargement de ton activité...') }}
         </p>
         <div v-else-if="activityError" class="error-box">
-          <p>Impossible de charger ton activité pour le moment.</p>
-          <AppButton variant="outline" size="sm" @click="refreshActivity()">Réessayer</AppButton>
+          <p>{{ t('Impossible de charger ton activité pour le moment.') }}</p>
+          <AppButton variant="outline" size="sm" @click="refreshActivity()">{{ t('Réessayer') }}</AppButton>
         </div>
         <template v-else-if="activity">
           <dl class="stat-row activity-tiles">
             <div class="stat">
-              <dt class="stat__label">Série en cours</dt>
+              <dt class="stat__label">{{ t('Série en cours') }}</dt>
               <dd class="stat__value">{{ countLabel(activity.currentStreak, 'jour', 'jours') }}</dd>
             </div>
             <div class="stat">
-              <dt class="stat__label">Meilleure série</dt>
+              <dt class="stat__label">{{ t('Meilleure série') }}</dt>
               <dd class="stat__value">{{ countLabel(activity.longestStreak, 'jour', 'jours') }}</dd>
             </div>
             <div class="stat">
-              <dt class="stat__label">Chapitres ce mois-ci</dt>
+              <dt class="stat__label">{{ t('Chapitres ce mois-ci') }}</dt>
               <dd class="stat__value">{{ formatCount(activity.chaptersThisMonth) }}</dd>
             </div>
           </dl>
@@ -111,10 +110,10 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
            la barre est decorative (aria-hidden), l'information ne repose
            donc ni sur la couleur ni sur la longueur. -->
       <section class="section" aria-labelledby="status-title">
-        <h2 id="status-title" class="section__title">Répartition par statut</h2>
+        <h2 id="status-title" class="section__title">{{ t('Répartition par statut') }}</h2>
         <ul class="bars" aria-labelledby="status-title">
           <li v-for="bar in statuses" :key="bar.status" class="bar">
-            <span class="bar__label">{{ STATUS_LABELS[bar.status] }}</span>
+            <span class="bar__label">{{ t(STATUS_LABELS[bar.status]) }}</span>
             <span class="bar__track" aria-hidden="true">
               <span
                 class="bar__fill"
@@ -129,10 +128,10 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
       </section>
 
       <section class="section" aria-labelledby="genres-title">
-        <h2 id="genres-title" class="section__title">Genres les plus lus</h2>
+        <h2 id="genres-title" class="section__title">{{ t('Genres les plus lus') }}</h2>
         <ul v-if="genres.length > 0" class="bars" aria-labelledby="genres-title">
           <li v-for="genre in genres" :key="genre.slug" class="bar">
-            <span class="bar__label">{{ genre.name }}</span>
+            <span class="bar__label">{{ t(genre.name) }}</span>
             <span class="bar__track" aria-hidden="true">
               <span class="bar__fill bar__fill--accent" :style="{ width: `${genre.width}%` }" />
             </span>
@@ -140,12 +139,12 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
           </li>
         </ul>
         <p v-else class="section__empty">
-          Aucun genre pour l'instant : les titres de ta liste n'ont pas encore de genre renseigné.
+          {{ t("Aucun genre pour l'instant : les titres de ta liste n'ont pas encore de genre renseigné.") }}
         </p>
       </section>
 
       <section class="section" aria-labelledby="rated-title">
-        <h2 id="rated-title" class="section__title">Tes mieux notés</h2>
+        <h2 id="rated-title" class="section__title">{{ t('Tes mieux notés') }}</h2>
         <ol v-if="stats.topRated.length > 0" class="rated">
           <li v-for="(entry, index) in stats.topRated" :key="entry.id" class="rated__item">
             <span class="rated__rank">{{ index + 1 }}</span>
@@ -167,7 +166,7 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
           </li>
         </ol>
         <p v-else class="section__empty">
-          Aucune note pour l'instant : note tes lectures depuis ta liste pour voir ici ton top 5.
+          {{ t("Aucune note pour l'instant : note tes lectures depuis ta liste pour voir ici ton top 5.") }}
         </p>
       </section>
     </template>

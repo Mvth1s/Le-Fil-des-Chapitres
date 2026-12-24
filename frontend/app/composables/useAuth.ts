@@ -57,7 +57,7 @@ export function useAuth() {
       // est toujours valable : ne pas laisser croire que le compte est ferme.
       if (httpStatus(error) !== 401) {
         toast.error(
-          'La déconnexion a échoué, ton compte est encore ouvert. Réessaie dans un instant.'
+          t('La déconnexion a échoué, ton compte est encore ouvert. Réessaie dans un instant.')
         )
         return
       }

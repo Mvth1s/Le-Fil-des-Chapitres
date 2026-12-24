@@ -22,8 +22,8 @@ const canApply = computed(() => canApplyImport(report.value) && !report.value?.a
 
 // Message de la region role="status" (toujours presente, voir le template).
 const statusMessage = computed(() => {
-  if (analyzing.value) return 'Analyse du fichier...'
-  if (applying.value) return 'Import en cours...'
+  if (analyzing.value) return t('Analyse du fichier...')
+  if (applying.value) return t('Import en cours...')
   return ''
 })
 
@@ -76,14 +76,14 @@ async function handleApply() {
     // Les pages deja chargees (liste, tags, catalogue) relisent leurs
     // donnees a la prochaine visite.
     clearNuxtData(['user-list', 'user-tags', 'webtoons-list'])
-    toast.success('Import terminé.')
+    toast.success(t('Import terminé.'))
   } catch (err) {
     // 422 avec rapport : la base a change depuis l'apercu et une entree est
     // desormais en erreur. Rien n'a ete ecrit ; on affiche le nouveau rapport.
     const data = (err as { data?: unknown } | undefined)?.data
     if (data && typeof data === 'object' && 'summary' in data) {
       report.value = data as ImportReport
-      failure.value = ["L'import a été refusé : rien n'a été modifié. Corrige les erreurs ci-dessous."]
+      failure.value = [t("L'import a été refusé : rien n'a été modifié. Corrige les erreurs ci-dessous.")]
     } else {
       failure.value = importFailureMessages(err)
     }
@@ -93,20 +93,20 @@ async function handleApply() {
 }
 
 function entryLabel(item: { index: number | null; title: string | null }) {
-  if (item.index === null) return 'Fichier'
-  return `Entrée ${String(item.index + 1)}${item.title ? ` (${item.title})` : ''}`
+  if (item.index === null) return t('Fichier')
+  return t('Entrée {0}{1}', [item.index + 1, item.title ? ` (${item.title})` : ''])
 }
 
 function itemDetail(item: ImportItem) {
-  return [webtoonResolutionLabel(item), ...item.warnings].filter(Boolean).join(' ')
+  return [webtoonResolutionLabel(item), ...item.warnings.map(translateMessage)].filter(Boolean).join(' ')
 }
 
 const sections = computed(() => {
   if (!report.value) return []
   return [
-    { key: 'create', title: 'Ajouts à ta liste', items: report.value.toCreate },
-    { key: 'update', title: 'Mises à jour', items: report.value.toUpdate },
-    { key: 'unchanged', title: 'Inchangés', items: report.value.unchanged },
+    { key: 'create', title: t('Ajouts à ta liste'), items: report.value.toCreate },
+    { key: 'update', title: t('Mises à jour'), items: report.value.toUpdate },
+    { key: 'unchanged', title: t('Inchangés'), items: report.value.unchanged },
   ].filter((section) => section.items.length > 0)
 })
 </script>
@@ -114,44 +114,41 @@ const sections = computed(() => {
 <template>
   <main class="page">
     <AppPageHeader
-      eyebrow="Ton fil"
-      title="Mes données"
-      subtitle="Sauvegarde ta liste de lecture, ouvre-la dans un tableur ou retrouve-la après une réinstallation."
+      :eyebrow="t('Ton fil')"
+      :title="t('Mes données')"
+      :subtitle="t('Sauvegarde ta liste de lecture, ouvre-la dans un tableur ou retrouve-la après une réinstallation.')"
     />
 
     <p class="back">
-      <NuxtLink to="/liste" class="back__link">Retour à ma liste</NuxtLink>
+      <NuxtLink to="/liste" class="back__link">{{ t('Retour à ma liste') }}</NuxtLink>
     </p>
 
     <section class="data-card" aria-labelledby="export-title">
-      <h2 id="export-title">Exporter</h2>
+      <h2 id="export-title">{{ t('Exporter') }}</h2>
       <p>
-        <strong>JSON</strong> : sauvegarde complète (titres, progression, notes, tags et
-        historique), à réimporter ici.
+        <strong>JSON</strong> {{ t(': sauvegarde complète (titres, progression, notes, tags et historique), à réimporter ici.') }}
       </p>
       <p>
-        <strong>CSV</strong> : tableau d'une ligne par titre pour Excel ou LibreOffice Calc
-        (UTF-8, séparateur point-virgule). Il ne se réimporte pas.
+        <strong>CSV</strong> {{ t(": tableau d'une ligne par titre pour Excel ou LibreOffice Calc (UTF-8, séparateur point-virgule). Il ne se réimporte pas.") }}
       </p>
       <div class="data-card__actions">
         <AppButton :href="exportUrl(apiBase, 'json')" download variant="primary" size="sm">
-          Exporter en JSON
+          {{ t('Exporter en JSON') }}
         </AppButton>
         <AppButton :href="exportUrl(apiBase, 'csv')" download variant="outline" size="sm">
-          Exporter en CSV
+          {{ t('Exporter en CSV') }}
         </AppButton>
       </div>
     </section>
 
     <section class="data-card" aria-labelledby="import-title">
-      <h2 id="import-title">Importer</h2>
+      <h2 id="import-title">{{ t('Importer') }}</h2>
       <p>
-        Choisis un export JSON. Tu verras d'abord ce qui va changer : rien n'est modifié avant ta
-        confirmation. Si un titre est déjà dans ta liste, la progression la plus avancée est gardée.
+        {{ t("Choisis un export JSON. Tu verras d'abord ce qui va changer : rien n'est modifié avant ta confirmation. Si un titre est déjà dans ta liste, la progression la plus avancée est gardée.") }}
       </p>
 
       <label class="file-field" for="import-file">
-        <span class="file-field__label">Fichier d'export (.json, 2 Mo au plus)</span>
+        <span class="file-field__label">{{ t("Fichier d'export (.json, 2 Mo au plus)") }}</span>
         <input
           id="import-file"
           ref="fileInput"
@@ -176,17 +173,16 @@ const sections = computed(() => {
 
         <div class="live-region" aria-live="polite">
           <div v-if="report" class="import-report">
-            <h3>{{ report.applied ? 'Import terminé' : `Aperçu de l'import de ${fileName}` }}</h3>
+            <h3>{{ report.applied ? t('Import terminé') : t("Aperçu de l'import de {0}", [fileName]) }}</h3>
             <p class="import-report__summary">{{ importSummary(report) }}.</p>
 
             <div v-if="report.errors.length" class="import-errors">
               <h4>
-                {{ report.errors.length > 1 ? `${report.errors.length} erreurs` : '1 erreur' }} à
-                corriger dans le fichier avant d'importer
+                {{ t("{0} à corriger dans le fichier avant d'importer", [countLabel(report.errors.length, 'erreur', 'erreurs')]) }}
               </h4>
               <ul>
                 <li v-for="(error, i) in report.errors" :key="i">
-                  <strong>{{ entryLabel(error) }}</strong> : {{ error.message }}
+                  <strong>{{ entryLabel(error) }}</strong>{{ t(' : ') }}{{ translateMessage(error.message) }}
                 </li>
               </ul>
             </div>
@@ -197,23 +193,24 @@ const sections = computed(() => {
                 <li v-for="item in section.items" :key="item.index">
                   {{ item.title
                   }}<span v-if="itemDetail(item)" class="import-section__detail"
-                    > : {{ itemDetail(item) }}</span
+                    
+                    >{{ t(' : ') }}{{ itemDetail(item) }}</span
                   >
                 </li>
               </ul>
             </details>
 
             <details v-if="report.conflicts.length" class="import-section">
-              <summary>Conflits résolus ({{ report.conflicts.length }})</summary>
+              <summary>{{ t('Conflits résolus ({0})', [report.conflicts.length]) }}</summary>
               <ul>
                 <li v-for="conflict in report.conflicts" :key="conflict.index">
-                  <strong>{{ conflict.title }}</strong> : {{ describeConflict(conflict) }}
+                  <strong>{{ conflict.title }}</strong>{{ t(' : ') }}{{ describeConflict(conflict) }}
                 </li>
               </ul>
             </details>
 
             <details v-if="report.tagsToCreate.length" class="import-section">
-              <summary>Tags {{ report.applied ? 'créés' : 'à créer' }} ({{ report.tagsToCreate.length }})</summary>
+              <summary>{{ t('Tags {0} ({1})', [report.applied ? t('créés') : t('à créer'), report.tagsToCreate.length]) }}</summary>
               <ul>
                 <li v-for="name in report.tagsToCreate" :key="name">{{ name }}</li>
               </ul>
@@ -228,19 +225,19 @@ const sections = computed(() => {
                   :aria-describedby="report.errors.length ? 'apply-blocked' : undefined"
                   @click="handleApply"
                 >
-                  {{ applying ? 'Import en cours...' : "Appliquer l'import" }}
+                  {{ applying ? t('Import en cours...') : t("Appliquer l'import") }}
                 </AppButton>
                 <AppButton variant="outline" size="sm" :aria-disabled="applying" @click="!applying && resetImport()">
-                  Annuler
+                  {{ t('Annuler') }}
                 </AppButton>
               </template>
               <template v-else>
-                <AppButton to="/liste" variant="primary" size="sm">Voir ma liste</AppButton>
-                <AppButton variant="outline" size="sm" @click="resetImport">Importer un autre fichier</AppButton>
+                <AppButton to="/liste" variant="primary" size="sm">{{ t('Voir ma liste') }}</AppButton>
+                <AppButton variant="outline" size="sm" @click="resetImport">{{ t('Importer un autre fichier') }}</AppButton>
               </template>
             </div>
             <p v-if="report.errors.length && !report.applied" id="apply-blocked" class="text-secondary">
-              L'import est bloqué tant que le fichier contient des erreurs.
+              {{ t("L'import est bloqué tant que le fichier contient des erreurs.") }}
             </p>
           </div>
         </div>

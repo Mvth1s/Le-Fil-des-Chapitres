@@ -29,7 +29,7 @@ const emit = defineEmits<{
 
 const statusOptions = USER_WEBTOON_STATUSES.map((value) => ({
   value,
-  label: STATUS_LABELS[value],
+  label: t(STATUS_LABELS[value]),
 }))
 
 const values = reactive<ReadingEntryFormValues>({
@@ -58,10 +58,10 @@ const alreadyOverMax = chaptersMax !== null && props.entry.chaptersRead > chapte
 const inputMax = alreadyOverMax ? undefined : (chaptersMax ?? undefined)
 const chaptersLabel =
   chaptersTotal === null
-    ? 'Chapitres lus'
+    ? t('Chapitres lus')
     : chaptersMax === null
-      ? `Chapitres lus (${String(chaptersTotal)} parus)`
-      : `Chapitres lus (sur ${String(chaptersTotal)})`
+      ? t('Chapitres lus ({0} parus)', [chaptersTotal])
+      : t('Chapitres lus (sur {0})', [chaptersTotal])
 
 const formRef = ref<HTMLFormElement | null>(null)
 
@@ -88,7 +88,7 @@ async function handleSubmit() {
       {{ globalError }}
     </p>
 
-    <AppSelect v-model="values.status" label="Statut" :options="statusOptions" />
+    <AppSelect v-model="values.status" :label="t('Statut')" :options="statusOptions" />
 
     <AppInput
       v-model="values.chaptersRead"
@@ -102,7 +102,7 @@ async function handleSubmit() {
 
     <AppInput
       v-model="values.rating"
-      label="Note (0 à 10, facultative)"
+      :label="t('Note (0 à 10, facultative)')"
       type="number"
       :min="0"
       :max="10"
@@ -111,7 +111,7 @@ async function handleSubmit() {
     />
 
     <div class="reading-entry-form__field">
-      <label :for="commentId" class="reading-entry-form__label">Commentaire (facultatif)</label>
+      <label :for="commentId" class="reading-entry-form__label">{{ t('Commentaire (facultatif)') }}</label>
       <textarea
         :id="commentId"
         v-model="values.comment"
@@ -128,13 +128,13 @@ async function handleSubmit() {
     <div class="reading-entry-form__dates">
       <AppInput
         v-model="values.startedAt"
-        label="Date de début"
+        :label="t('Date de début')"
         type="date"
         :error="shownErrors.startedAt"
       />
       <AppInput
         v-model="values.finishedAt"
-        label="Date de fin"
+        :label="t('Date de fin')"
         type="date"
         :error="shownErrors.finishedAt"
       />
@@ -146,10 +146,10 @@ async function handleSubmit() {
       class="reading-entry-form__tags"
       :aria-describedby="shownErrors.tagIds ? `${tagsLegendId}-error` : undefined"
     >
-      <legend :id="tagsLegendId" class="reading-entry-form__label">Tags</legend>
+      <legend :id="tagsLegendId" class="reading-entry-form__label">{{ t('Tags') }}</legend>
       <p v-if="tags.length === 0" class="reading-entry-form__hint">
-        Aucun tag pour le moment.
-        <NuxtLink to="/liste/tags" class="reading-entry-form__link">Créer un tag</NuxtLink>
+        {{ t('Aucun tag pour le moment.') }}
+        <NuxtLink to="/liste/tags" class="reading-entry-form__link">{{ t('Créer un tag') }}</NuxtLink>
       </p>
       <label v-for="tag in tags" :key="tag.id" class="reading-entry-form__tag">
         <input
@@ -172,10 +172,10 @@ async function handleSubmit() {
         :aria-disabled="submitting"
         @click="!submitting && emit('cancel')"
       >
-        Annuler
+        {{ t('Annuler') }}
       </AppButton>
       <AppButton type="submit" variant="secondary" size="sm" :aria-disabled="submitting">
-        {{ submitting ? 'Enregistrement...' : 'Enregistrer' }}
+        {{ submitting ? t('Enregistrement...') : t('Enregistrer') }}
       </AppButton>
     </div>
   </form>

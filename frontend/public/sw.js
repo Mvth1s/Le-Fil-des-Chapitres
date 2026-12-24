@@ -38,7 +38,7 @@
  * modification de ce fichier ou des fichiers precaches.
  */
 
-const CACHE_VERSION = 'v2'
+const CACHE_VERSION = 'v3'
 const CACHE_PREFIX = 'lfdc-'
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`

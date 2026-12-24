@@ -38,13 +38,13 @@ function isBlank(value: string | number) {
 // chaptersTotal : la borne, soit chaptersLimit(webtoon) (null pour une serie
 // non terminee, qui peut depasser ses chapitres parus connus).
 export function validateChaptersRead(value: string | number, chaptersTotal: number | null): string {
-  if (isBlank(value)) return 'Indique le nombre de chapitres lus.'
+  if (isBlank(value)) return t('Indique le nombre de chapitres lus.')
   const chapters = Number(value)
   if (!Number.isInteger(chapters) || chapters < 0) {
-    return 'Le nombre de chapitres doit être un entier positif ou nul.'
+    return t('Le nombre de chapitres doit être un entier positif ou nul.')
   }
   if (chaptersTotal !== null && chapters > chaptersTotal) {
-    return `Ce webtoon compte ${String(chaptersTotal)} chapitres au maximum.`
+    return t('Ce webtoon compte {0} chapitres au maximum.', [chaptersTotal])
   }
   return ''
 }
@@ -64,13 +64,13 @@ export function validateReadingEntry(
     const rating = Number(values.rating)
     // rating * 2 entier : pas de 0,5 (0, 0.5, 1, ..., 10).
     if (Number.isNaN(rating) || rating < 0 || rating > 10 || !Number.isInteger(rating * 2)) {
-      errors.rating = 'La note doit être comprise entre 0 et 10, par pas de 0,5.'
+      errors.rating = t('La note doit être comprise entre 0 et 10, par pas de 0,5.')
     }
   }
 
   // Comparaison de chaines valable : format YYYY-MM-DD de <input type="date">.
   if (values.startedAt !== '' && values.finishedAt !== '' && values.finishedAt < values.startedAt) {
-    errors.finishedAt = 'La date de fin ne peut pas précéder la date de début.'
+    errors.finishedAt = t('La date de fin ne peut pas précéder la date de début.')
   }
 
   return errors
@@ -98,7 +98,7 @@ export function extractBusinessError(error: unknown): string | null {
   }
   if (statusCode !== 422) return null
   const item = data?.errors?.find((entry) => !entry.field && entry.message)
-  return item?.message ?? null
+  return item?.message ? translateMessage(item.message) : null
 }
 
 // L'API peut renvoyer une date seule ou un horodatage ISO complet : on ne

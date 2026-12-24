@@ -59,15 +59,12 @@ export function genreBars(topGenres: StatsTopGenre[]): GenreBar[] {
   }))
 }
 
-const percentFormat = new Intl.NumberFormat('fr-FR', { style: 'percent' })
-const ratingFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
-
 // 25 => "25 %" (espace insecable fine du francais, fournie par Intl).
 export function formatPercent(percent: number): string {
-  return percentFormat.format(percent / 100)
+  return new Intl.NumberFormat(dateLocale(), { style: 'percent' }).format(percent / 100)
 }
 
 // 8.5 => "8,5" ; 9 => "9".
 export function formatRating(rating: number): string {
-  return ratingFormat.format(rating)
+  return new Intl.NumberFormat(dateLocale(), { maximumFractionDigits: 1 }).format(rating)
 }

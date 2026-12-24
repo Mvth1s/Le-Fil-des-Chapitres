@@ -74,12 +74,13 @@ test.describe('parcours complet', () => {
     expect((await page.request.get('/api/user/list')).status()).toBe(401)
 
     // 4. Page protegee sans session : redirection avec la cible.
-    await page.goto('/liste')
+    // Hydratation attendue : un mot de passe tape avant est perdu (WebKit).
+    await gotoHydrated(page, '/liste')
     await expectLoginRedirect(page, '/liste')
 
     // 5. Connexion par e-mail : retour sur la page demandee, le titre y est.
     await login(page, account.email.toUpperCase(), account.password)
-    await expect(page).toHaveURL(/\/liste$/)
+    await expect(page).toHaveURL(/:\d+\/liste$/)
     await expect(page.getByText(title)).toBeVisible()
   })
 })

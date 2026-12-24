@@ -18,7 +18,7 @@ export function useWebtoonRestore() {
       return false
     }
     await refreshNuxtData(['webtoons-list', 'user-list'])
-    toast.success(title ? `${title} a été restauré.` : 'Le webtoon a été restauré.')
+    toast.success(title ? t('{0} a été restauré.', [title]) : t('Le webtoon a été restauré.'))
     return true
   }
 

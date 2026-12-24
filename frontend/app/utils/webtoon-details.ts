@@ -32,7 +32,7 @@ export const COUNTRY_LABELS: Record<OriginCountry, string> = {
 // date sans heure ne doit pas glisser d'un jour selon le fuseau.
 export function partialDateLabel(value: string): string {
   if (value.length === 4) return value
-  return new Intl.DateTimeFormat('fr-FR', {
+  return new Intl.DateTimeFormat(dateLocale(), {
     timeZone: 'UTC',
     year: 'numeric',
     month: 'long',
@@ -46,10 +46,10 @@ export function releasePeriodLabel(
 ): string | null {
   const start = webtoon.releaseStart ? partialDateLabel(webtoon.releaseStart) : null
   const end = webtoon.releaseEnd ? partialDateLabel(webtoon.releaseEnd) : null
-  if (start && end) return start === end ? start : `${start} à ${end}`
-  if (end) return `Terminé : ${end}`
+  if (start && end) return start === end ? start : t('{0} à {1}', [start, end])
+  if (end) return t('Terminé : {0}', [end])
   if (!start) return null
-  return webtoon.publicationStatus === 'ongoing' ? `Depuis ${start}` : `Début : ${start}`
+  return webtoon.publicationStatus === 'ongoing' ? t('Depuis {0}', [start]) : t('Début : {0}', [start])
 }
 
 // Site d'un lien de lecture, sans "www.". L'adresse vient de l'API, qui n'accepte
@@ -87,8 +87,10 @@ export function remainingChaptersLabel(
   if (entry.status !== 'reading' && entry.status !== 'on_hold') return null
   const [first, second] = remainingChapters(entry.chaptersRead, webtoon)
   if (!first) return null
-  const label = `${String(first.count)} à lire en ${first.language.toUpperCase()}`
-  return second ? `${label}, ${String(second.count)} en ${second.language.toUpperCase()}` : label
+  const label = t('{0} à lire en {1}', [first.count, first.language.toUpperCase()])
+  return second
+    ? t('{0}, {1} en {2}', [label, second.count, second.language.toUpperCase()])
+    : label
 }
 
 const SOURCES = {

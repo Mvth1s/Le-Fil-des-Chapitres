@@ -27,12 +27,12 @@ export function isLocalCoverUrl(value: string | null | undefined): boolean {
 export function coverFileError(file: { size: number; type: string }): string | null {
   // Type vide : certains systemes n'en donnent pas (AVIF), le serveur tranche.
   if (file.type !== '' && !file.type.startsWith('image/')) {
-    return "Ce fichier n'est pas une image. Formats acceptés : JPEG, PNG, WebP, GIF ou AVIF."
+    return t("Ce fichier n'est pas une image. Formats acceptés : JPEG, PNG, WebP, GIF ou AVIF.")
   }
   if (file.size > COVER_MAX_BYTES) {
-    return 'Ce fichier dépasse 4 Mo. Choisis une image plus légère.'
+    return t('Ce fichier dépasse 4 Mo. Choisis une image plus légère.')
   }
-  if (file.size === 0) return 'Ce fichier est vide.'
+  if (file.size === 0) return t('Ce fichier est vide.')
   return null
 }
 
@@ -41,16 +41,16 @@ export function coverUploadErrorMessage(error: unknown): string {
   const statusCode = (error as { statusCode?: number } | undefined)?.statusCode
   switch (statusCode) {
     case 413:
-      return 'Ce fichier dépasse la taille maximale (4 Mo).'
+      return t('Ce fichier dépasse la taille maximale (4 Mo).')
     case 422:
-      return "Ce fichier n'est pas une image valide (JPEG, PNG, WebP, GIF ou AVIF, 16 mégapixels au plus)."
+      return t("Ce fichier n'est pas une image valide (JPEG, PNG, WebP, GIF ou AVIF, 16 mégapixels au plus).")
     case 404:
-      return "Ce webtoon n'existe plus."
+      return t("Ce webtoon n'existe plus.")
     // Roadmap etape 25 : ni admin, ni createur de la fiche dans les
     // 15 minutes qui suivent sa creation.
     case 403:
-      return ADMIN_ONLY_MESSAGE
+      return t(ADMIN_ONLY_MESSAGE)
     default:
-      return "La couverture n'a pas pu être envoyée pour le moment. Réessaie plus tard."
+      return t("La couverture n'a pas pu être envoyée pour le moment. Réessaie plus tard.")
   }
 }

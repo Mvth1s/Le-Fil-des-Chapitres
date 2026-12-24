@@ -10,7 +10,7 @@ const errors = ref<Record<string, string>>({})
 const submitting = ref(false)
 const uploading = ref(false)
 const submitLabel = computed(() =>
-  uploading.value ? 'Envoi de la couverture...' : 'Ajouter au catalogue'
+  uploading.value ? t('Envoi de la couverture...') : t('Ajouter au catalogue')
 )
 
 const { data: genres } = await useFetch<Genre[]>(`${apiBase}/genres`, { key: 'genres' })
@@ -41,7 +41,7 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
     } catch (error) {
       errors.value = extractValidationErrors(error)
       if (Object.keys(errors.value).length === 0) {
-        toast.error("L'enregistrement a échoué. Réessaie dans un instant.")
+        toast.error(t("L'enregistrement a échoué. Réessaie dans un instant."))
       }
       return
     }
@@ -54,10 +54,10 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
         // autre compte ne peut renvoyer la couverture que juste apres la
         // creation (15 minutes) : il lui faut l'aide de l'administrateur.
         const retry = isAdmin.value
-          ? 'Tu peux la renvoyer depuis « Modifier ».'
-          : "Demande à l'administrateur de l'ajouter."
+          ? t('Tu peux la renvoyer depuis « Modifier ».')
+          : t("Demande à l'administrateur de l'ajouter.")
         toast.error(
-          `Webtoon ajouté, mais la couverture n'a pas été envoyée : ${coverUploadErrorMessage(error)} ${retry}`
+          t("Webtoon ajouté, mais la couverture n'a pas été envoyée : {0} {1}", [coverUploadErrorMessage(error), retry])
         )
       }
     }
@@ -71,11 +71,11 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
 
 <template>
   <main class="page">
-    <NuxtLink to="/catalogue" class="back-link text-secondary">&larr; Retour au catalogue</NuxtLink>
+    <NuxtLink to="/catalogue" class="back-link text-secondary">{{ t('← Retour au catalogue') }}</NuxtLink>
     <AppPageHeader
-      eyebrow="Catalogue"
-      title="Ajouter un webtoon"
-      subtitle="Le titre rejoint le catalogue commun ; tu pourras ensuite l'ajouter à ta liste."
+      :eyebrow="t('Catalogue')"
+      :title="t('Ajouter un webtoon')"
+      :subtitle="t('Le titre rejoint le catalogue commun ; tu pourras ensuite l\'ajouter à ta liste.')"
     />
     <WebtoonLookup @pick="usePicked" />
     <WebtoonForm

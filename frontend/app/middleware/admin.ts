@@ -15,6 +15,6 @@
 export default defineNuxtRouteMiddleware((to) => {
   const { user } = useAuth()
   if (!user.value || isAdminUser(user.value)) return
-  if (import.meta.client) useToast().error(ADMIN_ONLY_MESSAGE)
+  if (import.meta.client) useToast().error(t(ADMIN_ONLY_MESSAGE))
   return navigateTo(adminFallbackPath(to.params))
 })

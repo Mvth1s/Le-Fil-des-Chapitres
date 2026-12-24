@@ -50,7 +50,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 // libelles se chevaucheraient.
 const MIN_MONTH_LABEL_GAP = 3
 
-const monthFormat = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' })
 
 // "YYYY-MM-DD" (format garanti par le backend) => minuit UTC de ce jour.
 function parseDay(day: string): number {
@@ -68,8 +67,8 @@ export function formatActivityDate(day: string): string {
 
 /** "3 chapitres le 12/12/2026", "1 chapitre le ...", "Aucun chapitre le ...". */
 export function activityCellLabel(chapters: number, day: string): string {
-  const count = chapters === 0 ? 'Aucun chapitre' : countLabel(chapters, 'chapitre', 'chapitres')
-  return `${count} le ${formatActivityDate(day)}`
+  const count = chapters === 0 ? t('Aucun chapitre') : countLabel(chapters, 'chapitre', 'chapitres')
+  return t('{0} le {1}', [count, formatActivityDate(day)])
 }
 
 /**
@@ -98,6 +97,7 @@ export function buildActivityCalendar(
   // getUTCDay : 0 = dimanche. Decalage pour que la semaine commence lundi.
   const firstMonday = start - ((new Date(start).getUTCDay() + 6) % 7) * DAY_MS
 
+  const monthFormat = new Intl.DateTimeFormat(dateLocale(), { month: 'short', timeZone: 'UTC' })
   const weeks: ActivityWeek[] = []
   const months: ActivityMonthLabel[] = []
   let activeDays = 0
@@ -163,9 +163,9 @@ export function activitySummary(
   to: string,
   grid: Pick<ActivityCalendarGrid, 'activeDays' | 'totalChapters'>
 ): string {
-  const period = `du ${formatActivityDate(from)} au ${formatActivityDate(to)}`
-  if (grid.totalChapters === 0) return `Aucun chapitre lu ${period}.`
+  const period = t('du {0} au {1}', [formatActivityDate(from), formatActivityDate(to)])
+  if (grid.totalChapters === 0) return t('Aucun chapitre lu {0}.', [period])
   const chapters = countLabel(grid.totalChapters, 'chapitre lu', 'chapitres lus')
   const days = countLabel(grid.activeDays, 'jour de lecture', 'jours de lecture')
-  return `${chapters} en ${days} ${period}.`
+  return t('{0} en {1} {2}.', [chapters, days, period])
 }

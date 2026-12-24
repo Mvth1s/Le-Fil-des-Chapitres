@@ -38,13 +38,13 @@ async function save() {
       body: { from: editing.value.host, to: siteHost(host.value) },
     })
     editing.value = null
-    toast.success(`${countLabel(updated, 'lien', 'liens')} mis à jour.`)
+    toast.success(t('{0} mis à jour.', [countLabel(updated, 'lien', 'liens')]))
     clearNuxtData('webtoons-list')
     await refresh()
   } catch (err) {
     errors.value = extractValidationErrors(err)
-    if (errors.value.to) errors.value.to = 'Indique un domaine, par exemple exemple.com.'
-    else toast.error(adminActionErrorMessage(err, 'Le changement a échoué. Réessaie dans un instant.'))
+    if (errors.value.to) errors.value.to = t('Indique un domaine, par exemple exemple.com.')
+    else toast.error(adminActionErrorMessage(err, t('Le changement a échoué. Réessaie dans un instant.')))
   } finally {
     saving.value = false
   }
@@ -53,51 +53,51 @@ async function save() {
 
 <template>
   <main class="page">
-    <NuxtLink to="/catalogue" class="back-link text-secondary">&larr; Retour au catalogue</NuxtLink>
+    <NuxtLink to="/catalogue" class="back-link text-secondary">{{ t('← Retour au catalogue') }}</NuxtLink>
     <AppPageHeader
-      eyebrow="Catalogue"
-      title="Sites de lecture"
-      subtitle="Un site a changé d'adresse ? Corrige son domaine ici : tous ses liens suivent."
+      :eyebrow="t('Catalogue')"
+      :title="t('Sites de lecture')"
+      :subtitle="t('Un site a changé d\'adresse ? Corrige son domaine ici : tous ses liens suivent.')"
     />
     <div v-if="error" class="error-box" role="alert">
-      <p>Impossible de charger les sites pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      <p>{{ t('Impossible de charger les sites pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
-    <p v-else-if="sites?.length === 0">Aucune fiche n'a encore de lien de lecture.</p>
+    <p v-else-if="sites?.length === 0">{{ t("Aucune fiche n'a encore de lien de lecture.") }}</p>
     <ul v-else class="sites">
       <li v-for="site in sites" :key="site.host">
         <span>
           <strong>{{ site.host }}</strong>
           <span class="sites__detail">
             {{ countLabel(site.links, 'lien', 'liens') }},
-            {{ site.languages.map((language) => LINK_LANGUAGE_LABELS[language]).join(' et ') }}
+            {{ site.languages.map((language) => t(LINK_LANGUAGE_LABELS[language])).join(` ${t('et')} `) }}
           </span>
         </span>
         <AppButton
           variant="outline"
           size="sm"
-          :aria-label="`Changer le domaine de ${site.host}`"
+          :aria-label="t('Changer le domaine de {0}', [site.host])"
           @click="edit(site)"
         >
-          Changer
+          {{ t('Changer') }}
         </AppButton>
       </li>
     </ul>
 
     <AppModal v-model:open="open" :persistent="saving">
-      <template #title>Changer de domaine</template>
+      <template #title>{{ t('Changer de domaine') }}</template>
       <form id="site-form" @submit.prevent="save">
         <AppInput
           v-model="host"
-          :label="`Nouveau domaine de ${editing?.host}`"
+          :label="t('Nouveau domaine de {0}', [editing?.host])"
           autocomplete="off"
-          hint="Seul le domaine change, la suite de chaque adresse reste la même."
+          :hint="t('Seul le domaine change, la suite de chaque adresse reste la même.')"
           :error="errors.to"
         />
       </form>
       <template #actions>
-        <AppButton variant="ghost" :disabled="saving" @click="open = false">Annuler</AppButton>
-        <AppButton type="submit" form="site-form" :disabled="saving">Mettre à jour</AppButton>
+        <AppButton variant="ghost" :disabled="saving" @click="open = false">{{ t('Annuler') }}</AppButton>
+        <AppButton type="submit" form="site-form" :disabled="saving">{{ t('Mettre à jour') }}</AppButton>
       </template>
     </AppModal>
   </main>

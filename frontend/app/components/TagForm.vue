@@ -58,16 +58,16 @@ async function handleSubmit() {
 
     <AppInput
       v-model="values.name"
-      label="Nom du tag"
-      placeholder="Relecture, coup de cœur..."
-      :hint="`${String(TAG_NAME_MAX_LENGTH)} caractères au maximum.`"
+      :label="t('Nom du tag')"
+      :placeholder="t('Relecture, coup de cœur...')"
+      :hint="t('{0} caractères au maximum.', [TAG_NAME_MAX_LENGTH])"
       :error="shownErrors.name"
     />
 
     <!-- Boutons radio natifs : fleches du clavier, etat annonce, libelle
          texte visible a cote de chaque couleur. -->
     <fieldset class="tag-form__colors" :aria-describedby="shownErrors.color ? `${legendId}-error` : undefined">
-      <legend :id="legendId" class="tag-form__legend">Couleur</legend>
+      <legend :id="legendId" class="tag-form__legend">{{ t('Couleur') }}</legend>
       <label v-for="option in TAG_COLOR_OPTIONS" :key="option.value" class="tag-form__color">
         <input
           v-model="values.color"
@@ -81,7 +81,7 @@ async function handleSubmit() {
           :style="{ backgroundColor: tagColorVars(option.value).dot }"
           aria-hidden="true"
         />
-        {{ option.label }}
+        {{ t(option.label) }}
       </label>
       <p v-if="shownErrors.color" :id="`${legendId}-error`" class="tag-form__error">
         {{ shownErrors.color }}
@@ -89,8 +89,8 @@ async function handleSubmit() {
     </fieldset>
 
     <div class="tag-form__preview">
-      <span class="tag-form__preview-label">Aperçu</span>
-      <TagPill :name="values.name.trim() || 'Nom du tag'" :color="values.color" />
+      <span class="tag-form__preview-label">{{ t('Aperçu') }}</span>
+      <TagPill :name="values.name.trim() || t('Nom du tag')" :color="values.color" />
     </div>
 
     <div class="tag-form__actions">
@@ -100,10 +100,10 @@ async function handleSubmit() {
         :aria-disabled="submitting"
         @click="!submitting && emit('cancel')"
       >
-        Annuler
+        {{ t('Annuler') }}
       </AppButton>
       <AppButton type="submit" variant="secondary" size="sm" :aria-disabled="submitting">
-        {{ submitting ? 'Enregistrement...' : tag ? 'Enregistrer' : 'Créer le tag' }}
+        {{ submitting ? t('Enregistrement...') : tag ? t('Enregistrer') : t('Créer le tag') }}
       </AppButton>
     </div>
   </form>

@@ -27,7 +27,7 @@ const errors = ref<Record<string, string>>({})
 const submitting = ref(false)
 const uploading = ref(false)
 const submitLabel = computed(() =>
-  uploading.value ? 'Envoi de la couverture...' : 'Enregistrer les modifications'
+  uploading.value ? t('Envoi de la couverture...') : t('Enregistrer les modifications')
 )
 
 // Fiche d'abord, couverture ensuite (roadmap etape 21). Si l'envoi de la
@@ -45,12 +45,12 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
     } catch (error) {
       // Droits retires entre-temps (roadmap etape 25) : refus explique.
       if (isForbiddenError(error)) {
-        toast.error(ADMIN_ONLY_MESSAGE)
+        toast.error(t(ADMIN_ONLY_MESSAGE))
         return
       }
       errors.value = extractValidationErrors(error)
       if (Object.keys(errors.value).length === 0) {
-        toast.error("L'enregistrement a échoué. Réessaie dans un instant.")
+        toast.error(t("L'enregistrement a échoué. Réessaie dans un instant."))
       }
       return
     }
@@ -76,16 +76,16 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
 <template>
   <main class="page">
     <NuxtLink :to="`/catalogue/${webtoonId}`" class="back-link text-secondary">
-      &larr; Retour a la fiche
+      {{ t('← Retour à la fiche') }}
     </NuxtLink>
 
     <div v-if="fetchError" class="error-box">
-      <p v-if="fetchError.statusCode === 404">Ce webtoon n'existe pas.</p>
-      <p v-else>Impossible de charger ce webtoon pour le moment.</p>
+      <p v-if="fetchError.statusCode === 404">{{ t("Ce webtoon n'existe pas.") }}</p>
+      <p v-else>{{ t('Impossible de charger ce webtoon pour le moment.') }}</p>
     </div>
 
     <template v-else-if="webtoon">
-      <AppPageHeader eyebrow="Catalogue" :title="`Modifier ${webtoon.title}`" />
+      <AppPageHeader :eyebrow="t('Catalogue')" :title="t('Modifier {0}', [webtoon.title])" />
       <WebtoonForm
         :initial-value="webtoon"
         :genres="genres ?? []"
