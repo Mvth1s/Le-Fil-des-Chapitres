@@ -379,7 +379,13 @@ export interface SyncReport {
   completed: number
   newChapters: number
   failed: number
-  changes: { title: string; completed: boolean; fr: ChapterChange; en: ChapterChange }[]
+  changes: {
+    id: string
+    title: string
+    completed: boolean
+    fr: ChapterChange
+    en: ChapterChange
+  }[]
   /** Fiches en echec, et flux WEBTOON illisibles d'une fiche lue quand meme. */
   errors: { title: string; message: string }[]
 }
@@ -460,7 +466,7 @@ export async function syncCatalogue(options: {
       if (first) report.completed++
       if (newer) report.newChapters++
       if (first || newer) {
-        report.changes.push({ title: row.title, completed: first, ...changes })
+        report.changes.push({ id: row.id, title: row.title, completed: first, ...changes })
         log(`${row.title} : FR ${fr ?? '-'}, EN ${en ?? '-'}${first ? ', fiche completee' : ''}`)
       }
     } catch (error) {

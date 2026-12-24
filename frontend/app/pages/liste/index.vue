@@ -5,11 +5,9 @@ import {
   filterAndSortReadingList,
   parseStatusQuery,
   STATUS_QUERY_KEY,
-  type ReadingListSort,
 } from '~/utils/reading-list'
 
 const apiBase = useApiBase()
-const toast = useToast()
 // Requetes en parallele. Cles stables, independantes de l'URL (voir
 // catalogue/index.vue) : partagees entre le SSR et l'hydratation, et avec
 // pages/liste/tags.vue. Un echec du chargement des tags ne bloque pas la
@@ -57,14 +55,9 @@ const tabCounts = computed(() => {
 
 // Filtrage et tri cote client (liste personnelle, petite) : logique dans
 // utils/reading-list.ts, fonction pure testable.
-const search = ref('')
+const filters = useState(LIST_FILTERS_KEY, emptyListFilters)
+const { search, genreFilter, tagFilter, minRatingFilter, sort } = toRefs(filters.value)
 const debouncedSearch = useDebouncedRef(search, 300)
-const genreFilter = ref('')
-// Tag personnel (etape 18), '' = tous ; se combine aux autres filtres.
-const tagFilter = ref('')
-// Chaine dans le select ('' = toutes les notes), convertie en nombre pour le filtre.
-const minRatingFilter = ref('')
-const sort = ref<ReadingListSort>('title')
 
 const minRatingOptions = [
   { value: '', label: t('Toutes les notes') },
@@ -79,6 +72,7 @@ const sortOptions = [
   { value: 'rating', label: t('Note (décroissante)') },
   { value: 'rating-asc', label: t('Note (croissante)') },
   { value: 'progress', label: t('Progression (%)') },
+  { value: 'unread', label: t('Chapitres à lire') },
 ]
 
 // Les genres proposes au filtre sont ceux presents dans la liste de
@@ -134,26 +128,12 @@ const hasActiveFilters = computed(
 )
 
 function resetFilters() {
-  search.value = ''
-  genreFilter.value = ''
-  tagFilter.value = ''
-  minRatingFilter.value = ''
-  sort.value = 'title'
+  Object.assign(filters.value, emptyListFilters())
 }
 
 // "+1 chapitre" partage avec l'accueil et le catalogue. pendingIds sert aussi
 // a l'edition : une seule requete a la fois par entree.
 const { increment, pendingIds } = useChapterIncrement(entries)
-
-// data de useFetch est un shallowRef (Nuxt 4) : modifier une entree en place
-// ne declencherait pas de rendu, on remplace donc le tableau. webtoon est
-// toujours conserve : la reponse de PUT ne precharge pas ses genres
-// (a la difference de GET /user/list).
-function patchEntry(id: string, patch: Partial<UserWebtoon>) {
-  entries.value = (entries.value ?? []).map((entry) =>
-    entry.id === id ? { ...entry, ...patch, webtoon: entry.webtoon } : entry
-  )
-}
 
 const pageRef = ref<HTMLElement | null>(null)
 const announcement = ref('')
@@ -164,7 +144,7 @@ function indexInView(id: string) {
 
 // Le bouton qui avait le focus a disparu (carte sortie de la vue apres
 // edition, +1 ou retrait ; ou +1 masque a la fin de la lecture) : focus sur le
-// bouton titre de la carte a cet index (ou la precedente), sinon sur l'onglet
+// lien titre de la carte a cet index (ou la precedente), sinon sur l'onglet
 // actif, sinon sur l'action de l'etat vide.
 async function focusCardAt(index: number, message: string) {
   announcement.value = message
@@ -192,62 +172,32 @@ async function handleIncrement(entry: UserWebtoon) {
   )
 }
 
-// Edition d'une entree (US-07) : modale ouverte au clic sur la carte.
+// Edition d'une entree (US-07) : modale ouverte par le crayon de la
+// carte. Memes champs que le bloc "Ma liste" de la fiche.
 const editOpen = ref(false)
 const editTarget = ref<UserWebtoon | null>(null)
-const editErrors = ref<Record<string, string>>({})
-const editGlobalError = ref('')
-const saving = ref(false)
+const { errors: editErrors, globalError: editGlobalError, saving, removing, resetErrors, save, remove } =
+  useReadingEntryEdit(entries, pendingIds)
 
 function openEdit(entry: UserWebtoon) {
   editTarget.value = entry
-  editErrors.value = {}
-  editGlobalError.value = ''
+  resetErrors()
   editOpen.value = true
 }
 
 async function handleEditSubmit(payload: ReadingEntryPayload) {
-  if (!editTarget.value || saving.value || pendingIds.has(editTarget.value.id)) return
+  if (!editTarget.value) return
   const { id, webtoon } = editTarget.value
   const index = indexInView(id)
-  pendingIds.add(id)
-  saving.value = true
-  editErrors.value = {}
-  editGlobalError.value = ''
-  try {
-    const updated = await $fetch<UserWebtoon>(`${apiBase}/user/list/${id}`, {
-      method: 'PUT',
-      body: payload,
-    })
-    // Patch local plutot que refresh() : refresh repasse pending a true, ce
-    // qui demonterait toute la liste et ferait perdre le focus.
-    patchEntry(updated.id, updated)
-    editOpen.value = false
-    toast.success(t('Ta lecture a été mise à jour.'))
-    if (indexInView(id) === -1) {
-      await focusCardAt(index, t('{0} ne figure plus dans cette vue.', [webtoon.title]))
-    }
-  } catch (error) {
-    // Erreur metier sans champ (chapitres > total) en message global, erreurs
-    // VineJS sous leur champ, tout le reste en message generique.
-    const businessError = extractBusinessError(error)
-    if (businessError) {
-      editGlobalError.value = businessError
-    } else {
-      editErrors.value = extractValidationErrors(error)
-      if (Object.keys(editErrors.value).length === 0) {
-        editGlobalError.value = t("L'enregistrement a échoué. Réessaie dans un instant.")
-      }
-    }
-  } finally {
-    saving.value = false
-    pendingIds.delete(id)
+  if (!(await save(editTarget.value, payload))) return
+  editOpen.value = false
+  if (indexInView(id) === -1) {
+    await focusCardAt(index, t('{0} ne figure plus dans cette vue.', [webtoon.title]))
   }
 }
 
 // Retrait de la liste (US-08), demande depuis la modale d'edition.
 const removeOpen = ref(false)
-const removing = ref(false)
 
 // Une modale a la fois (le piege a focus de chacune ecoute document) : on
 // ferme l'edition, qui rend le focus a la carte, avant d'ouvrir la
@@ -259,21 +209,11 @@ async function askRemove() {
 }
 
 async function handleRemove() {
-  if (!editTarget.value || removing.value) return
-  removing.value = true
-  const id = editTarget.value.id
-  const index = indexInView(id)
-  try {
-    await $fetch(`${apiBase}/user/list/${id}`, { method: 'DELETE' })
-    entries.value = (entries.value ?? []).filter((entry) => entry.id !== id)
-    removeOpen.value = false
-    toast.success(t('Webtoon retiré de ta liste.'))
-    await focusCardAt(index, '')
-  } catch {
-    toast.error(t('Le retrait a échoué. Réessaie dans un instant.'))
-  } finally {
-    removing.value = false
-  }
+  if (!editTarget.value) return
+  const index = indexInView(editTarget.value.id)
+  if (!(await remove(editTarget.value))) return
+  removeOpen.value = false
+  await focusCardAt(index, '')
 }
 </script>
 
@@ -282,7 +222,7 @@ async function handleRemove() {
     <AppPageHeader
       :eyebrow="t('Ton fil')"
       :title="t('Ma liste')"
-      :subtitle="t('Ta progression, tes statuts, tes notes. Le bouton +1 chapitre met à jour ton avancée en un clic ; ouvre une carte pour modifier le reste.')"
+      :subtitle="t('Ta progression, tes statuts, tes notes. Le bouton +1 chapitre met à jour ton avancée en un clic ; le crayon modifie le reste.')"
     >
       <template #actions>
         <AppButton to="/liste/tags" variant="outline" size="sm">{{ t('Gérer mes tags') }}</AppButton>
@@ -388,9 +328,9 @@ async function handleRemove() {
           v-for="entry in filteredEntries"
           :key="entry.id"
           :item="entry"
-          open-mode="event"
+          editable
           :busy="pendingIds.has(entry.id)"
-          @open="openEdit(entry)"
+          @edit="openEdit(entry)"
           @increment="handleIncrement(entry)"
         />
       </div>
@@ -411,9 +351,6 @@ async function handleRemove() {
           @cancel="editOpen = false"
         />
         <div class="modal-extra">
-          <NuxtLink :to="`/catalogue/${editTarget.webtoonId}`" class="modal-extra__link">
-            {{ t('Voir la fiche du webtoon') }}
-          </NuxtLink>
           <AppButton variant="ghost" size="sm" :aria-disabled="saving" @click="!saving && askRemove()">
             {{ t('Retirer de ma liste') }}
           </AppButton>
@@ -421,25 +358,12 @@ async function handleRemove() {
       </template>
     </AppModal>
 
-    <AppModal v-model:open="removeOpen" :persistent="removing">
-      <template #title>{{ t('Retirer ce webtoon de ta liste ?') }}</template>
-      <p>
-        {{ t('Ta progression, ta note et ton commentaire sur {0} seront perdus. Le webtoon reste dans le catalogue.', [editTarget?.webtoon.title]) }}
-      </p>
-      <template #actions>
-        <AppButton
-          variant="outline"
-          size="sm"
-          :aria-disabled="removing"
-          @click="!removing && (removeOpen = false)"
-        >
-          {{ t('Annuler') }}
-        </AppButton>
-        <AppButton variant="secondary" size="sm" :aria-disabled="removing" @click="handleRemove">
-          {{ removing ? t('Retrait...') : t('Retirer') }}
-        </AppButton>
-      </template>
-    </AppModal>
+    <RemoveFromListModal
+      v-model:open="removeOpen"
+      :title="editTarget?.webtoon.title"
+      :removing="removing"
+      @confirm="handleRemove"
+    />
   </main>
 </template>
 
@@ -588,21 +512,10 @@ async function handleRemove() {
 .modal-extra {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  justify-content: flex-end;
   margin-top: var(--space-5);
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-line);
-}
-
-.modal-extra__link {
-  font-size: var(--fs-small);
-  font-style: italic;
-  color: var(--color-text);
-  text-decoration: underline;
-  text-decoration-color: var(--color-accent);
-  text-underline-offset: var(--space-1);
 }
 
 .filters--tags {

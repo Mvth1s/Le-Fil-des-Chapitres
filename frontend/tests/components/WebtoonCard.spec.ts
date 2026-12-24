@@ -142,11 +142,11 @@ describe('WebtoonCard', () => {
     expect(plus.attributes('aria-disabled')).toBe('false')
   })
 
-  it('le clic sur +1 emet increment sans emettre open', async () => {
-    const wrapper = mountCard(makeEntry(), { openMode: 'event' })
+  it('le clic sur +1 emet increment sans emettre edit', async () => {
+    const wrapper = mountCard(makeEntry(), { editable: true })
     await wrapper.find(PLUS).trigger('click')
     expect(wrapper.emitted('increment')).toHaveLength(1)
-    expect(wrapper.emitted('open')).toBeUndefined()
+    expect(wrapper.emitted('edit')).toBeUndefined()
   })
 
   it('busy : le +1 reste focusable mais n emet rien', async () => {
@@ -158,17 +158,33 @@ describe('WebtoonCard', () => {
     expect(wrapper.emitted('increment')).toBeUndefined()
   })
 
-  it('mode event : le titre est un bouton qui emet open', async () => {
-    const wrapper = mountCard(makeEntry(), { openMode: 'event' })
-    expect(wrapper.find('a').exists()).toBe(false)
-    const open = wrapper.find('button.wt-card__open')
-    expect(open.text()).toBe('Tower of God')
-    await open.trigger('click')
-    expect(wrapper.emitted('open')).toHaveLength(1)
+  it('crayon : absent par defaut, emet edit, nom accessible avec le titre', async () => {
+    expect(mountCard(makeEntry()).find('.wt-card__edit').exists()).toBe(false)
+    const wrapper = mountCard(makeEntry(), { editable: true })
+    const pencil = wrapper.get('button.wt-card__edit')
+    expect(pencil.attributes('aria-label')).toBe('Modifier ma lecture, Tower of God')
+    await pencil.trigger('click')
+    expect(wrapper.emitted('edit')).toHaveLength(1)
+  })
+
+  it('bouton Lire : lien francais d abord, nouvel onglet, absent sans lien', () => {
+    const links = [
+      { url: 'https://www.a.test/en', language: 'en' as const },
+      { url: 'https://b.test/vf', language: 'fr' as const },
+    ]
+    const read = mountCard(makeEntry({}, makeWebtoon({ links }))).get('a.wt-card__read')
+    expect(read.text()).toBe('Lire')
+    expect(read.attributes('href')).toBe('https://b.test/vf')
+    expect(read.attributes('target')).toBe('_blank')
+    expect(read.attributes('rel')).toBe('noopener noreferrer')
+    expect(read.attributes('aria-label')).toBe('Lire Tower of God sur b.test')
+    const english = mountCard(makeWebtoon({ links: links.slice(0, 1) }))
+    expect(english.get('a.wt-card__read').attributes('href')).toBe('https://www.a.test/en')
+    expect(mountCard(makeWebtoon()).find('a.wt-card__read').exists()).toBe(false)
   })
 
   // NuxtLink a besoin du routeur Nuxt : mountSuspended le fournit.
-  it('mode link (defaut) : le titre pointe vers la fiche', async () => {
+  it('le titre pointe vers la fiche', async () => {
     const wrapper = await mountSuspended(WebtoonCard, { props: { item: makeWebtoon() } })
     const link = wrapper.find('a.wt-card__open')
     expect(link.text()).toBe('Tower of God')

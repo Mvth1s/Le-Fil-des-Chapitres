@@ -51,7 +51,7 @@ export interface WebtoonDetails {
   // Dernier chapitre connu par langue (releve chaque nuit par le backend).
   latestChapterFr?: number | null
   latestChapterEn?: number | null
-  // Premier = principal. Absent sans session et dans la liste de lecture.
+  // Premier = principal. Absent sans session.
   links?: WebtoonLink[]
 }
 

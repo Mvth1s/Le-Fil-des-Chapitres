@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TagWithCount } from '~/types/tag'
 import type { Webtoon } from '~/types/webtoon'
 import { USER_WEBTOON_STATUSES, type UserWebtoon, type UserWebtoonStatus } from '~/types/user-webtoon'
 
@@ -69,15 +70,19 @@ async function handleDelete() {
 
 // Section "Ma liste" (US-05). Meme cle que pages/liste/index.vue : le cache
 // partage reste a jour quand on navigue ensuite vers /liste.
-const {
-  data: listEntries,
-  pending: listPending,
-  error: listError,
-  refresh: refreshList,
-} = await useFetch<UserWebtoon[]>(`${apiBase}/user/list`, {
-  key: 'user-list',
-  immediate: !signedOut.value,
-})
+const [
+  { data: listEntries, pending: listPending, error: listError, refresh: refreshList },
+  { data: userTags },
+] = await Promise.all([
+  useFetch<UserWebtoon[]>(`${apiBase}/user/list`, {
+    key: 'user-list',
+    immediate: !signedOut.value,
+  }),
+  useFetch<TagWithCount[]>(`${apiBase}/user/tags`, {
+    key: 'user-tags',
+    immediate: !signedOut.value,
+  }),
+])
 
 const listEntry = computed(() =>
   listEntries.value?.find((entry) => entry.webtoonId === webtoonId)
@@ -89,15 +94,27 @@ const statusOptions = USER_WEBTOON_STATUSES.map((value) => ({
 }))
 const newStatus = ref<UserWebtoonStatus>('plan_to_read')
 const adding = ref(false)
-const listLink = ref<{ $el: HTMLElement } | null>(null)
+const listTitle = ref<HTMLElement | null>(null)
 
-// Apres l'ajout, le formulaire disparait : on deplace le focus sur le lien
-// qui le remplace pour ne pas le perdre (clavier, lecteur d'ecran).
-async function refreshAndFocusLink() {
-  await refreshList()
+// Le bouton qui avait le focus a disparu (ajout, retrait, +1 a la fin de la
+// lecture) : focus sur le titre du bloc (clavier, lecteur d'ecran).
+async function focusListTitle() {
   await nextTick()
-  listLink.value?.$el.focus()
+  listTitle.value?.focus()
 }
+
+async function refreshAndFocus() {
+  await refreshList()
+  await focusListTitle()
+}
+
+// Venu de la liste : le lien de retour y ramene par l'historique, qui rend
+// aussi la position dans la page. Connu du navigateur seulement.
+const backToList = ref<string | null>(null)
+onMounted(() => {
+  const { back } = (window.history.state ?? {}) as { back?: unknown }
+  if (typeof back === 'string' && /^\/liste(\?|$)/.test(back)) backToList.value = back
+})
 
 // Progression et "+1 chapitre" (meme logique que WebtoonCard).
 const { increment, pendingIds } = useChapterIncrement(listEntries)
@@ -113,11 +130,25 @@ const canIncrement = computed(
 async function handleIncrement() {
   if (!listEntry.value) return
   const updated = await increment(listEntry.value)
-  // Lecture terminee : le bouton +1 disparait, le focus passe sur le lien.
-  if (updated && updated.status !== 'reading') {
-    await nextTick()
-    listLink.value?.$el.focus()
-  }
+  // Lecture terminee : le bouton +1 disparait.
+  if (updated && updated.status !== 'reading') await focusListTitle()
+}
+
+// Modification sur place, memes regles que le crayon de la liste.
+const {
+  errors: editErrors,
+  globalError: editGlobalError,
+  saving,
+  removing,
+  save,
+  remove,
+} = useReadingEntryEdit(listEntries, pendingIds)
+const removeOpen = ref(false)
+
+async function handleRemove() {
+  if (!listEntry.value || !(await remove(listEntry.value))) return
+  removeOpen.value = false
+  await focusListTitle()
 }
 
 async function handleAddToList() {
@@ -129,11 +160,11 @@ async function handleAddToList() {
       body: { webtoonId, status: newStatus.value },
     })
     toast.success(t('Webtoon ajouté à ta liste de lecture.'))
-    await refreshAndFocusLink()
+    await refreshAndFocus()
   } catch (error) {
     if (isAlreadyInListError(error)) {
       toast.error(t('Ce webtoon est déjà dans ta liste de lecture.'))
-      await refreshAndFocusLink()
+      await refreshAndFocus()
     } else {
       const firstMessage = Object.values(extractValidationErrors(error))[0]
       toast.error(firstMessage ?? t("L'ajout à ta liste a échoué. Réessaie dans un instant."))
@@ -146,7 +177,13 @@ async function handleAddToList() {
 
 <template>
   <main class="page">
-    <NuxtLink to="/catalogue" class="back-link text-secondary">{{ t('← Retour au catalogue') }}</NuxtLink>
+    <a
+      v-if="backToList"
+      :href="backToList"
+      class="back-link text-secondary"
+      @click.exact.prevent="router.back()"
+    >{{ t('← Retour à ma liste') }}</a>
+    <NuxtLink v-else to="/catalogue" class="back-link text-secondary">{{ t('← Retour au catalogue') }}</NuxtLink>
 
     <p v-if="pending" class="text-secondary">{{ t('Chargement...') }}</p>
 
@@ -178,6 +215,88 @@ async function handleAddToList() {
             </AppButton>
           </template>
         </AppPageHeader>
+
+        <section class="my-list" aria-labelledby="my-list-title">
+          <h2 id="my-list-title" ref="listTitle" tabindex="-1" class="my-list__title">{{ t('Ma liste') }}</h2>
+          <template v-if="signedOut">
+            <p class="my-list__visitor">
+              {{ t('Connecte-toi pour ouvrir les liens de lecture et suivre ta progression.') }}
+            </p>
+            <AppButton
+              :to="loginLocation(route.fullPath)"
+              variant="outline"
+              size="sm"
+              class="my-list__login"
+            >
+              {{ t('Se connecter') }}
+            </AppButton>
+          </template>
+          <p v-else-if="listPending && !listEntries" class="text-secondary" role="status">
+            {{ t('Chargement...') }}
+          </p>
+          <div v-else-if="listError" class="error-box" role="alert">
+            <p>{{ t('Impossible de vérifier ta liste de lecture pour le moment.') }}</p>
+            <AppButton variant="outline" size="sm" @click="refreshList()">{{ t('Réessayer') }}</AppButton>
+          </div>
+          <div v-else-if="listEntry" class="my-list__entry">
+            <!-- Live : statut et chapitres annonces apres un +1. -->
+            <div class="my-list__summary" aria-live="polite">
+              <AppStatusChip :status="listEntry.status" />
+              <span class="my-list__chapters">
+                {{ t('Ch. {0}', [chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal)]) }}
+              </span>
+            </div>
+            <p v-if="remainingChaptersLabel(listEntry, webtoon)" class="my-list__remaining">
+              {{ remainingChaptersLabel(listEntry, webtoon) }}
+            </p>
+            <div v-if="progress !== null" class="my-list__progress" aria-hidden="true">
+              <div class="my-list__progress-bar" :style="{ width: `${progress}%` }" />
+            </div>
+            <button
+              v-if="canIncrement"
+              type="button"
+              class="my-list__plus"
+              :aria-disabled="pendingIds.has(listEntry.id)"
+              @click="!pendingIds.has(listEntry.id) && handleIncrement()"
+            >
+              {{ t('+1 chapitre') }}
+            </button>
+            <ReadingEntryForm
+              :key="listEntry.id"
+              inline
+              class="my-list__edit"
+              :entry="listEntry"
+              :tags="userTags ?? listEntry.tags"
+              :errors="editErrors"
+              :global-error="editGlobalError"
+              :submitting="saving"
+              @submit="save(listEntry, $event)"
+            >
+              <template #actions>
+                <AppButton variant="ghost" size="sm" @click="removeOpen = true">
+                  {{ t('Retirer de ma liste') }}
+                </AppButton>
+              </template>
+            </ReadingEntryForm>
+          </div>
+          <form v-else class="my-list__form" @submit.prevent="handleAddToList">
+            <AppSelect v-model="newStatus" :label="t('Statut de lecture')" :options="statusOptions" />
+            <AppButton type="submit" :aria-disabled="adding">
+              {{ adding ? t('Ajout...') : t('Ajouter à ma liste') }}
+            </AppButton>
+          </form>
+        </section>
+
+        <section v-if="webtoon.links?.length" aria-labelledby="links-title">
+          <h2 id="links-title" class="detail__alt-titles-title">{{ t('Lire ce webtoon') }}</h2>
+          <ul class="detail__links">
+            <li v-for="link in webtoon.links" :key="link.url">
+              <AppButton :href="link.url" variant="outline" size="sm">
+                {{ linkSite(link.url) }} ({{ t(LINK_LANGUAGE_LABELS[link.language]) }})
+              </AppButton>
+            </li>
+          </ul>
+        </section>
 
         <div v-if="webtoon.genres.length > 0" class="detail__genres">
           <AppGenreTag v-for="genre in webtoon.genres" :key="genre.id" :name="genre.name" />
@@ -225,81 +344,7 @@ async function handleAddToList() {
           </div>
         </dl>
 
-        <section v-if="webtoon.links?.length" aria-labelledby="links-title">
-          <h2 id="links-title" class="detail__alt-titles-title">{{ t('Lire ce webtoon') }}</h2>
-          <ul class="detail__links">
-            <li v-for="link in webtoon.links" :key="link.url">
-              <AppButton :href="link.url" variant="outline" size="sm">
-                {{ linkSite(link.url) }} ({{ t(LINK_LANGUAGE_LABELS[link.language]) }})
-              </AppButton>
-            </li>
-          </ul>
-        </section>
-
         <WebtoonSummary :webtoon="webtoon" />
-
-        <section class="my-list" aria-labelledby="my-list-title">
-          <h2 id="my-list-title" class="my-list__title">{{ t('Ma liste') }}</h2>
-          <template v-if="signedOut">
-            <p class="my-list__visitor">
-              {{ t('Connecte-toi pour ouvrir les liens de lecture et suivre ta progression.') }}
-            </p>
-            <AppButton
-              :to="loginLocation(route.fullPath)"
-              variant="outline"
-              size="sm"
-              class="my-list__login"
-            >
-              {{ t('Se connecter') }}
-            </AppButton>
-          </template>
-          <p v-else-if="listPending && !listEntries" class="text-secondary" role="status">
-            {{ t('Chargement...') }}
-          </p>
-          <div v-else-if="listError" class="error-box" role="alert">
-            <p>{{ t('Impossible de vérifier ta liste de lecture pour le moment.') }}</p>
-            <AppButton variant="outline" size="sm" @click="refreshList()">{{ t('Réessayer') }}</AppButton>
-          </div>
-          <div v-else-if="listEntry" class="my-list__entry">
-            <!-- Live : statut et chapitres annonces apres un +1. -->
-            <div class="my-list__summary" aria-live="polite">
-              <AppStatusChip :status="listEntry.status" />
-              <span class="my-list__chapters">
-                {{ t('Ch. {0}', [chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal)]) }}
-              </span>
-            </div>
-            <p v-if="remainingChaptersLabel(listEntry, webtoon)" class="my-list__rating">
-              {{ remainingChaptersLabel(listEntry, webtoon) }}
-            </p>
-            <div v-if="progress !== null" class="my-list__progress" aria-hidden="true">
-              <div class="my-list__progress-bar" :style="{ width: `${progress}%` }" />
-            </div>
-            <p class="my-list__rating">
-              <template v-if="listEntry.rating !== null">
-                {{ t('Ma note :') }} <strong>{{ listEntry.rating }} / 10</strong>
-              </template>
-              <template v-else>{{ t('Pas encore de note.') }}</template>
-            </p>
-            <div class="my-list__actions">
-              <button
-                v-if="canIncrement"
-                type="button"
-                class="my-list__plus"
-                :aria-disabled="pendingIds.has(listEntry.id)"
-                @click="!pendingIds.has(listEntry.id) && handleIncrement()"
-              >
-                {{ t('+1 chapitre') }}
-              </button>
-              <NuxtLink ref="listLink" to="/liste">{{ t('Voir et modifier dans ma liste') }}</NuxtLink>
-            </div>
-          </div>
-          <form v-else class="my-list__form" @submit.prevent="handleAddToList">
-            <AppSelect v-model="newStatus" :label="t('Statut de lecture')" :options="statusOptions" />
-            <AppButton type="submit" :aria-disabled="adding">
-              {{ adding ? t('Ajout...') : t('Ajouter à ma liste') }}
-            </AppButton>
-          </form>
-        </section>
 
         <ReadingHistory
           v-if="listEntry"
@@ -308,6 +353,15 @@ async function handleAddToList() {
         />
       </div>
     </article>
+
+    <SimilarWebtoons v-if="webtoon" :webtoon-id="webtoonId" :entries="listEntries ?? undefined" />
+
+    <RemoveFromListModal
+      v-model:open="removeOpen"
+      :title="webtoon?.title"
+      :removing="removing"
+      @confirm="handleRemove"
+    />
 
     <AppModal v-model:open="confirmOpen" :persistent="deleting">
       <template #title>{{ t('Supprimer ce webtoon ?') }}</template>
@@ -421,12 +475,11 @@ async function handleAddToList() {
   list-style: none;
 }
 
-/* Largeur de lecture confortable. */
 .my-list {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 560px;
+  max-width: 720px;
   padding: var(--space-5);
   background-color: var(--color-surface);
   border-radius: var(--radius-lg);
@@ -462,14 +515,10 @@ async function handleAddToList() {
 
 /* --color-text-soft sur blanc : 6.9:1. */
 .my-list__chapters,
-.my-list__rating {
+.my-list__remaining {
   margin: 0;
   font-size: var(--fs-small);
   color: var(--color-text-soft);
-}
-
-.my-list__rating strong {
-  color: var(--color-text);
 }
 
 .my-list__progress {
@@ -485,15 +534,14 @@ async function handleAddToList() {
   transition: width 240ms ease;
 }
 
-.my-list__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
+.my-list__edit {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-line);
 }
 
 /* Bouton +1 de WebtoonCard : --color-on-accent sur --color-accent, 5.03:1. */
 .my-list__plus {
+  align-self: flex-start;
   padding: 6px 14px;
   border: 0;
   border-radius: var(--radius-pill);

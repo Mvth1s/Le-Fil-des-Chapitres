@@ -63,6 +63,8 @@ export function useAuth() {
       }
     }
     setUser(null)
+    // Un tag choisi comme filtre n'a pas de sens pour le compte suivant.
+    clearNuxtState(LIST_FILTERS_KEY)
     await navigateTo(LOGIN_PATH)
   }
 

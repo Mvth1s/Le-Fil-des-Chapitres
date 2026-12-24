@@ -19,8 +19,9 @@ test.group('Bilan du releve pour Discord', () => {
       report({
         failed: 1,
         changes: [
-          { title: 'Yuanlong', completed: false, fr: { from: 163, to: 165 }, en: null },
+          { id: 'a', title: 'Yuanlong', completed: false, fr: { from: 163, to: 165 }, en: null },
           {
+            id: 'b',
             title: 'Titre *fort*',
             completed: true,
             fr: { from: null, to: 3 },
@@ -61,6 +62,7 @@ test.group('Bilan du releve pour Discord', () => {
 
   test('reste sous la limite de Discord et compte ce qui est coupe', ({ assert }) => {
     const changes = Array.from({ length: 200 }, (_, index) => ({
+      id: String(index),
       title: `Un titre assez long pour remplir la ligne ${index}`,
       completed: false,
       fr: { from: 1, to: 2 },

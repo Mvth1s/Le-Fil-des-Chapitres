@@ -291,7 +291,11 @@ async function withNewChapterLikely(
 
 /** Fiches des entrees visibles (services/catalogue_list.ts : pas de modeles). */
 async function webtoonsOf(entries: UserWebtoon[]) {
-  const webtoons = await listWebtoons({ ids: entries.map((entry) => entry.webtoonId) })
+  // Liens de lecture compris : routes reservees aux comptes connectes.
+  const webtoons = await listWebtoons({
+    ids: entries.map((entry) => entry.webtoonId),
+    links: true,
+  })
   return new Map(webtoons.map((webtoon) => [webtoon.id, webtoon]))
 }
 

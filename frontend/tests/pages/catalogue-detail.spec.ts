@@ -56,7 +56,9 @@ mockNuxtImport('useFetch', () => (url: string) =>
   Promise.resolve(
     url.endsWith('/user/list')
       ? { data: ref(state.list), pending: ref(false), error: ref(null), refresh: vi.fn() }
-      : {
+      : url.endsWith('/user/tags')
+        ? { data: ref([]), pending: ref(false), error: ref(null), refresh: vi.fn() }
+        : {
           data: ref(state.webtoonError ? null : state.webtoon),
           pending: ref(false),
           error: ref(state.webtoonError),
@@ -87,16 +89,12 @@ function mountPage() {
   return mountSuspended(DetailPage, {
     route: '/catalogue/webtoon-1',
     attachTo: document.body,
-    global: { stubs: { ReadingHistory: true } },
+    global: { stubs: { ReadingHistory: true, SimilarWebtoons: true } },
   })
 }
 
 function plusButton(wrapper: VueWrapper) {
   return wrapper.find('button.my-list__plus')
-}
-
-function listLink(wrapper: VueWrapper) {
-  return wrapper.get('a[href="/liste"]')
 }
 
 describe('page detail : bouton +1 chapitre', () => {
@@ -144,7 +142,7 @@ describe('page detail : bouton +1 chapitre', () => {
     expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 6 / 10')
   })
 
-  it('passage a completed : le bouton disparait, focus sur le lien vers la liste', async () => {
+  it('passage a completed : le bouton disparait, focus sur le titre du bloc', async () => {
     state.list = [makeEntry('reading', 9)]
     fetchMock.mockResolvedValue(makeEntry('completed', 10))
     const wrapper = await mountPage()
@@ -152,21 +150,62 @@ describe('page detail : bouton +1 chapitre', () => {
     await flushPromises()
 
     expect(plusButton(wrapper).exists()).toBe(false)
-    expect(document.activeElement).toBe(listLink(wrapper).element)
+    expect(document.activeElement).toBe(wrapper.get('#my-list-title').element)
   })
 })
 
-describe('page detail : note', () => {
-  it('affiche la note sur 10', async () => {
+describe('page detail : modification sur place', () => {
+  it('formulaire rempli, sans modale ni bouton Annuler', async () => {
     state.list = [makeEntry('reading', 5, 8)]
     const wrapper = await mountPage()
-    expect(wrapper.get('.my-list__rating').text()).toBe('Ma note : 8 / 10')
+    const form = wrapper.get('.my-list form')
+    expect(form.findAll<HTMLInputElement>('input[type="number"]').map((i) => i.element.value)).toEqual(['5', '8'])
+    expect(form.findAll('button').map((b) => b.text())).toEqual(['Retirer de ma liste', 'Enregistrer'])
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it('sans note : "Pas encore de note."', async () => {
+  it('Enregistrer envoie le PUT, le bloc suit la reponse', async () => {
     state.list = [makeEntry('reading', 5)]
+    fetchMock.mockResolvedValue({ ...makeEntry('completed', 10), finishedAt: '2026-12-24' })
     const wrapper = await mountPage()
-    expect(wrapper.get('.my-list__rating').text()).toBe('Pas encore de note.')
+    await wrapper.findAll('.my-list input[type="number"]')[0]!.setValue('10')
+    await wrapper.get('.my-list form').trigger('submit')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-1', {
+      method: 'PUT',
+      body: expect.objectContaining({ status: 'reading', chaptersRead: 10 }) as object,
+    })
+    expect(wrapper.get('.my-list__summary').text()).toContain('Ch. 10 / 10')
+    // Valeurs ajustees par le serveur, reprises dans le formulaire.
+    expect(wrapper.get<HTMLSelectElement>('.my-list select').element.value).toBe('completed')
+    expect(wrapper.findAll<HTMLInputElement>('.my-list input[type="date"]')[1]!.element.value).toBe('2026-12-24')
+  })
+
+  it('+1 : le nombre suit, une note en cours de saisie est gardee', async () => {
+    state.list = [makeEntry('reading', 5)]
+    fetchMock.mockResolvedValue(makeEntry('reading', 6))
+    const wrapper = await mountPage()
+    const numbers = wrapper.findAll<HTMLInputElement>('.my-list input[type="number"]')
+    await numbers[1]!.setValue('9')
+    await plusButton(wrapper).trigger('click')
+    await flushPromises()
+    expect(numbers.map((input) => input.element.value)).toEqual(['6', '9'])
+  })
+
+  it('Retirer : confirmation, DELETE, puis formulaire d ajout', async () => {
+    state.list = [makeEntry('reading', 5)]
+    fetchMock.mockResolvedValue(undefined)
+    const wrapper = await mountPage()
+    await wrapper.findAll('.my-list button').find((b) => b.text() === 'Retirer de ma liste')!.trigger('click')
+    await flushPromises()
+    expect(fetchMock).not.toHaveBeenCalled()
+    Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] button'))
+      .find((b) => b.textContent.trim() === 'Retirer')!
+      .click()
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-1', { method: 'DELETE' })
+    expect(wrapper.text()).toContain('Ajouter à ma liste')
   })
 })
 
@@ -360,7 +399,10 @@ describe('fiche : visiteur sans session', () => {
     state.webtoon = WEBTOON
     state.webtoonError = null
     state.list = []
-    const wrapper = await mountSuspended(DetailPage, { route: '/catalogue/webtoon-1' })
+    const wrapper = await mountSuspended(DetailPage, {
+      route: '/catalogue/webtoon-1',
+      global: { stubs: { SimilarWebtoons: true } },
+    })
 
     expect(wrapper.text()).toContain('Solo Leveling')
     expect(wrapper.text()).toContain('Connecte-toi pour ouvrir les liens de lecture')

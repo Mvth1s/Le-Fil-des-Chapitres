@@ -6,6 +6,19 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Fiche : statut, chapitres, note, commentaire, dates et tags se modifient sur place, dans le bloc « Ma liste » placé en haut de la page.
+- Bouton « Lire » sur les cartes : ouvre le lien de lecture, le français d'abord. Seulement avec un compte.
+- Tri « Chapitres à lire » dans la liste.
+- Webtoons similaires en bas de la fiche, d'après les genres en commun (`GET /api/webtoons/:id/similar`).
+- Message Discord après le relevé de nuit quand une série en cours de lecture a de nouveaux chapitres.
+
+### Modifié
+
+- Ma liste : une carte ouvre la fiche, un crayon ouvre la modification. Au retour, l'onglet, la recherche, les filtres, le tri et la position dans la page sont conservés.
+- État de 24 autres séries restées « en cours » : 15 annulées, 9 terminées, d'après MangaUpdates.
+
 ## [0.11.0] - 2026-12-24
 
 ### Ajouté

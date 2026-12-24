@@ -255,6 +255,27 @@ describe('filterAndSortReadingList : tag', () => {
   })
 })
 
+describe('filterAndSortReadingList : chapitres a lire', () => {
+  it('le plus grand retard d abord ; lectures non commencees et a jour a la fin', () => {
+    const latest = (item: UserWebtoon, fr: number | null, en: number | null): UserWebtoon => ({
+      ...item,
+      webtoon: { ...item.webtoon, latestChapterFr: fr, latestChapterEn: en },
+    })
+    const list = [
+      latest(entry({ title: 'A lire', status: 'plan_to_read' }), 90, 90),
+      latest(entry({ title: 'A jour', chaptersRead: 20 }), 20, null),
+      latest(entry({ title: 'Peu', chaptersRead: 10 }), 12, null),
+      latest(entry({ title: 'Beaucoup', chaptersRead: 10, status: 'on_hold' }), 11, 40),
+    ]
+    expect(titles(filterAndSortReadingList(list, criteria({ sort: 'unread' })))).toEqual([
+      'Beaucoup',
+      'Peu',
+      'A jour',
+      'A lire',
+    ])
+  })
+})
+
 describe('parseStatusQuery (?statut= de la page liste)', () => {
   it('accepte les cinq statuts', () => {
     for (const status of ['reading', 'completed', 'on_hold', 'dropped', 'plan_to_read']) {
