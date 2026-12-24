@@ -6,6 +6,22 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+### Ajouté
+
+- Fiches : artiste, pays d'origine, dates du premier et du dernier chapitre (année, mois ou jour), dernier chapitre connu en français et en anglais.
+- Genres : 70 entrées au lieu de 14, classées en genres, public et thèmes. Filtres du catalogue par thème, public et pays.
+- Plusieurs liens de lecture par webtoon, chacun avec sa langue. Le lien existant est repris comme lien principal.
+- Chapitres restants par langue sur les cartes et la fiche (« 12 à lire en FR, 20 en EN »). La progression reste unique.
+- Commande `node ace webtoons:sync` et workflow `update-catalogue.yml` : complètent les fiches et relèvent les chapitres chaque nuit sur MangaUpdates et MangaDex.
+
+### Modifié
+
+- API : `links` (liste) remplace `link` (adresse seule). Les anciens exports restent importables.
+- Statistiques : le classement et le nombre de genres ignorent les thèmes et le public.
+- `README.md` remis à jour.
+
 ## [0.3.0] - 2026-12-24
 
 ### Ajouté
@@ -193,7 +209,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.2...v0.1.3

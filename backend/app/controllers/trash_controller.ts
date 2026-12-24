@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
+import { orderGenres } from '#models/genre'
 import Webtoon from '#models/webtoon'
 import { purgeDateOf, purgeExpiredTrash } from '#services/trash'
 import { deleteLocalCover } from '#services/cover_storage'
@@ -19,7 +20,7 @@ export default class TrashController {
     await purgeExpiredTrash()
     const webtoons = await Webtoon.query()
       .apply((scopes) => scopes.trashed())
-      .preload('genres')
+      .preload('genres', orderGenres)
       .orderBy('deletedAt', 'desc')
       .orderBy('title', 'asc')
     return response.ok(

@@ -521,6 +521,7 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
   const webtoonRows = []
   const genreRows = []
   const titleRows = []
+  const linkRows: Record<string, unknown>[] = []
   const entryRows = []
   const logRows = []
   const entryTagRows = []
@@ -539,7 +540,12 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
         // Chemin local ignore (voir planImport) : seule une URL externe est gardee.
         cover_url: isLocalCoverUrl(webtoon.coverUrl) ? null : (webtoon.coverUrl ?? null),
         chapters_total: webtoon.chaptersTotal ?? null,
-        link: webtoon.link ?? null,
+        artist: webtoon.artist ?? null,
+        origin_country: webtoon.originCountry ?? null,
+        release_start: webtoon.releaseStart ?? null,
+        release_end: webtoon.releaseEnd ?? null,
+        latest_chapter_fr: webtoon.latestChapterFr ?? null,
+        latest_chapter_en: webtoon.latestChapterEn ?? null,
         publication_status: webtoon.publicationStatus ?? 'ongoing',
         release_day: webtoon.releaseDay ?? null,
         release_frequency: webtoon.releaseFrequency ?? null,
@@ -551,6 +557,17 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
       for (const genreId of planned.newWebtoon.genreIds) {
         genreRows.push({ webtoon_id: planned.newWebtoon.id, genre_id: genreId })
       }
+      const links =
+        webtoon.links ?? (webtoon.link ? [{ url: webtoon.link, language: 'other' as const }] : [])
+      links.forEach((link, position) =>
+        linkRows.push({
+          id: randomUUID(),
+          webtoon_id: planned.newWebtoon!.id,
+          url: link.url,
+          language: link.language,
+          position,
+        })
+      )
       // Memes regles que dedupeAlternativeTitles (WebtoonsController) : un
       // titre egal au principal ou deja retenu est ignore.
       const seen = new Set([normalizeTitle(webtoon.title)])
@@ -635,6 +652,7 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
   await insertChunked(trx, 'webtoons', webtoonRows)
   await insertChunked(trx, 'webtoon_genres', genreRows)
   await insertChunked(trx, 'webtoon_titles', titleRows)
+  await insertChunked(trx, 'webtoon_links', linkRows)
   await insertChunked(trx, 'user_webtoons', entryRows)
   await insertChunked(trx, 'reading_logs', logRows)
   await insertChunked(trx, 'user_webtoon_tags', entryTagRows)

@@ -37,7 +37,11 @@ const entry = computed(() => ('webtoon' in props.item ? props.item : null))
 const webtoon = computed(() => ('webtoon' in props.item ? props.item.webtoon : props.item))
 
 const total = computed(() => webtoon.value.chaptersTotal)
-const newChapterLikely = computed(() => !!entry.value?.newChapterLikely)
+// Un compte exact, quand il est connu, remplace "nouveau chapitre probable".
+const remaining = computed(() =>
+  entry.value ? remainingChaptersLabel(entry.value, webtoon.value) : null
+)
+const newChapterLikely = computed(() => !remaining.value && !!entry.value?.newChapterLikely)
 const isHiatus = computed(() => webtoon.value.publicationStatus === 'hiatus')
 // Tags personnels de l'entree (etape 18), absents pour un webtoon du catalogue.
 const tags = computed(() => entry.value?.tags ?? [])
@@ -80,7 +84,8 @@ const canIncrement = computed(
 
       <!-- Rythme de parution (roadmap etape 17). "Serie en pause" plutot que
            "En pause", deja pris par le statut de lecture on_hold. -->
-      <div v-if="newChapterLikely || isHiatus" class="wt-card__flags">
+      <div v-if="remaining || newChapterLikely || isHiatus" class="wt-card__flags">
+        <AppBadge v-if="remaining" variant="new_chapter">{{ remaining }}</AppBadge>
         <AppBadge v-if="newChapterLikely" variant="new_chapter">Nouveau chapitre probable</AppBadge>
         <AppBadge v-if="isHiatus" variant="hiatus">Série en pause</AppBadge>
       </div>

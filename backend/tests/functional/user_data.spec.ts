@@ -14,6 +14,8 @@ import { csvEscape, csvTextCell, type ExportDocument } from '#services/data_expo
 import type { ImportReport } from '#services/data_import'
 import { IMPORT_MAX_ENTRIES } from '#validators/import_data'
 
+const LINK = 'https://example.com/lire'
+
 /**
  * Import / export (roadmap etape 20). Meme isolation que trash.spec.ts :
  * transaction globale annulee, liste, tags et corbeille vides au depart.
@@ -45,12 +47,17 @@ async function createListedWebtoon(
   const webtoon = await Webtoon.create({
     title,
     author: 'Auteur test',
+    artist: 'Artiste test',
+    originCountry: 'KR',
+    releaseStart: '2020',
+    latestChapterFr: 30,
     chaptersTotal: options.chaptersTotal === undefined ? 40 : options.chaptersTotal,
     publicationStatus: options.finished ? 'finished' : 'ongoing',
     releaseDay: 2,
     releaseFrequency: 'weekly',
   })
   await webtoon.related('genres').attach([romance.id])
+  await webtoon.related('links').create({ url: LINK, language: 'fr', position: 0 })
   await webtoon.related('alternativeTitles').create({ title: `${title} Alt`, language: 'en' })
   const entry = await UserWebtoon.create({
     userId: user.id,
@@ -157,6 +164,13 @@ test.group('User data - export', (group) => {
       title: 'Vorlune Export',
       author: 'Auteur test',
       chaptersTotal: 40,
+      links: [{ url: LINK, language: 'fr' }],
+      artist: 'Artiste test',
+      originCountry: 'KR',
+      releaseStart: '2020',
+      releaseEnd: null,
+      latestChapterFr: 30,
+      latestChapterEn: null,
       genres: ['romance'],
       alternativeTitles: [{ title: 'Vorlune Export Alt', language: 'en' }],
       publicationStatus: 'ongoing',

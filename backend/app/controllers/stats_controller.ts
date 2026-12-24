@@ -68,6 +68,8 @@ export default class StatsController {
       .whereNull('webtoons.deleted_at')
       .join('webtoon_genres', 'webtoon_genres.webtoon_id', 'user_webtoons.webtoon_id')
       .join('genres', 'genres.id', 'webtoon_genres.genre_id')
+      // Themes et public exclus : ce sont des statistiques de genres.
+      .where('genres.kind', 'genre')
       .groupBy('genres.id', 'genres.name', 'genres.slug')
       .select('genres.name', 'genres.slug')
       .count('* as count')
@@ -80,6 +82,8 @@ export default class StatsController {
       .join('webtoons', 'webtoons.id', 'user_webtoons.webtoon_id')
       .whereNull('webtoons.deleted_at')
       .join('webtoon_genres', 'webtoon_genres.webtoon_id', 'user_webtoons.webtoon_id')
+      .join('genres', 'genres.id', 'webtoon_genres.genre_id')
+      .where('genres.kind', 'genre')
       .countDistinct('webtoon_genres.genre_id as total')
 
     const topRated = await UserWebtoon.query()

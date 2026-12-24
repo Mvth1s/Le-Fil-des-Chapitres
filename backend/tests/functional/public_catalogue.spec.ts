@@ -13,7 +13,8 @@ test.group('Catalogue public', (group) => {
   })
 
   test('sans session : fiches lisibles, lien de lecture absent', async ({ client, assert }) => {
-    const webtoon = await Webtoon.create({ title: 'Public', author: 'Test', link: LINK })
+    const webtoon = await Webtoon.create({ title: 'Public', author: 'Test' })
+    await webtoon.related('links').create({ url: LINK, language: 'fr', position: 0 })
 
     const list = await client.get('/api/webtoons')
     list.assertStatus(200)
@@ -21,11 +22,11 @@ test.group('Catalogue public', (group) => {
     assert.equal(listed.title, 'Public')
     assert.isArray(listed.genres)
     assert.isArray(listed.alternativeTitles)
-    assert.notProperty(listed, 'link')
+    assert.notProperty(listed, 'links')
 
     const detail = await client.get(`/api/webtoons/${webtoon.id}`)
     detail.assertStatus(200)
-    assert.notProperty(detail.body(), 'link')
+    assert.notProperty(detail.body(), 'links')
 
     const genres = await client.get('/api/genres')
     genres.assertStatus(200)
@@ -35,14 +36,15 @@ test.group('Catalogue public', (group) => {
   })
 
   test('avec session : lien de lecture present', async ({ client, assert }) => {
-    const webtoon = await Webtoon.create({ title: 'Prive', author: 'Test', link: LINK })
+    const webtoon = await Webtoon.create({ title: 'Prive', author: 'Test' })
+    await webtoon.related('links').create({ url: LINK, language: 'fr', position: 0 })
     const user = await testUser()
 
     const list = await client.get('/api/webtoons').loginAs(user)
     const listed = list.body().find((item: { id: string }) => item.id === webtoon.id)
-    assert.equal(listed.link, LINK)
+    assert.deepEqual(listed.links, [{ url: LINK, language: 'fr' }])
     const detail = await client.get(`/api/webtoons/${webtoon.id}`).loginAs(user)
-    assert.equal(detail.body().link, LINK)
+    assert.deepEqual(detail.body().links, [{ url: LINK, language: 'fr' }])
   })
 
   test('une fiche en corbeille reste invisible', async ({ client }) => {

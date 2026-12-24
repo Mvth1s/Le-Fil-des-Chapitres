@@ -7,8 +7,8 @@ import {
 import type { Genre, Webtoon } from '~/types/webtoon'
 import type { UserWebtoon } from '~/types/user-webtoon'
 
-const fantasy: Genre = { id: 'g1', name: 'Fantasy', slug: 'fantasy' }
-const romance: Genre = { id: 'g2', name: 'Romance', slug: 'romance' }
+const fantasy: Genre = { id: 'g1', name: 'Fantasy', slug: 'fantasy', kind: 'genre' }
+const romance: Genre = { id: 'g2', name: 'Romance', slug: 'romance', kind: 'genre' }
 
 interface EntryOptions {
   title: string
@@ -29,7 +29,6 @@ function entry(opts: EntryOptions): UserWebtoon {
     description: null,
     coverUrl: null,
     chaptersTotal: opts.chaptersTotal ?? null,
-    link: null,
     publicationStatus: 'ongoing',
     releaseDay: null,
     releaseFrequency: null,

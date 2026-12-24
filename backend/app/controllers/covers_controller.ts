@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
+import { orderGenres } from '#models/genre'
 import Webtoon from '#models/webtoon'
 import {
   COVER_MAX_INPUT_BYTES,
@@ -94,7 +95,9 @@ export default class CoversController {
 
     await deleteLocalCover(previousCoverUrl)
     await webtoon.load((loader) => {
-      loader.load('genres').load('alternativeTitles', (query) => query.orderBy('title', 'asc'))
+      loader
+        .load('genres', orderGenres)
+        .load('alternativeTitles', (query) => query.orderBy('title', 'asc'))
     })
     return response.ok(webtoon)
   }

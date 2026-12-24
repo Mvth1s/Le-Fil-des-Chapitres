@@ -371,7 +371,7 @@ gh run watch
 
 Le workflow : build sur le runner, envoi par rsync dans `<APP_DIR>/releases/<release>`,
 migrations en `_owner`, rejeu de `grants.sql`, bootstrap (utilisateur unique et
-14 genres), bascule atomique du lien `current`, redémarrage du site par l'API,
+genres), bascule atomique du lien `current`, redémarrage du site par l'API,
 vérification de `/health` (10 essais espacés de 6 s). Il garde la release en service
 et la précédente.
 

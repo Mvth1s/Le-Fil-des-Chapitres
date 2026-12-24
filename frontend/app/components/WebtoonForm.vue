@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import {
+  LINK_LANGUAGES,
+  ORIGIN_COUNTRIES,
   PUBLICATION_STATUSES,
   RELEASE_FREQUENCIES,
   TITLE_LANGUAGES,
   type Genre,
+  type GenreKind,
+  type LinkLanguage,
+  type OriginCountry,
   type PublicationStatus,
   type ReleaseFrequency,
   type TitleLanguage,
@@ -108,7 +113,21 @@ watch(coverMode, () => {
 const chaptersTotal = ref<string | number>(
   props.initialValue?.chaptersTotal ? String(props.initialValue.chaptersTotal) : ''
 )
-const link = ref(props.initialValue?.link ?? '')
+
+// Informations facultatives. AppInput type="number" renvoie un Number.
+const artist = ref(props.initialValue?.artist ?? '')
+const originCountry = ref<OriginCountry | ''>(props.initialValue?.originCountry ?? '')
+const releaseStart = ref(props.initialValue?.releaseStart ?? '')
+const releaseEnd = ref(props.initialValue?.releaseEnd ?? '')
+const latestChapterFr = ref<string | number>(props.initialValue?.latestChapterFr ?? '')
+const latestChapterEn = ref<string | number>(props.initialValue?.latestChapterEn ?? '')
+const countryOptions = [
+  { value: '', label: 'Non renseigné' },
+  ...ORIGIN_COUNTRIES.map((value) => ({ value, label: COUNTRY_LABELS[value] })),
+]
+function toNumberOrNull(value: string | number) {
+  return String(value).trim() === '' ? null : Number(value)
+}
 
 // Rythme de parution (roadmap etape 17). AppSelect manipule des chaines :
 // '' = non renseigne (null cote API), jour "0" a "6" (0 = lundi).
@@ -184,6 +203,55 @@ function alternativeTitleError(key: number) {
   return index === -1 ? '' : (props.errors[`alternativeTitles.${String(index)}.title`] ?? '')
 }
 
+// Liens de lecture : memes principes que les titres alternatifs. Le premier
+// est le lien principal. Meme plafond que le backend (MAX_LINKS).
+const MAX_LINKS = 10
+const links = ref<{ key: number; url: string; language: LinkLanguage }[]>(
+  props.initialValue?.links?.map((link) => ({ key: nextRowKey++, ...link })) ?? []
+)
+const linkLanguageOptions = LINK_LANGUAGES.map((value) => ({
+  value,
+  label: LINK_LANGUAGE_LABELS[value],
+}))
+const linkList = ref<HTMLElement | null>(null)
+const addLinkButton = ref<{ $el: HTMLElement } | null>(null)
+
+async function addLink() {
+  if (links.value.length >= MAX_LINKS) return
+  links.value.push({ key: nextRowKey++, url: '', language: 'fr' })
+  await nextTick()
+  const fields = linkList.value?.querySelectorAll<HTMLInputElement>('input')
+  fields?.[fields.length - 1]?.focus()
+}
+
+async function removeLink(index: number) {
+  links.value.splice(index, 1)
+  await nextTick()
+  addLinkButton.value?.$el.focus()
+}
+
+const submittedLinkKeys = ref<number[]>([])
+function linkError(key: number) {
+  const index = submittedLinkKeys.value.indexOf(key)
+  return index === -1 ? '' : (props.errors[`links.${String(index)}.url`] ?? '')
+}
+
+// Referentiel presente par famille : genres d'abord, themes ensuite.
+const GENRE_GROUPS: { kind: GenreKind; label: string }[] = [
+  { kind: 'genre', label: 'Genres' },
+  { kind: 'public', label: 'Public' },
+  { kind: 'theme', label: 'Thèmes' },
+]
+const genreGroups = computed(() =>
+  GENRE_GROUPS.map((group) => ({
+    ...group,
+    // Tri ici : PostgreSQL range les accents apres les autres lettres.
+    genres: props.genres
+      .filter((genre) => genre.kind === group.kind)
+      .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+  })).filter((group) => group.genres.length > 0)
+)
+
 // Alerte non bloquante "existe peut-etre deja" (le webtoon modifie est exclu).
 const { duplicates } = useDuplicateCheck(title, props.initialValue?.id)
 
@@ -225,6 +293,8 @@ const isHttpCover = computed(
 function handleSubmit() {
   const filledRows = alternativeTitles.value.filter((row) => row.title.trim() !== '')
   submittedRowKeys.value = filledRows.map((row) => row.key)
+  const filledLinks = links.value.filter((row) => row.url.trim() !== '')
+  submittedLinkKeys.value = filledLinks.map((row) => row.key)
   const urlMode = coverMode.value === 'url'
   const payload: WebtoonFormPayload = {
     title: title.value,
@@ -234,9 +304,14 @@ function handleSubmit() {
     // Mode fichier : coverUrl absent, la couverture est envoyee a part. Une
     // couverture envoyee n'est pas effacee par un champ URL laisse vide.
     coverUrl: urlMode ? coverUrl.value.trim() || (hasLocalCover ? undefined : null) : undefined,
-    chaptersTotal:
-      String(chaptersTotal.value).trim() === '' ? null : Number(chaptersTotal.value),
-    link: link.value.trim() || null,
+    chaptersTotal: toNumberOrNull(chaptersTotal.value),
+    artist: artist.value.trim() || null,
+    originCountry: originCountry.value || null,
+    releaseStart: releaseStart.value.trim() || null,
+    releaseEnd: releaseEnd.value.trim() || null,
+    latestChapterFr: toNumberOrNull(latestChapterFr.value),
+    latestChapterEn: toNumberOrNull(latestChapterEn.value),
+    links: filledLinks.map((row) => ({ url: row.url.trim(), language: row.language })),
     publicationStatus: publicationStatus.value,
     releaseDay: releaseDay.value === '' ? null : Number(releaseDay.value),
     releaseFrequency: releaseFrequency.value === '' ? null : releaseFrequency.value,
@@ -391,13 +466,91 @@ function handleSubmit() {
         </p>
         <p v-if="errors.releaseDay" class="webtoon-form__error">{{ errors.releaseDay }}</p>
       </fieldset>
-      <AppInput
-        v-model="link"
-        label="Lien de lecture"
-        type="url"
-        placeholder="https://..."
-        :error="errors.link"
-      />
+
+      <fieldset class="webtoon-form__field webtoon-form__fieldset">
+        <legend class="webtoon-form__label">Origine et dates</legend>
+        <p class="webtoon-form__hint">
+          Dates : une année (2020), un mois (2020-05) ou un jour (2020-05-12). Les derniers
+          chapitres se mettent à jour seuls si la description contient une ligne
+          « Source : » vers MangaUpdates ou MangaDex.
+        </p>
+        <div class="webtoon-form__details">
+          <AppInput v-model="artist" label="Artiste" :error="errors.artist" />
+          <AppSelect v-model="originCountry" label="Pays d'origine" :options="countryOptions" />
+          <AppInput
+            v-model="releaseStart"
+            label="Date du premier chapitre"
+            placeholder="2020-05"
+            :error="errors.releaseStart"
+          />
+          <AppInput
+            v-model="releaseEnd"
+            label="Date du dernier chapitre"
+            placeholder="2023"
+            :error="errors.releaseEnd"
+          />
+          <AppInput
+            v-model="latestChapterFr"
+            label="Dernier chapitre en français"
+            type="number"
+            :error="errors.latestChapterFr"
+          />
+          <AppInput
+            v-model="latestChapterEn"
+            label="Dernier chapitre en anglais"
+            type="number"
+            :error="errors.latestChapterEn"
+          />
+        </div>
+      </fieldset>
+
+      <fieldset
+        class="webtoon-form__field webtoon-form__fieldset"
+        :aria-describedby="errors.links ? 'webtoon-links-hint webtoon-links-error' : 'webtoon-links-hint'"
+      >
+        <legend class="webtoon-form__label">Liens de lecture</legend>
+        <p id="webtoon-links-hint" class="webtoon-form__hint">
+          Le premier est le lien principal. Visibles seulement par les comptes connectés.
+        </p>
+        <ul v-if="links.length > 0" ref="linkList" class="webtoon-form__alt-list">
+          <li v-for="(row, index) in links" :key="row.key" class="webtoon-form__alt-row">
+            <AppInput
+              v-model="row.url"
+              :label="`Lien ${index + 1}`"
+              type="url"
+              placeholder="https://..."
+              :error="linkError(row.key)"
+            />
+            <AppSelect
+              v-model="row.language"
+              :label="`Langue du lien ${index + 1}`"
+              :options="linkLanguageOptions"
+            />
+            <AppButton
+              variant="ghost"
+              size="sm"
+              :aria-label="`Retirer le lien ${index + 1}`"
+              @click="removeLink(index)"
+            >
+              Retirer
+            </AppButton>
+          </li>
+        </ul>
+        <div>
+          <AppButton
+            ref="addLinkButton"
+            variant="outline"
+            size="sm"
+            :disabled="links.length >= MAX_LINKS"
+            @click="addLink"
+          >
+            Ajouter un lien
+          </AppButton>
+        </div>
+        <p v-if="errors.links" id="webtoon-links-error" class="webtoon-form__error" role="alert">
+          {{ errors.links }}
+        </p>
+      </fieldset>
 
       <fieldset
         class="webtoon-form__field webtoon-form__fieldset"
@@ -456,12 +609,14 @@ function handleSubmit() {
       </fieldset>
 
       <fieldset
+        v-for="(group, groupIndex) in genreGroups"
+        :key="group.kind"
         class="webtoon-form__field webtoon-form__fieldset"
         :aria-describedby="errors.genreIds ? 'webtoon-genres-error' : undefined"
       >
-        <legend class="webtoon-form__label">Genres</legend>
+        <legend class="webtoon-form__label">{{ group.label }}</legend>
         <div class="webtoon-form__genres">
-          <label v-for="genre in genres" :key="genre.id" class="webtoon-form__genre">
+          <label v-for="genre in group.genres" :key="genre.id" class="webtoon-form__genre">
             <input
               type="checkbox"
               :checked="isGenreSelected(genre.id)"
@@ -470,7 +625,7 @@ function handleSubmit() {
             {{ genre.name }}
           </label>
         </div>
-        <p v-if="errors.genreIds" id="webtoon-genres-error" class="webtoon-form__error">{{ errors.genreIds }}</p>
+        <p v-if="errors.genreIds && groupIndex === 0" id="webtoon-genres-error" class="webtoon-form__error">{{ errors.genreIds }}</p>
       </fieldset>
 
       <div>
@@ -588,6 +743,13 @@ function handleSubmit() {
 .webtoon-form__release {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* Deux colonnes, empilees sous 768px. */
+.webtoon-form__details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -758,7 +920,8 @@ function handleSubmit() {
     gap: var(--space-5);
   }
 
-  .webtoon-form__release {
+  .webtoon-form__release,
+  .webtoon-form__details {
     grid-template-columns: minmax(0, 1fr);
   }
 

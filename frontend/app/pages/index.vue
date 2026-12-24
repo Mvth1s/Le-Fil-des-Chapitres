@@ -64,7 +64,16 @@ const statusByWebtoonId = computed(
 const recentItems = computed(() =>
   filterAndSortWebtoons(
     webtoons.value ?? [],
-    { search: '', genreId: '', status: '', author: '', sort: 'recent' },
+    {
+      search: '',
+      genreId: '',
+      themeId: '',
+      audienceId: '',
+      country: '',
+      status: '',
+      author: '',
+      sort: 'recent',
+    },
     statusByWebtoonId.value
   )
     .slice(0, 4)

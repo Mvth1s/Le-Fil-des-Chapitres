@@ -1,0 +1,92 @@
+import type { LinkLanguage, OriginCountry, Webtoon } from '~/types/webtoon'
+import type { UserWebtoon } from '~/types/user-webtoon'
+
+// Libelles des informations de la fiche (formulaire, fiche, filtres).
+export const LINK_LANGUAGE_LABELS: Record<LinkLanguage, string> = {
+  fr: 'Français',
+  en: 'Anglais',
+  ko: 'Coréen',
+  ja: 'Japonais',
+  zh: 'Chinois',
+  other: 'Autre',
+}
+
+export const COUNTRY_LABELS: Record<OriginCountry, string> = {
+  KR: 'Corée du Sud',
+  CN: 'Chine',
+  JP: 'Japon',
+  TW: 'Taïwan',
+  TH: 'Thaïlande',
+  ID: 'Indonésie',
+  VN: 'Viêt Nam',
+  FR: 'France',
+  BE: 'Belgique',
+  ES: 'Espagne',
+  IT: 'Italie',
+  GB: 'Royaume-Uni',
+  US: 'États-Unis',
+  CA: 'Canada',
+}
+
+// "2020", "mai 2020" ou "12 mai 2020" selon la precision connue. UTC : une
+// date sans heure ne doit pas glisser d'un jour selon le fuseau.
+export function partialDateLabel(value: string): string {
+  if (value.length === 4) return value
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'UTC',
+    year: 'numeric',
+    month: 'long',
+    day: value.length === 10 ? 'numeric' : undefined,
+  }).format(new Date(value))
+}
+
+// Periode de publication, null si aucune date n'est connue.
+export function releasePeriodLabel(
+  webtoon: Pick<Webtoon, 'releaseStart' | 'releaseEnd' | 'publicationStatus'>
+): string | null {
+  const start = webtoon.releaseStart ? partialDateLabel(webtoon.releaseStart) : null
+  const end = webtoon.releaseEnd ? partialDateLabel(webtoon.releaseEnd) : null
+  if (start && end) return start === end ? start : `${start} à ${end}`
+  if (end) return `Terminé : ${end}`
+  if (!start) return null
+  return webtoon.publicationStatus === 'ongoing' ? `Depuis ${start}` : `Début : ${start}`
+}
+
+// Site d'un lien de lecture, sans "www.". L'adresse vient de l'API, qui n'accepte
+// que des URL http(s) valides.
+export function linkSite(url: string): string {
+  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
+}
+
+export interface RemainingChapters {
+  language: 'fr' | 'en'
+  count: number
+}
+
+/*
+ * Chapitres parus au-dela de la progression, par langue. La progression est
+ * unique : le chapitre 50 est le meme en francais et en anglais, seule la
+ * traduction disponible change.
+ */
+export function remainingChapters(
+  chaptersRead: number,
+  webtoon: Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
+): RemainingChapters[] {
+  const latest = { fr: webtoon.latestChapterFr, en: webtoon.latestChapterEn }
+  return (['fr', 'en'] as const)
+    .map((language) => ({ language, count: (latest[language] ?? 0) - chaptersRead }))
+    .filter(({ count }) => count > 0)
+}
+
+// "12 à lire en FR, 20 en EN", null si rien de plus n'est connu. Seulement
+// pour une lecture commencee : ailleurs, tout serait "a lire".
+export function remainingChaptersLabel(
+  entry: Pick<UserWebtoon, 'status' | 'chaptersRead'>,
+  webtoon: Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
+): string | null {
+  if (entry.status !== 'reading' && entry.status !== 'on_hold') return null
+  const [first, second] = remainingChapters(entry.chaptersRead, webtoon)
+  if (!first) return null
+  const label = `${String(first.count)} à lire en ${first.language.toUpperCase()}`
+  return second ? `${label}, ${String(second.count)} en ${second.language.toUpperCase()}` : label
+}

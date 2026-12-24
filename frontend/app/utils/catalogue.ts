@@ -1,4 +1,4 @@
-import type { Webtoon } from '~/types/webtoon'
+import type { OriginCountry, Webtoon } from '~/types/webtoon'
 import type { UserWebtoonStatus } from '~/types/user-webtoon'
 import { normalizeSearch } from './search'
 
@@ -10,6 +10,9 @@ export const NOT_IN_LIST = 'none'
 export interface CatalogueCriteria {
   search: string
   genreId: string // '' = tous
+  themeId: string // '' = tous
+  audienceId: string // '' = tous
+  country: OriginCountry | '' // '' = tous
   status: UserWebtoonStatus | typeof NOT_IN_LIST | '' // '' = tous
   author: string // '' = tous
   sort: CatalogueSort
@@ -25,16 +28,21 @@ export function filterAndSortWebtoons(
   const query = normalizeSearch(criteria.search)
 
   const filtered = webtoons.filter((webtoon) => {
-    // Titre principal, auteur et titres alternatifs (roadmap etape 16).
+    // Titre principal, auteur, artiste et titres alternatifs (roadmap etape 16).
     if (
       query &&
-      ![webtoon.title, webtoon.author, ...(webtoon.alternativeTitles ?? []).map((t) => t.title)].some(
+      ![webtoon.title, webtoon.author, webtoon.artist ?? '', ...(webtoon.alternativeTitles ?? []).map((t) => t.title)].some(
         (text) => normalizeSearch(text).includes(query)
       )
     ) {
       return false
     }
-    if (criteria.genreId && !webtoon.genres.some((genre) => genre.id === criteria.genreId)) {
+    // Genre, theme et public se cumulent (ET).
+    const wanted = [criteria.genreId, criteria.themeId, criteria.audienceId].filter(Boolean)
+    if (!wanted.every((id) => webtoon.genres.some((genre) => genre.id === id))) {
+      return false
+    }
+    if (criteria.country && webtoon.originCountry !== criteria.country) {
       return false
     }
     if (criteria.author && webtoon.author !== criteria.author) {

@@ -6,6 +6,7 @@ import { WEBTOON_TITLE_LANGUAGES } from '#models/webtoon_title'
 import { TAG_NAME_MAX_LENGTH, TAGS_PER_USER_LIMIT } from '#models/tag'
 import { HTTP_URL } from '#validators/url_options'
 import { coverUrlSchema } from '#validators/cover_url_rule'
+import { webtoonDetailsRules } from '#validators/webtoon_details_rules'
 import { ratingSchema } from '#validators/rating_rule'
 import { MAX_ALTERNATIVE_TITLES } from '#validators/webtoon_title_rules'
 
@@ -82,7 +83,9 @@ const webtoonSchema = vine.object({
   // local est accepte pour qu'un export se reimporte, puis ignore par le
   // service d'import (l'image n'est pas dans l'export).
   coverUrl: coverUrlSchema().nullable().optional(),
+  // Fichiers exportes avant la 0.4.0 : un seul lien, sans langue.
   link: vine.string().trim().maxLength(500).url(HTTP_URL).nullable().optional(),
+  ...webtoonDetailsRules(IMPORT_MAX_CHAPTERS),
   chaptersTotal: vine
     .number()
     .withoutDecimals()
