@@ -143,6 +143,9 @@ async function deleteAccount() {
         <div v-if="memberSince"><dt>Inscription</dt><dd>{{ memberSince }}</dd></div>
         <div><dt>Rôle</dt><dd>{{ isAdmin ? 'Administrateur' : 'Membre' }}</dd></div>
       </dl>
+      <div v-if="isAdmin">
+        <AppButton to="/demandes" variant="outline" size="sm">Demandes d'inscription</AppButton>
+      </div>
     </section>
 
     <section class="account__card" aria-labelledby="account-password">

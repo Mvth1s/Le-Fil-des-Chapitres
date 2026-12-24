@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import type { AuthUser } from '~/types/auth'
 
-// Inscription sur invitation (roadmap etape 24) : le lien
-// /inscription?token=... est cree par `node ace user:invite`. Le jeton est
-// verifie a l'envoi par le backend (inconnu, expire ou deja utilise : meme
-// message). Le compte cree est connecte aussitot.
+// Inscription ouverte : la demande attend l'accord de l'administrateur (page
+// /demandes). Avec un lien d'invitation (/inscription?token=..., cree par
+// `node ace user:invite`), le compte est actif et connecte aussitot.
 const route = useRoute()
 const { setUser } = useAuth()
 
@@ -24,6 +23,10 @@ onMounted(() => {
 const username = ref('')
 const email = ref('')
 const password = ref('')
+const note = ref('')
+// Champ piege : invisible, seul un robot le remplit.
+const website = ref('')
+const requested = ref(false)
 const confirmation = ref('')
 const errors = ref<Record<string, string>>({})
 const globalError = ref('')
@@ -41,23 +44,34 @@ async function handleSubmit() {
   }
   submitting.value = true
   try {
-    const user = await $fetch<AuthUser>('/api/auth/register', {
+    const result = await $fetch<AuthUser | { status: 'pending' }>('/api/auth/register', {
       method: 'POST',
       body: {
-        token: token.value,
         username: username.value,
         email: email.value,
         password: password.value,
+        ...(token.value
+          ? { token: token.value }
+          : { note: note.value, website: website.value }),
       },
     })
-    setUser(user)
+    if ('status' in result) {
+      requested.value = true
+      return
+    }
+    setUser(result)
     await navigateTo('/')
   } catch (err) {
     const { token: tokenError, ...fieldErrors } = extractValidationErrors(err)
     errors.value = fieldErrors
     if (tokenError) globalError.value = tokenError
     else if (Object.keys(fieldErrors).length === 0) {
-      globalError.value = "L'inscription a échoué. Réessaie dans un instant."
+      // 429 et 503 : le backend explique (trop d'essais, trop de demandes).
+      const message = (err as { data?: { message?: string } }).data?.message
+      globalError.value =
+        message && [429, 503].includes(httpStatus(err) ?? 0)
+          ? message
+          : "L'inscription a échoué. Réessaie dans un instant."
     }
     await form.value?.focusFirstError()
   } finally {
@@ -68,13 +82,17 @@ async function handleSubmit() {
 
 <template>
   <AuthPanel title="Inscription" subtitle="Crée ton compte pour suivre tes lectures.">
-    <p v-if="!token" class="auth-missing" role="alert">
-      Ce lien d'invitation est incomplet. Vérifie que tu as bien copié le lien en entier.
-    </p>
+    <div v-if="requested" class="auth-done" role="status">
+      <p><strong>Ta demande est envoyée.</strong></p>
+      <p>
+        La personne qui gère le site doit l'accepter. Tu ne recevras pas d'e-mail : reviens te
+        connecter avec ton pseudo et ton mot de passe.
+      </p>
+    </div>
     <AuthForm
       v-else
       ref="form"
-      submit-label="Créer mon compte"
+      :submit-label="token ? 'Créer mon compte' : 'Envoyer ma demande'"
       :submitting="submitting"
       :global-error="globalError"
       @submit="handleSubmit"
@@ -112,6 +130,23 @@ async function handleSubmit() {
         autocomplete="new-password"
         :error="errors.confirmation"
       />
+      <template v-if="!token">
+        <AppInput
+          v-model="note"
+          label="Qui es-tu ? (facultatif)"
+          name="note"
+          autocomplete="off"
+          hint="Un mot pour que la personne qui gère le site te reconnaisse."
+          :error="errors.note"
+        />
+        <div class="auth-trap" aria-hidden="true">
+          <label>Ne pas remplir<input v-model="website" name="website" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <p class="auth-note">
+          Ton compte sera actif une fois ta demande acceptée. Ce que le site garde :
+          <NuxtLink to="/confidentialite">page Confidentialité</NuxtLink>.
+        </p>
+      </template>
     </AuthForm>
     <p class="auth-note">
       Déjà inscrit ? <NuxtLink :to="LOGIN_PATH">Se connecter</NuxtLink>
@@ -120,14 +155,20 @@ async function handleSubmit() {
 </template>
 
 <style scoped>
-.auth-missing {
-  margin: 0;
+.auth-done {
   padding: var(--spacing-sm) var(--spacing-md);
-  font-size: 14px;
-  font-weight: 600;
   color: var(--color-text);
   background-color: var(--color-bg);
-  border-left: 4px solid var(--color-rose);
+  border-left: 4px solid var(--color-primary);
+}
+
+.auth-done p {
+  margin: 0 0 var(--space-2);
+}
+
+.auth-trap {
+  position: absolute;
+  left: -9999px;
 }
 
 .auth-note {

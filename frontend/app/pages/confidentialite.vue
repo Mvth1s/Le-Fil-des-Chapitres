@@ -24,6 +24,13 @@ const kept = [
     until: '14 jours sans visite, 90 jours au plus.',
   },
   {
+    what: "Ta demande d'inscription",
+    detail:
+      "Pseudo, adresse e-mail, mot de passe chiffré et ton mot de présentation. Ton pseudo est aussi envoyé sur Discord (société américaine) pour prévenir la personne qui gère le site.",
+    why: "Décider d'ouvrir ton compte.",
+    until: "Effacée si elle est refusée, ou après 30 jours sans réponse. Le mot de présentation s'efface dès l'accord.",
+  },
+  {
     what: 'Les invitations',
     detail: "L'adresse e-mail invitée, si l'invitation est nominative.",
     why: 'Réserver le lien à la bonne personne.',

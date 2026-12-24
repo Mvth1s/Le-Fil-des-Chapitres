@@ -104,8 +104,8 @@ function publicationStatusOf(series: any, manga: any): PublicationStatus {
   const text = String(series.status ?? '')
   if (/ongoing/i.test(text)) return 'ongoing'
   if (/hiatus/i.test(text)) return 'hiatus'
-  if (/\((?:discontinued|cancelled|dropped)\)/i.test(text)) return 'cancelled'
-  return /\(complete\)/i.test(text) ? 'finished' : 'ongoing'
+  if (/discontinue|cancell?ed|dropped|axed/i.test(text)) return 'cancelled'
+  return /\(completed?\)/i.test(text) ? 'finished' : 'ongoing'
 }
 
 /** MangaUpdates renvoie "&#039;" ou "&amp;" dans ses titres. */

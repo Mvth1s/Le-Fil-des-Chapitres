@@ -6,7 +6,7 @@
 
 **Suivez, organisez et gérez votre lecture de webtoons.**
 
-[![Version](https://img.shields.io/badge/version-0.9.1-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.10.0-blue?style=flat-square)](CHANGELOG.md)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green?style=flat-square)](LICENSE)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4.x-00DC82?style=flat-square&logo=nuxt.js)](https://nuxt.com)
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-7.x-5A45FF?style=flat-square)](https://adonisjs.com)
@@ -21,7 +21,7 @@
 
 **Le Fil des Chapitres** est une application web personnelle pour suivre sa progression de lecture de webtoons. Elle comble le manque d'outils dédiés aux webtoons sur des plateformes comme MyAnimeList ou AniList, en proposant une solution auto-hébergeable, libre et sur-mesure.
 
-**En ligne : [le-fil-des-chapitres.vercel.app](https://le-fil-des-chapitres.vercel.app).** Le catalogue se consulte sans compte. L'inscription se fait sur invitation.
+**En ligne : [le-fil-des-chapitres.vercel.app](https://le-fil-des-chapitres.vercel.app).** Le catalogue se consulte sans compte. L'inscription est ouverte, chaque demande est validée par l'administrateur.
 
 ---
 
@@ -41,7 +41,7 @@
 - 💾 Export JSON et CSV, import JSON
 
 **Application**
-- 👥 Comptes sur invitation, données isolées par compte, rôle administrateur
+- 👥 Inscription validée par l'administrateur, données isolées par compte, rôle administrateur
 - 🌗 Thème clair ou sombre, application installable (PWA)
 - 🐳 Lancement complet avec Docker Compose
 
@@ -94,7 +94,7 @@ docker compose up
 
 Les migrations (compte `lfdc_owner`), puis les seeders et le serveur (compte `lfdc_app`), s'exécutent automatiquement. L'application est disponible sur [http://localhost:3000](http://localhost:3000).
 
-**Connexion.** Le catalogue et les fiches sont publics, le reste demande une session. Au premier lancement, le seeder crée le compte de développement `mvth1s` et affiche **une fois** son mot de passe aléatoire dans les logs du backend (`docker compose logs backend`, ligne « Compte de dev cree »). Pour le (re)définir, `docker compose exec backend node ace user:reset-password mvth1s`, puis ouvrir `http://localhost:3000` suivi du chemin affiché. Pour inviter un autre compte : `docker compose exec backend node ace user:invite`. Rôles : `mvth1s` est `admin` (seul à modifier ou supprimer des fiches et à gérer la corbeille), tout compte invité est `user` ; changer un rôle : `docker compose exec backend node ace user:role <pseudo> <admin|user>`.
+**Connexion.** Le catalogue et les fiches sont publics, le reste demande une session. Au premier lancement, le seeder crée le compte de développement `mvth1s` et affiche **une fois** son mot de passe aléatoire dans les logs du backend (`docker compose logs backend`, ligne « Compte de dev cree »). Pour le (re)définir, `docker compose exec backend node ace user:reset-password mvth1s`, puis ouvrir `http://localhost:3000` suivi du chemin affiché. Un autre compte : page `/inscription`, à accepter ensuite sur `/demandes`. Pour un compte actif sans validation : `docker compose exec backend node ace user:invite`. Rôles : `mvth1s` est `admin` (seul à modifier ou supprimer des fiches et à gérer la corbeille), tout autre compte est `user` ; changer un rôle : `docker compose exec backend node ace user:role <pseudo> <admin|user>`.
 
 > Si vous aviez un volume local créé avant ce changement des comptes PostgreSQL : `docker compose down -v` (base locale uniquement), puis relancez.
 >

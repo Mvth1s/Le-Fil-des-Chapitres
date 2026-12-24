@@ -7,6 +7,7 @@ import {
   registerThroughUi,
   type E2EAccount,
 } from './helpers'
+import { STORAGE_STATE } from '../playwright.config'
 
 // Etape 24 : authentification. Ces tests partent SANS session (le
 // storageState global est remplace par un etat vide).
@@ -102,6 +103,39 @@ test('redirect externe ignore apres connexion', async ({ page }) => {
   await expect(page).toHaveURL(/^http:\/\/[^/]+\/$/)
 })
 
+test('demande de compte : attente, accord de l administrateur, connexion', async ({
+  page,
+  browser,
+}) => {
+  const account = newAccount('e2e-demande')
+  await gotoHydrated(page, '/catalogue')
+  await page.getByRole('link', { name: 'Créer un compte' }).click()
+  await page.getByLabel('Pseudo').fill(account.username)
+  await page.getByLabel('Adresse e-mail').fill(account.email)
+  await page.getByLabel('Mot de passe', { exact: true }).fill(account.password)
+  await page.getByLabel('Confirme le mot de passe').fill(account.password)
+  await page.getByRole('button', { name: 'Envoyer ma demande' }).click()
+  await expect(page.getByText('Ta demande est envoyée.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Se connecter' }).last().click()
+  await login(page, account.username, account.password)
+  await expect(formAlert(page)).toContainText('attend encore la validation')
+
+  const admin = await browser.newContext({ storageState: STORAGE_STATE })
+  const adminPage = await admin.newPage()
+  await gotoHydrated(adminPage, '/catalogue')
+  await adminPage.getByRole('link', { name: /demandes? d'inscription à traiter/ }).click()
+  await adminPage.getByRole('button', { name: `Accepter ${account.username}` }).click()
+  await expect(adminPage.getByText(`${account.username} peut maintenant se connecter.`)).toBeVisible()
+  await admin.close()
+
+  await login(page, account.username, account.password)
+  await expect(page.getByRole('link', { name: account.username })).toBeVisible()
+  // Compte ordinaire : la page des demandes lui est fermée.
+  await page.goto('/demandes')
+  await expect(page).toHaveURL(/\/catalogue$/)
+})
+
 test('PWA : start_url et raccourci menent a la connexion sans session', async ({ page }) => {
   await page.goto('/liste')
   await expectLoginRedirect(page, '/liste')
@@ -114,7 +148,7 @@ test('PWA : start_url et raccourci menent a la connexion sans session', async ({
 
 test('pages publiques : inscription et reinitialisation sans session', async ({ page }) => {
   await gotoHydrated(page, '/inscription')
-  await expect(formAlert(page)).toContainText('incomplet')
+  await expect(page.getByRole('button', { name: 'Envoyer ma demande' })).toBeVisible()
   await gotoHydrated(page, '/reinitialisation?token=inconnu')
   await expect(page).toHaveURL(/\/reinitialisation$/)
   await page.getByLabel('Nouveau mot de passe').fill('un mot de passe solide')

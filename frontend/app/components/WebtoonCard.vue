@@ -80,7 +80,10 @@ const canIncrement = computed(
           {{ webtoon.title }}
         </button>
       </h3>
-      <p class="wt-card__author">{{ webtoon.author }}</p>
+      <p class="wt-card__author">
+        <AppFlag v-if="webtoon.originCountry" :country="webtoon.originCountry" />
+        {{ webtoon.author }}
+      </p>
 
       <!-- Rythme de parution (roadmap etape 17). "Serie en pause" plutot que
            "En pause", deja pris par le statut de lecture on_hold. -->
@@ -215,6 +218,9 @@ const canIncrement = computed(
 }
 
 .wt-card__author {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   font-style: italic;
 }
 

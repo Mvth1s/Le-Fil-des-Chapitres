@@ -13,7 +13,7 @@ et une liste de lecture individuelle avec progression, statuts et statistiques.
 Double objectif : outil réellement utilisé au quotidien, et support d'apprentissage de la stack.
 
 **Auteur unique :** Mvth1s (développeur junior). Utilisateurs : Mvth1s et, depuis la Phase 3,
-un cercle restreint inscrit sur invitation.
+un cercle restreint, chaque inscription étant validée par l'administrateur.
 Licence MIT. Version courante : 0.1.3.
 
 ---
@@ -69,7 +69,7 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    lecture du catalogue (`GET /api/webtoons`, `/webtoons/:id`, `/genres`, `/covers/:file`).
    Sans session, les liens de lecture ne sont ni chargés ni renvoyés (`WebtoonsController`) ; `GET /health` reste public. L'utilisateur de la requête se lit
    uniquement par `getCurrentUser(ctx)` (`backend/app/services/current_user.ts`).
-   Inscription sur invitation (`node ace user:invite`), réinitialisation par lien
+   Inscription ouverte mais validée par l'administrateur (`users.pending_since`, page `/demandes`), ou sur invitation (`node ace user:invite`), réinitialisation par lien
    (`node ace user:reset-password`), pas d'envoi d'e-mail.
    **Isolation et rôles (étape 25).** Toute donnée d'utilisateur (liste, historique, tags,
    import / export, statistiques) est filtrée par `getCurrentUser(ctx)` ; l'id d'une donnée
@@ -412,7 +412,7 @@ Socle "PME", détaillé dans `docs/SECURITE.md` :
 - Lancer `migration:fresh`, `migration:reset` ou `db:wipe` sur la base de production alwaysdata.
 - Écrire un mot de passe en dur (code, seeder, workflow) ou en argument de commande :
   passer par `node ace user:reset-password` et la page du lien.
-- Ajouter un endpoint de test ou de création de compte sans invitation dans l'API.
+- Ajouter un endpoint de test dans l'API, ou ouvrir une session à un compte non validé.
 - Pousser directement sur `main`.
 - Ajouter une dépendance sans l'annoncer et la justifier.
 - Refactoriser du code hors du périmètre de la demande.
