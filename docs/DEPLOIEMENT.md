@@ -8,6 +8,8 @@ Dans tout le guide, `<compte>` est le nom de votre compte alwaysdata.
 
 ## Vue d'ensemble
 
+![Architecture de production](schemas/architecture.excalidraw.svg)
+
 | Élément | Plateforme | Comment il est livré |
 |---|---|---|
 | Backend AdonisJS | Site Node.js alwaysdata (Free) | Workflow `.github/workflows/deploy-backend.yml` (build, rsync, migrations, bascule, redémarrage) |
@@ -361,6 +363,8 @@ JSON
 cette API : utiliser alors l'interface ou rendre le dépôt public.
 
 ## 8. Premier déploiement
+
+![Les onze étapes du déploiement du backend, puis le contrôle de /health](schemas/deploiement-backend.excalidraw.svg)
 
 Le site n'est pas encore démarré. Lancer le workflow depuis `main` :
 
@@ -750,6 +754,15 @@ ce dump ni dans l'export JSON : les copier à part (section 4.4).
 | `ALWAYSDATA_API_TOKEN`, `_ACCOUNT`, `_SITE_ID` | | | oui | |
 | `ALWAYSDATA_APP_DIR` | | | variable | |
 | `BACKEND_HEALTH_URL` | | | oui | |
+
+---
+
+## Relevé du catalogue
+
+![Relevé de nuit : sources lues, premier passage, dernier chapitre, bilan Discord](schemas/releve-catalogue.excalidraw.svg)
+
+Lancé chaque nuit par `update-catalogue.yml`, ou à la main : Actions > Update catalogue > Run
+workflow, branche `main`. Règles détaillées : `backend/app/services/catalogue_sync.ts`.
 
 ---
 
