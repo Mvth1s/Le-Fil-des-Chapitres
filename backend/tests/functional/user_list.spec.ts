@@ -737,8 +737,54 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
     assert.isNull(response.body().finishedAt)
   })
 
+  test('PATCH progress increment ajoute 1 a la valeur en base, meme si chaptersRead est perime', async ({
+    client,
+    assert,
+  }) => {
+    const webtoon = await Webtoon.create({ title: 'Liste PATCH increment', author: 'Test' })
+    const entry = await createEntry(webtoon, 'reading', 80)
+
+    const response = await client
+      .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
+      .json({ increment: true, chaptersRead: 76 })
+
+    response.assertStatus(200)
+    assert.equal(response.body().chaptersRead, 81)
+    await entry.refresh()
+    assert.equal(entry.chaptersRead, 81)
+  })
+
+  test('PATCH progress increment termine la serie au dernier chapitre, puis refuse (422)', async ({
+    client,
+    assert,
+  }) => {
+    const webtoon = await Webtoon.create({
+      title: 'Liste PATCH increment total',
+      author: 'Test',
+      chaptersTotal: 50,
+      publicationStatus: 'finished',
+    })
+    const entry = await createEntry(webtoon, 'reading', 49)
+    const increment = async () =>
+      client
+        .patch(`/api/user/list/${entry.id}/progress`)
+        .loginAs(await testUser())
+        .json({ increment: true })
+
+    const last = await increment()
+    last.assertStatus(200)
+    assert.equal(last.body().status, 'completed')
+
+    const beyond = await increment()
+    beyond.assertStatus(422)
+    await entry.refresh()
+    assert.equal(entry.chaptersRead, 50)
+  })
+
   const invalidPayloads: Array<[string, Record<string, unknown>]> = [
     ['chaptersRead absent', {}],
+    ['increment faux', { increment: false }],
     ['chaptersRead negatif', { chaptersRead: -1 }],
     ['chaptersRead non numerique', { chaptersRead: 'dix' }],
     ['chaptersRead decimal', { chaptersRead: 2.5 }],

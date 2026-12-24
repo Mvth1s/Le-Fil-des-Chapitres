@@ -346,6 +346,27 @@ test.group('Historique de lecture - requetes simultanees', (group) => {
     assert.equal(entry.chaptersRead, 6)
   })
 
+  test('deux increments paralleles : +2, journal en chaine coherente', async ({
+    client,
+    assert,
+  }) => {
+    const entry = await createCommittedEntry(`Concurrence increment ${Date.now()}`, 5)
+    const user = await testUser()
+
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        client.patch(`/api/user/list/${entry.id}/progress`).loginAs(user).json({ increment: true })
+      )
+    )
+
+    responses.forEach((response) => response.assertStatus(200))
+    const logs = await logsOf(entry.id)
+    assert.lengthOf(logs, 2)
+    assertConsistentChain(assert, logs, 5)
+    await entry.refresh()
+    assert.equal(entry.chaptersRead, 7)
+  })
+
   test('deux PATCH paralleles differents : journal en chaine coherente', async ({
     client,
     assert,

@@ -142,12 +142,14 @@ export default class UserListController {
     const payload = await request.validateUsing(updateProgressValidator)
 
     // Meme regle que update : valeur inchangee = pas de verification.
-    if (payload.chaptersRead !== entry.chaptersRead) {
-      const webtoon = await Webtoon.findOrFail(entry.webtoonId)
-      assertChaptersWithinTotal(payload.chaptersRead, webtoon)
-    }
-
-    const updated = await updateWithReadingLog(entry.id, { chaptersRead: payload.chaptersRead })
+    // +1 : calcule et verifie sur la valeur lue sous verrou, jamais sur
+    // celle affichee par le client ni sur celle lue plus haut (#117).
+    const webtoon = await Webtoon.findOrFail(entry.webtoonId)
+    const updated = await updateWithReadingLog(entry.id, (locked) => {
+      const chaptersRead = 'increment' in payload ? locked.chaptersRead + 1 : payload.chaptersRead
+      if (chaptersRead !== locked.chaptersRead) assertChaptersWithinTotal(chaptersRead, webtoon)
+      return { chaptersRead }
+    })
 
     await loadForResponse(updated)
     return response.ok(await withNewChapterLikelyOne(updated))
@@ -327,13 +329,19 @@ async function createWithReadingLog(
  * "+1" paralleles pourraient journaliser 5 -> 6 deux fois.
  * $dirty.chaptersRead n'est defini que si la nouvelle valeur differe de
  * celle lue sous verrou.
+ * changes peut etre une fonction de l'entree verrouillee, pour une valeur
+ * qui depend de celle en base (+1). Une exception y annule la transaction.
  * tagIds (etape 18) : remplacement complet des tags de l'entree (sync),
  * undefined = inchanges, [] = aucun tag. Verifies juste apres la lecture
  * verrouillee, avant toute ecriture ; associations ecrites en dernier. Si
  * l'ensemble des tags change, updated_at de l'entree est mis a jour (tri
  * par updated_at de la liste), comme pour tout autre champ modifie.
  */
-async function updateWithReadingLog(id: string, changes: UserWebtoonChanges, tagIds?: string[]) {
+async function updateWithReadingLog(
+  id: string,
+  changes: UserWebtoonChanges | ((locked: UserWebtoon) => UserWebtoonChanges),
+  tagIds?: string[]
+) {
   return db.transaction(async (trx) => {
     const entry = await UserWebtoon.query({ client: trx }).where('id', id).forUpdate().firstOrFail()
     let tagsChanged = false
@@ -349,7 +357,7 @@ async function updateWithReadingLog(id: string, changes: UserWebtoonChanges, tag
     }
 
     const chaptersBefore = entry.chaptersRead
-    entry.merge(changes)
+    entry.merge(typeof changes === 'function' ? changes(entry) : changes)
     const hasChanged = entry.$dirty.chaptersRead !== undefined
 
     // Seuls les tags changent : save() n'ecrirait rien (aucun champ sale),

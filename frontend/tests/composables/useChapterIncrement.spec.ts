@@ -59,7 +59,7 @@ afterEach(() => {
 })
 
 describe('useChapterIncrement', () => {
-  it('envoie chaptersRead + 1 et remplace l entree en gardant son webtoon', async () => {
+  it('demande un increment au serveur et remplace l entree en gardant son webtoon', async () => {
     const a = makeEntry('a')
     const b = makeEntry('b')
     const entries = ref<UserWebtoon[] | undefined>([a, b])
@@ -72,13 +72,22 @@ describe('useChapterIncrement', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/user/list/a/progress', {
       method: 'PATCH',
-      body: { chaptersRead: 13 },
+      body: { increment: true },
     })
     expect(result).toEqual(updated)
     expect(entries.value?.[0]).toMatchObject({ chaptersRead: 13, status: 'completed' })
     expect(entries.value?.[0]?.webtoon.genres).toHaveLength(1)
     expect(entries.value?.[1]).toEqual(b)
     expect(pendingIds.size).toBe(0)
+  })
+
+  it('onglet pas a jour : affiche la valeur du serveur, pas celle calculee ici', async () => {
+    const a = makeEntry('a', 75)
+    const entries = ref<UserWebtoon[] | undefined>([a])
+    fetchMock.mockResolvedValue({ ...a, chaptersRead: 81 })
+
+    await useChapterIncrement(entries).increment(a)
+    expect(entries.value?.[0]?.chaptersRead).toBe(81)
   })
 
   it('ignore un second clic tant que la requete est en cours', async () => {

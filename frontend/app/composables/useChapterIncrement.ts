@@ -27,7 +27,9 @@ export function useChapterIncrement(entries: Ref<UserWebtoon[] | undefined>) {
     try {
       updated = await $fetch<UserWebtoon>(`${apiBase}/user/list/${entry.id}/progress`, {
         method: 'PATCH',
-        body: { chaptersRead: entry.chaptersRead + 1 },
+        // Le serveur ajoute 1 a la valeur en base : un onglet pas a jour ne
+        // fait pas reculer la progression (#117).
+        body: { increment: true },
       })
     } catch (error) {
       // Seule l'erreur de $fetch est analysee ici : une TypeError levee plus
