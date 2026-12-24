@@ -1,6 +1,10 @@
 import { BaseCommand, flags } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { syncCatalogue } from '#services/catalogue_sync'
+import { syncSummary } from '#services/sync_summary'
+
+/** Le workflow envoie sur Discord tout ce qui suit cette ligne. */
+const SUMMARY_MARKER = '=== BILAN ==='
 
 /**
  * node ace webtoons:sync [--dry-run]
@@ -18,14 +22,13 @@ export default class WebtoonsSyncCommand extends BaseCommand {
   declare dryRun: boolean
 
   async run() {
+    const start = Date.now()
     const report = await syncCatalogue({
       dryRun: this.dryRun,
       log: (line) => this.logger.log(line),
     })
-    this.logger.log(
-      `${report.checked} fiches lues, ${report.completed} completees, ` +
-        `${report.newChapters} avec de nouveaux chapitres, ${report.failed} en echec`
-    )
+    this.logger.log(SUMMARY_MARKER)
+    this.logger.log(syncSummary(report, Date.now() - start))
     if (report.failed > 0 && report.checked === 0) this.exitCode = 1
   }
 }

@@ -6,6 +6,23 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Titre d'onglet propre à chaque page.
+
+### Modifié
+
+- Message Discord du relevé : total du catalogue, fiches lues, modifiées, sans changement et en erreur, durée, puis le détail des nouveaux chapitres et des erreurs.
+- Messages de validation en français.
+
+### Corrigé
+
+- Lecture commencée ou terminée après minuit : la date est celle de Paris, plus celle de la veille.
+- Une date de lecture dans le futur est refusée à la saisie, comme à l'import.
+- Import : un commentaire, une note ou une date vide dans le fichier n'efface plus la valeur en place.
+- Un membre ne peut plus recréer un titre qui est dans la corbeille, ce qui bloquait sa restauration.
+- Textes et nombres trop grands : erreur claire au lieu d'une erreur 500.
+
 ## [0.6.1] - 2026-12-24
 
 ### Ajouté

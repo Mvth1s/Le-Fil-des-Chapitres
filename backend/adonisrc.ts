@@ -77,6 +77,8 @@ export default defineConfig({
   |
   */
   preloads: [
+    // En premier : messages francais, avant tout import de validator.
+    () => import('#start/validator'),
     () => import('#start/routes'),
     () => import('#start/kernel'),
     // Purge de la corbeille au demarrage du serveur HTTP (roadmap etape 19).

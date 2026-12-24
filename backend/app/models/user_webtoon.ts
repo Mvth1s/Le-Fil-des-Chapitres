@@ -16,6 +16,7 @@ import User from '#models/user'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
 import Tag from '#models/tag'
+import { todayInParis } from '#validators/reading_date_rule'
 
 export const USER_WEBTOON_STATUSES = [
   'reading',
@@ -111,10 +112,10 @@ export default class UserWebtoon extends BaseModel {
     }
 
     if (userWebtoon.$dirty.status === 'reading' && !userWebtoon.startedAt) {
-      userWebtoon.startedAt = DateTime.now()
+      userWebtoon.startedAt = todayInParis()
     }
     if (userWebtoon.$dirty.status === 'completed' && !userWebtoon.finishedAt) {
-      userWebtoon.finishedAt = DateTime.now()
+      userWebtoon.finishedAt = todayInParis()
     }
   }
 

@@ -29,6 +29,8 @@ export const IMPORT_MAX_HISTORY_PER_ENTRY = 5000
 // Borne haute des compteurs de chapitres : evite un depassement de la
 // colonne integer (500) sur une valeur absurde.
 export const IMPORT_MAX_CHAPTERS = 1_000_000
+// Description et commentaire, a la saisie comme a l'import.
+export const IMPORT_MAX_TEXT = 10_000
 
 const ISO_DAY = 'yyyy-MM-dd'
 
@@ -77,7 +79,7 @@ const chaptersSchema = () => vine.number().withoutDecimals().min(0).max(IMPORT_M
 const webtoonSchema = vine.object({
   title: vine.string().trim().minLength(1).maxLength(255),
   author: vine.string().trim().minLength(1).maxLength(255),
-  description: vine.string().trim().maxLength(10_000).nullable().optional(),
+  description: vine.string().trim().maxLength(IMPORT_MAX_TEXT).nullable().optional(),
   // URL https externe, ou chemin d'une couverture envoyee
   // (/api/covers/<uuid>.webp, roadmap etape 21) tel qu'exporte. Le chemin
   // local est accepte pour qu'un export se reimporte, puis ignore par le
@@ -126,7 +128,7 @@ const entrySchema = vine.object({
   status: vine.enum(USER_WEBTOON_STATUSES),
   chaptersRead: chaptersSchema(),
   rating: ratingSchema().nullable().optional(),
-  comment: vine.string().trim().maxLength(10_000).nullable().optional(),
+  comment: vine.string().trim().maxLength(IMPORT_MAX_TEXT).nullable().optional(),
   startedAt: vine.string().trim().use(isoDay()).nullable().optional(),
   finishedAt: vine.string().trim().use(isoDay()).nullable().optional(),
   tags: vine.array(tagNameSchema()).maxLength(TAGS_PER_USER_LIMIT).optional(),

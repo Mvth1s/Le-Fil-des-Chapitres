@@ -106,6 +106,7 @@ test('PWA : start_url et raccourci menent a la connexion sans session', async ({
   await page.goto('/liste')
   await expectLoginRedirect(page, '/liste')
   await expect(page.getByRole('heading', { level: 1, name: 'Connexion' })).toBeVisible()
+  await expect(page).toHaveTitle('Connexion - Le Fil des Chapitres')
 
   await page.goto('/liste?statut=reading')
   await expectLoginRedirect(page, '/liste?statut=reading')

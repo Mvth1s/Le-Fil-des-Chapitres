@@ -18,7 +18,7 @@ export function uniqueViolationErrors(error: unknown) {
   if (code !== '23505') return null
   const field = (constraint && FIELD_BY_CONSTRAINT[constraint]) ?? 'title'
   return {
-    errors: [{ message: 'The title has already been taken', rule: 'database.unique', field }],
+    errors: [{ message: 'Ce titre est déjà dans le catalogue.', rule: 'database.unique', field }],
   }
 }
 

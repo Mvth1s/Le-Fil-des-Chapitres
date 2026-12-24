@@ -61,7 +61,7 @@ export function resolveActivityRange(payload: { from?: string; to?: string }): A
       {
         field: 'from',
         rule: 'beforeOrSameAs',
-        message: 'The from field must be a date before or same as to',
+        message: 'La date de début doit précéder la date de fin.',
       },
     ])
   }
@@ -74,7 +74,7 @@ export function resolveActivityRange(payload: { from?: string; to?: string }): A
       {
         field: 'from',
         rule: 'maxRange',
-        message: `The date range must not exceed ${ACTIVITY_MAX_DAYS} days`,
+        message: `La période ne dépasse pas ${ACTIVITY_MAX_DAYS} jours.`,
       },
     ])
   }

@@ -137,6 +137,8 @@ function comparable(document: ExportDocument) {
   return { ...document, exportedAt: null }
 }
 
+const EMPTY_FIELDS = { rating: null, comment: null, startedAt: null }
+
 test.group('User data - export', (group) => {
   isolateEachTest(group)
 
@@ -405,6 +407,24 @@ test.group('User data - import', (group) => {
     const kept = await UserWebtoon.findOrFail(behind.entry.id)
     assert.deepEqual([kept.status, kept.chaptersRead, kept.rating], ['reading', 12, 8])
     assert.lengthOf(await ReadingLog.query().where('userWebtoonId', behind.entry.id), 2)
+  })
+
+  test('une valeur vide du fichier n efface ni la note, ni le commentaire', async ({
+    client,
+    assert,
+  }) => {
+    const { entry } = await createListedWebtoon('Vorlune Garde')
+    await entry.merge({ comment: 'A garder', rating: 8 }).save()
+    const response = await client
+      .post('/api/user/import')
+      .loginAs(await testUser())
+      .qs({ mode: 'apply' })
+      .json(payload([{ ...importEntry('Vorlune Garde', { chaptersRead: 30 }), ...EMPTY_FIELDS }]))
+    response.assertStatus(200)
+    await entry.refresh()
+    assert.equal(entry.chaptersRead, 30)
+    assert.equal(entry.comment, 'A garder')
+    assert.equal(entry.rating, 8)
   })
 
   test('passage automatique en completed quand l import atteint le total d une serie terminee', async ({

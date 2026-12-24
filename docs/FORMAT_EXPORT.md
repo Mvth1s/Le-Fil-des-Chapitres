@@ -236,6 +236,7 @@ La **progression la plus avancée** est gardée :
 - `chaptersRead` du fichier strictement plus grand : le statut, les chapitres, la note, le
   commentaire et les dates du fichier remplacent ceux de la liste ;
 - sinon (égalité comprise) : la liste actuelle est gardée.
+- une note, un commentaire ou une date vide dans le fichier n'efface jamais la valeur en place.
 
 Les tags du fichier s'ajoutent aux tags de l'entrée (aucun n'est retiré). Chaque différence
 est listée dans `conflicts` avec la version gardée.
