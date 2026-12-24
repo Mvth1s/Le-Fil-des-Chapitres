@@ -118,11 +118,36 @@ describe('page /connexion', () => {
 })
 
 describe('page /inscription', () => {
-  it('sans jeton : message, pas de formulaire', async () => {
+  it('sans jeton : la demande part avec le mot, sans ouvrir de session', async () => {
+    fetchMock.mockResolvedValue({ status: 'pending' })
     const wrapper = await mountSuspended(InscriptionPage, { route: '/inscription' })
+    await fill(wrapper)
+    await input(wrapper, 'Qui es-tu ? (facultatif)').setValue('Amie de Paul')
+    await submit(wrapper)
 
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', {
+      method: 'POST',
+      body: {
+        username: 'lectrice',
+        email: 'lectrice@example.com',
+        password: PASSWORD,
+        note: 'Amie de Paul',
+        website: '',
+      },
+    })
+    expect(wrapper.get('[role="status"]').text()).toContain('Ta demande est envoyée')
     expect(wrapper.find('form').exists()).toBe(false)
-    expect(wrapper.get('[role="alert"]').text()).toContain('incomplet')
+    expect(useState('auth-user').value).toBeNull()
+    expect(navigateToMock).not.toHaveBeenCalled()
+  })
+
+  it('demandes suspendues (503) : le message du serveur est affiché', async () => {
+    const message = 'Trop de demandes sont en attente. Réessaie dans quelques jours.'
+    fetchMock.mockRejectedValue(httpError(503, { message }))
+    const wrapper = await mountSuspended(InscriptionPage, { route: '/inscription' })
+    await fill(wrapper)
+    await submit(wrapper)
+    expect(wrapper.get('[role="alert"]').text()).toBe(message)
   })
 
   it('autocomplete username, email et new-password', async () => {

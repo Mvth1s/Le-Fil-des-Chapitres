@@ -8,7 +8,8 @@ import { logAuthEvent } from '#services/auth_log'
 | Limitation des essais sur les routes d'authentification (roadmap etape 27),
 | par adresse IP du visiteur :
 | - connexion : 5 echecs pour un meme identifiant, 20 au total ;
-| - inscription et reinitialisation : 30 requetes chacune.
+| - inscription et reinitialisation : 30 requetes chacune ;
+| - demande d'inscription (sans invitation) : 10 requetes.
 | Au-dela, 429 pendant 15 minutes. L'essai est compte AVANT la verification
 | du mot de passe : une rafale de requetes simultanees ne passe pas entre
 | les mailles, et ne coute pas de scrypt.
@@ -21,6 +22,7 @@ const WINDOW = '15 mins'
 const LOGIN_PER_IDENTIFIER = 5
 const LOGIN_PER_IP = 20
 const TOKEN_ROUTES_PER_IP = 30
+const SIGNUPS_PER_IP = 10
 
 const throttle = (requests: number) =>
   limiter.use({ requests, duration: WINDOW, blockDuration: WINDOW })
@@ -74,6 +76,11 @@ async function consume(ctx: HttpContext, key: string, requests: number): Promise
 /** Inscription et reinitialisation : toutes les requetes comptent. */
 export function allowTokenRequest(ctx: HttpContext, route: 'register' | 'reset') {
   return consume(ctx, `${route}_${clientKey(ctx)}`, TOKEN_ROUTES_PER_IP)
+}
+
+/** Demande d'inscription, ouverte a tous : chaque requete peut couter un scrypt. */
+export function allowSignupRequest(ctx: HttpContext) {
+  return consume(ctx, `signup_${clientKey(ctx)}`, SIGNUPS_PER_IP)
 }
 
 /**

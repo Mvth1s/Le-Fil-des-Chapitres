@@ -4,6 +4,7 @@
 */
 
 export const LOGIN_PATH = '/connexion'
+export const SIGNUP_PATH = '/inscription'
 
 /*
 | Roles (roadmap etape 25). Le frontend ne decide de rien : il masque les
@@ -34,9 +35,9 @@ export function adminFallbackPath(params: Record<string, unknown>): string {
   return typeof id === 'string' && id !== '' ? `/catalogue/${id}` : '/catalogue'
 }
 
-// Pages accessibles sans session : connexion, inscription sur invitation,
+// Pages accessibles sans session : connexion, inscription,
 // reinitialisation du mot de passe par lien.
-export const AUTH_PAGES = [LOGIN_PATH, '/inscription', '/reinitialisation'] as const
+export const AUTH_PAGES = [LOGIN_PATH, SIGNUP_PATH, '/reinitialisation'] as const
 
 export function isAuthPage(path: string): boolean {
   return (AUTH_PAGES as readonly string[]).includes(path.replace(/\/+$/, '') || '/')

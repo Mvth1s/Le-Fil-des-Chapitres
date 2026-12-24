@@ -1,6 +1,7 @@
 import { BaseCommand, flags } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { syncCatalogue } from '#services/catalogue_sync'
+import { purgeExpiredSignups } from '#services/signup_requests'
 import { syncSummary } from '#services/sync_summary'
 
 /** Le workflow envoie sur Discord tout ce qui suit cette ligne. */
@@ -23,6 +24,9 @@ export default class WebtoonsSyncCommand extends BaseCommand {
 
   async run() {
     const start = Date.now()
+    // Le releve passe chaque nuit : il efface aussi les demandes d'inscription
+    // restees sans reponse (30 jours).
+    if (!this.dryRun) await purgeExpiredSignups()
     const report = await syncCatalogue({
       dryRun: this.dryRun,
       log: (line) => this.logger.log(line),

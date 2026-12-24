@@ -9,6 +9,17 @@ export interface AuthUser {
   role: UserRole
   /** Date d'inscription (ISO 8601). */
   createdAt?: string
+  /** Administrateur seulement : demandes d'inscription a traiter. */
+  pendingSignups?: number
+}
+
+/** Demande d'inscription en attente (GET /api/signup-requests). */
+export interface SignupRequest {
+  id: string
+  username: string
+  email: string | null
+  note: string | null
+  requestedAt: string
 }
 
 export type UserRole = 'user' | 'admin'

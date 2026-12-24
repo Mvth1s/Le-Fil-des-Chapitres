@@ -413,6 +413,9 @@ Contrôle inverse (le backend peut écrire) : le parcours de la section 10.
 
 ### 8.3 Comptes utilisateurs : mot de passe du propriétaire, invitations (étape 24)
 
+**Nouveaux membres.** Ils s'inscrivent sur `/inscription` et l'administrateur accepte sur `/demandes`,
+sans SSH. Les invitations ci-dessous restent utiles pour un compte actif tout de suite.
+
 Depuis l'étape 24, toute route `/api` exige une session : il faut un compte avec un mot de
 passe connu pour utiliser l'application. Il n'y a ni envoi d'e-mail ni endpoint
 d'administration : tout passe par `node ace` en SSH, sur la release en service.
@@ -793,6 +796,11 @@ variables > Actions > New repository secret), pas de l'environnement `production
 |---|---|---|
 | `DISCORD_WEBHOOK_CATALOGUE` | Relevé | Bilan de chaque relevé de nuit (`update-catalogue.yml`) |
 | `DISCORD_WEBHOOK_PROJET` | Projet | Déploiements, CI en échec sur `dev` et `main`, PR, issues, versions (`notify-discord.yml`) |
+
+Un troisième webhook prévient d'une demande d'inscription. Il est envoyé par le backend : son adresse
+va dans les variables d'environnement du **site alwaysdata** (Web > Sites > modifier > Variables
+d'environnement), sous le nom `DISCORD_SIGNUP_WEBHOOK`, puis redémarrer le site. Celui du salon Projet
+convient. Sans cette variable, le nombre de demandes s'affiche quand même dans le header de l'administrateur.
 
 L'adresse d'un webhook vaut mot de passe : quiconque la possède peut écrire dans le salon. Si elle
 fuite, supprimer le webhook dans Discord, en créer un autre et remplacer le secret.
