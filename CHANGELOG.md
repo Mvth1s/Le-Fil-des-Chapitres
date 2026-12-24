@@ -8,6 +8,21 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Résumés en français et en anglais, au choix sur la fiche. 239 résumés français rédigés pour les fiches qui n'en avaient qu'en anglais.
+- Ajout d'un webtoon : recherche par titre qui remplit la fiche depuis MangaUpdates et MangaDex.
+- Page « Sites de lecture » (administrateur) : changer le domaine d'un site corrige tous ses liens.
+- Fiche : sources suivies affichées et modifiables.
+
+### Modifié
+
+- API : `descriptionFr`, `descriptionEn`, `mangaupdatesId` et `mangadexId` remplacent `description`. La liste du catalogue ne contient plus les résumés. Les anciens exports restent importables.
+
+### Supprimé
+
+- Colonne `webtoons.link`, inutilisée depuis la 0.4.0.
+
+### Ajouté
+
 - Page « Mon compte » : informations, changement de mot de passe, déconnexion des autres appareils, thème, export et suppression du compte.
 - Page « Confidentialité », publique, liée en bas de chaque page.
 - Journal des connexions, avec une adresse IP tronquée et sans identifiant saisi.

@@ -10,7 +10,6 @@ function makeItem(id: string, title: string): TrashedWebtoon {
     id,
     title,
     author: 'Auteur',
-    description: null,
     coverUrl: null,
     chaptersTotal: null,
     publicationStatus: 'ongoing',

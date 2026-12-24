@@ -17,7 +17,6 @@ function makeWebtoon(overrides: Partial<Webtoon> = {}): Webtoon {
     id: 'webtoon-1',
     title: 'Tower of God',
     author: 'SIU',
-    description: null,
     coverUrl: null,
     chaptersTotal: 50,
     publicationStatus: 'ongoing',

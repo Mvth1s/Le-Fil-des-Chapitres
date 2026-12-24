@@ -12,7 +12,6 @@ function makeWebtoon(n: number, createdAt = '2026-01-01T00:00:00.000Z'): Webtoon
     id: `webtoon-${String(n)}`,
     title: `Titre ${String(n)}`,
     author: 'Auteur',
-    description: null,
     coverUrl: null,
     chaptersTotal: 13,
     publicationStatus: 'ongoing',

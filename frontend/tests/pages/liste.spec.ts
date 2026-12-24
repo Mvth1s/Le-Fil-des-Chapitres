@@ -25,7 +25,6 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
       id: `webtoon-${String(n)}`,
       title: `Titre ${String(n)}`,
       author: 'Auteur',
-      description: null,
       coverUrl: null,
       chaptersTotal: 13,
       publicationStatus: 'ongoing',

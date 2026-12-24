@@ -44,7 +44,7 @@ type Entry = {
 const WEBTOONS: {
   title: string
   author: string
-  description: string
+  descriptionFr: string
   chaptersTotal: number | null
   publicationStatus: PublicationStatus
   releaseDay?: number
@@ -55,7 +55,7 @@ const WEBTOONS: {
   {
     title: 'Solo Leveling',
     author: 'Chugong',
-    description:
+    descriptionFr:
       "Dans un monde ou des chasseurs combattent des monstres surgis de portails, Sung Jin-Woo est le plus faible d'entre eux. Jusqu'a ce qu'un mysterieux systeme ne lui permette de devenir plus fort a chaque combat.",
     chaptersTotal: 200,
     publicationStatus: 'finished',
@@ -72,7 +72,7 @@ const WEBTOONS: {
   {
     title: 'Tower of God',
     author: 'SIU',
-    description:
+    descriptionFr:
       'Vingt-cinquieme Bam gravit une tour mysterieuse pour retrouver son amie Rachel, chaque etage abritant ses propres epreuves et dangers.',
     chaptersTotal: null,
     publicationStatus: 'ongoing',
@@ -84,7 +84,7 @@ const WEBTOONS: {
   {
     title: 'The Beginning After the End',
     author: 'TurtleMe',
-    description:
+    descriptionFr:
       'Un roi tout-puissant renait dans un monde de magie avec les souvenirs de sa vie precedente, decide a ne pas repeter les memes erreurs.',
     chaptersTotal: 220,
     publicationStatus: 'ongoing',
@@ -94,7 +94,7 @@ const WEBTOONS: {
   {
     title: 'Lookism',
     author: 'Park Tae-jun',
-    description:
+    descriptionFr:
       'Harcele pour son physique, Park Hyung-Suk se reveille un jour avec un second corps, grand et athletique, et decouvre deux vies radicalement differentes.',
     chaptersTotal: 520,
     publicationStatus: 'ongoing',
@@ -110,7 +110,7 @@ const WEBTOONS: {
   {
     title: 'True Beauty',
     author: 'Yaongyi',
-    description:
+    descriptionFr:
       'Grace au maquillage, Ju-Kyung cache un complexe qui la ronge depuis toujours. Mais garder ce secret devient de plus en plus difficile.',
     chaptersTotal: 190,
     publicationStatus: 'finished',
@@ -120,7 +120,7 @@ const WEBTOONS: {
   {
     title: 'Sweet Home',
     author: 'Kim Carnby',
-    description:
+    descriptionFr:
       'Reclus dans son appartement, Cha Hyun-Soo voit les habitants de la ville se transformer en monstres et doit survivre avec ses voisins.',
     chaptersTotal: 141,
     publicationStatus: 'finished',
@@ -137,7 +137,7 @@ const WEBTOONS: {
   {
     title: 'Le Cartographe des Lunes',
     author: 'Selenwen',
-    description:
+    descriptionFr:
       "Une jeune cartographe embarque sur un vaisseau-archive pour dessiner les lunes oubliees d'un empire stellaire en ruine.",
     chaptersTotal: 96,
     publicationStatus: 'hiatus',
@@ -147,7 +147,7 @@ const WEBTOONS: {
   {
     title: 'Garbage Time',
     author: '2sung',
-    description:
+    descriptionFr:
       "L'equipe de basket du lycee Jisang, la plus faible de la ligue, tente de se reconstruire autour d'un nouvel entraineur.",
     chaptersTotal: 75,
     publicationStatus: 'ongoing',
@@ -165,7 +165,7 @@ const WEBTOONS: {
   {
     title: 'La Brodeuse du Palais',
     author: 'Fildor',
-    description:
+    descriptionFr:
       'A la cour de Joseon, une brodeuse decouvre des messages codes caches dans les robes de la reine.',
     chaptersTotal: 120,
     publicationStatus: 'finished',
@@ -175,7 +175,7 @@ const WEBTOONS: {
   {
     title: 'Omniscient Reader',
     author: 'singNsong',
-    description:
+    descriptionFr:
       "Le seul lecteur d'un roman web interminable voit son histoire devenir realite et connait la fin du monde a l'avance.",
     chaptersTotal: 250,
     publicationStatus: 'ongoing',
@@ -185,7 +185,7 @@ const WEBTOONS: {
   {
     title: 'Les Matins de la Rue Cerise',
     author: 'Cerisaie',
-    description:
+    descriptionFr:
       'Chaque matin, une boulangerie de quartier voit passer les memes habitues et leurs petites histoires.',
     chaptersTotal: 60,
     publicationStatus: 'finished',

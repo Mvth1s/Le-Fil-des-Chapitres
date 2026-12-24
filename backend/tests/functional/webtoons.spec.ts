@@ -119,7 +119,7 @@ test.group('Webtoons API - protocoles des URL', () => {
     const webtoon = await Webtoon.create({
       title: 'Test champs effaces PUT',
       author: 'Test',
-      description: 'Texte',
+      descriptionFr: 'Texte',
       coverUrl: 'https://example.com/c.jpg',
       chaptersTotal: 12,
       artist: 'Dessin',
@@ -127,7 +127,7 @@ test.group('Webtoons API - protocoles des URL', () => {
       releaseStart: '2020',
     })
     const cleared = {
-      description: null,
+      descriptionFr: null,
       coverUrl: null,
       chaptersTotal: null,
       artist: null,

@@ -5,6 +5,8 @@ import { LINK_LANGUAGES } from '#models/webtoon_link'
 import { HTTP_URL } from '#validators/url_options'
 
 export const MAX_LINKS = 10
+// Memes 10 000 caracteres que IMPORT_MAX_TEXT, qui ne peut pas etre importe ici (cycle).
+const MAX_TEXT = 10_000
 
 /** "AAAA", "AAAA-MM" ou "AAAA-MM-JJ" : la precision connue, pas plus. */
 const partialDate = vine.createRule((value, _options, field) => {
@@ -32,6 +34,15 @@ export const webtoonDetailsRules = (maxChapters: number) => {
   const chapter = () =>
     vine.number().withoutDecimals().min(1).max(maxChapters).nullable().optional()
   return {
+    descriptionFr: vine.string().trim().maxLength(MAX_TEXT).nullable().optional(),
+    descriptionEn: vine.string().trim().maxLength(MAX_TEXT).nullable().optional(),
+    mangaupdatesId: vine
+      .string()
+      .trim()
+      .regex(/^[0-9a-z]{1,12}$/)
+      .nullable()
+      .optional(),
+    mangadexId: vine.string().trim().uuid().nullable().optional(),
     artist: vine.string().trim().maxLength(255).nullable().optional(),
     originCountry: vine.enum(ORIGIN_COUNTRIES).nullable().optional(),
     releaseStart: vine.string().trim().use(partialDate()).nullable().optional(),

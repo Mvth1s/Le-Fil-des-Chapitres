@@ -8,6 +8,7 @@ import type { LinkLanguage } from '#models/webtoon_link'
 import { MAX_LINKS } from '#validators/webtoon_details_rules'
 import type { PublicationStatus } from '#models/webtoon'
 import { TAG_COLORS, TAGS_PER_USER_LIMIT, type TagColor } from '#models/tag'
+import { splitDescription } from '#services/webtoon_description'
 import { normalizeTitle } from '#services/title_normalizer'
 import { isLocalCoverUrl } from '#services/cover_storage'
 import type { importDataValidator } from '#validators/import_data'
@@ -604,12 +605,16 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
     const { entry } = planned
     if (planned.newWebtoon) {
       const { webtoon } = entry
+      const legacy = splitDescription(webtoon.description)
       webtoonRows.push({
         id: planned.newWebtoon.id,
         title: webtoon.title,
         normalized_title: normalizeTitle(webtoon.title),
         author: webtoon.author,
-        description: webtoon.description ?? null,
+        description_fr: webtoon.descriptionFr ?? legacy.descriptionFr,
+        description_en: webtoon.descriptionEn ?? legacy.descriptionEn,
+        mangaupdates_id: webtoon.mangaupdatesId ?? legacy.mangaupdatesId,
+        mangadex_id: webtoon.mangadexId ?? legacy.mangadexId,
         // Chemin local ignore (voir planImport) : seule une URL externe est gardee.
         cover_url: isLocalCoverUrl(webtoon.coverUrl) ? null : (webtoon.coverUrl ?? null),
         chapters_total: webtoon.chaptersTotal ?? null,

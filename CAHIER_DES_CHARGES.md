@@ -468,7 +468,9 @@ Le projet repose sur une séparation claire entre :
 | `id` | UUID | PK, NOT NULL | Identifiant unique |
 | `title` | VARCHAR(255) | NOT NULL, UNIQUE | Titre du webtoon |
 | `author` | VARCHAR(255) | NOT NULL | Nom de l'auteur |
-| `description` | TEXT | NULLABLE | Synopsis ou description |
+| `description_fr`, `description_en` | TEXT | NULLABLE | Résumé par langue ; la fiche affiche le français s'il existe |
+| `mangaupdates_id`, `mangadex_id` | VARCHAR | NULLABLE | Sources suivies par le relevé de nuit, identifiant tiré de leur adresse |
+| `description` | TEXT | NULLABLE | Ancienne description unique, inutilisée depuis la 0.9.0, gardée pour un retour arrière |
 | `cover_url` | VARCHAR(500) | NULLABLE | URL `https` externe, ou chemin d'une couverture envoyée (`/api/covers/<uuid>.webp`) |
 | `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres ; pour une série non terminée, chapitres parus connus (mis à jour à la main, informatif, dépassable par la progression) ou NULL |
 | `artist` | VARCHAR(255) | NULLABLE | Artiste, quand il est connu |
@@ -476,7 +478,6 @@ Le projet repose sur une séparation claire entre :
 | `release_start`, `release_end` | VARCHAR(10) | NULLABLE | Premier et dernier chapitre : `AAAA`, `AAAA-MM` ou `AAAA-MM-JJ` selon la précision connue |
 | `latest_chapter_fr`, `latest_chapter_en` | INTEGER | NULLABLE | Dernier chapitre connu par langue. La progression du lecteur reste unique |
 | `synced_at` | TIMESTAMP | NULLABLE | Dernier passage de `webtoons:sync`, jamais renvoyé |
-| `link` | VARCHAR(500) | NULLABLE | Ancien lien unique, repris dans `webtoon_links`, inutilisé depuis la 0.4.0 |
 | `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre (anti-doublon), remplie par le modèle |
 | `publication_status` | ENUM | NOT NULL, défaut `ongoing` | `ongoing` / `hiatus` / `finished` / `cancelled` : état de la série chez l'éditeur |
 | `release_day` | SMALLINT | NULLABLE, CHECK 0 à 6 | Jour de parution habituel, 0 = lundi ... 6 = dimanche |
@@ -828,6 +829,10 @@ Règles de contrat de l'authentification :
 |---|---|---|
 | `GET` | `/api/webtoons` | Liste tous les webtoons du catalogue |
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
+| `GET` | `/api/catalogue-lookup?title=` | Chercher un titre sur MangaUpdates, 8 résultats au plus ; 40 recherches par quart d'heure et par compte |
+| `GET` | `/api/catalogue-lookup/:sourceId` | Champs du formulaire d'ajout, complétés par MangaDex ; `502` si un site ne répond pas |
+| `GET` | `/api/reading-sites` | Admin : domaines des liens de lecture et nombre de liens |
+| `PUT` | `/api/reading-sites` | Admin : remplacer un domaine (`from`, `to`) dans tous les liens, `200` `{ updated }` |
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |
 | `PUT` | `/api/webtoons/:id` | Modifier un webtoon. Admin |

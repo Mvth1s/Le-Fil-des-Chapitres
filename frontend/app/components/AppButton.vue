@@ -11,6 +11,8 @@ const props = withDefaults(
     size?: Size
     type?: 'button' | 'submit' | 'reset'
     disabled?: boolean
+    // Formulaire soumis par un bouton place en dehors (actions d'une modale).
+    form?: string
     // Lien avec l'apparence d'un bouton (jamais un <button> dans un <a>,
     // HTML invalide) : `to` = route interne (NuxtLink), `href` = lien externe
     // ouvert dans un nouvel onglet.
@@ -25,6 +27,7 @@ const props = withDefaults(
     size: 'md',
     type: 'button',
     disabled: false,
+    form: undefined,
     to: undefined,
     href: undefined,
     download: false,
@@ -36,7 +39,7 @@ const tagAttrs = computed(() => {
   if (props.to) return { to: props.to }
   if (props.href && props.download) return { href: props.href, download: '' }
   if (props.href) return { href: props.href, target: '_blank', rel: 'noopener noreferrer' }
-  return { type: props.type, disabled: props.disabled }
+  return { type: props.type, disabled: props.disabled, form: props.form }
 })
 </script>
 

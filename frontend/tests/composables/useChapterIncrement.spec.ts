@@ -25,7 +25,6 @@ function makeEntry(id: string, chaptersRead = 12): UserWebtoon {
       id: `webtoon-${id}`,
       title: 'Titre',
       author: 'Auteur',
-      description: null,
       coverUrl: null,
       chaptersTotal: 13,
       publicationStatus: 'ongoing',

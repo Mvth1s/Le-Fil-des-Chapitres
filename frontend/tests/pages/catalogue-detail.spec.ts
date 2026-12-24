@@ -11,7 +11,6 @@ const WEBTOON: Webtoon = {
   id: 'webtoon-1',
   title: 'Solo Leveling',
   author: 'Chugong',
-  description: null,
   coverUrl: null,
   chaptersTotal: 10,
   publicationStatus: 'ongoing',
