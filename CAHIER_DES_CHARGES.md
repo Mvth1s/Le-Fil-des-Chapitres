@@ -28,10 +28,10 @@
 |---|---|
 | **Nom** | Le Fil des Chapitres |
 | **Type** | Application web full-stack |
-| **Version actuelle** | 0.1.1 (en développement) |
+| **Version actuelle** | Voir `CHANGELOG.md` |
 | **Licence** | MIT |
 | **Auteur** | Mvth1s |
-| **Dépôt** | GitHub (privé / public) |
+| **Dépôt** | [GitHub](https://github.com/Mvth1s/Le-Fil-des-Chapitres) (public) |
 
 ### En une phrase
 
@@ -64,14 +64,14 @@ L'objectif est de créer un outil **sur-mesure**, auto-hébergeable, centré uni
 
 ### Objectifs secondaires
 
-- 🔄 Préparer l'architecture pour un éventuel **passage en multi-utilisateurs**
-- 🔄 Offrir des **statistiques de lecture** (nombre de chapitres lus, genres favoris, etc.)
-- 🔄 Permettre l'**import/export** de sa liste de lecture
+- ✅ Accueillir **plusieurs utilisateurs**, chacun avec sa liste
+- ✅ Offrir des **statistiques de lecture** (nombre de chapitres lus, genres favoris, etc.)
+- ✅ Permettre l'**import/export** de sa liste de lecture
 
 ### Ce que le projet n'est PAS
 
 - ❌ Ce n'est pas un lecteur de webtoons (il n'affiche pas les pages des chapitres)
-- ❌ Ce n'est pas un agrégateur de flux (il ne récupère pas automatiquement les nouveaux chapitres)
+- ❌ Ce n'est pas un agrégateur de chapitres : il relève chaque nuit le **numéro** du dernier chapitre connu (MangaUpdates, MangaDex, flux RSS de WEBTOON), jamais les pages
 - ❌ Ce n'est pas un réseau social (pas de partage, pas de commentaires publics)
 
 ---
@@ -111,8 +111,8 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 | Fonctionnalité | Raison |
 |---|---|
-| Authentification multi-utilisateurs | Complexité non nécessaire pour un usage solo |
-| Notifications de nouveaux chapitres | Nécessite un scraping externe |
+| Authentification multi-utilisateurs | Hors MVP. Ajoutée en Phase 3 (section 6.7) |
+| Notifications de nouveaux chapitres | Hors MVP. Ajouté en 0.12.0, sans scraping : message Discord après le relevé de nuit |
 | Import automatique depuis Webtoon/Tapas | Dépend d'API tierces instables |
 | Application mobile native | Hors périmètre |
 
@@ -135,9 +135,11 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Auteur (obligatoire)
 - Genres (optionnel, sélection multiple parmi une liste prédéfinie + possibilité d'en créer)
 - Nombre total de chapitres (optionnel, modifiable ultérieurement)
-- Lien de lecture (optionnel)
+- Liens de lecture (optionnel, 10 au plus, chacun avec sa langue)
 - Image de couverture (optionnel) : URL `https` externe, ou fichier envoyé depuis l'appareil (JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus), converti en WebP
-- Description / Synopsis (optionnel)
+- Résumé en français et en anglais (optionnel)
+- Artiste, pays d'origine, dates de publication, dernier chapitre en français et en anglais (optionnel)
+- Recherche du titre sur MangaUpdates pour préremplir le formulaire
 - Statut de publication (par défaut `En cours de parution`), jour et fréquence de parution (optionnels)
 
 **Règles métier :**
@@ -180,7 +182,8 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Vue grille (cartes visuelles avec couverture)
 - Vue liste (tableau compact)
 - Tri par : titre (A-Z), date d'ajout, nombre de chapitres
-- Filtres par : genre, statut de lecture, auteur
+- Filtres par : genre, thème, public, pays, statut de lecture, auteur
+- Carte : drapeau du pays d'origine et, avec un compte, bouton « Lire » (lien français d'abord)
 
 ---
 
@@ -257,6 +260,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Date d'ajout (récent / ancien)
 - Note (croissant / décroissant)
 - Progression (% de chapitres lus)
+- Chapitres à lire (les plus gros retards d'abord, lectures en cours ou en pause)
 
 ---
 
@@ -310,6 +314,14 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Hors ligne : une navigation affiche une page « Pas de connexion » quand l'appareil se sait hors ligne (sinon, page d'erreur du navigateur) ; une progression (+1) est refusée avec le message « Pas de connexion : la progression n'a pas été enregistrée. » et la valeur affichée ne change pas. Aucune écriture n'est mise en attente
 - Sans session (étape 24), l'application installée s'ouvre sur la page de connexion, puis revient sur « Ma liste » (ou la liste filtrée du raccourci) une fois connecté
 
+#### US-20 - Choisir la langue du site
+
+> En tant que visiteur, je veux lire le site en français ou en anglais.
+
+**Fonctionnalités :**
+- Choix par drapeau dans l'en-tête, mémorisé dans un cookie ; à la première visite, langue du navigateur (français, sinon anglais)
+- Interface, genres, dates et messages d'erreur traduits
+
 ### 6.7 Comptes (Phase 3)
 
 #### US-15 - M'inscrire
@@ -329,7 +341,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 **Fonctionnalités :**
 - Connexion par pseudo ou adresse e-mail (sans tenir compte de la casse) et mot de passe ; en cas d'échec, toujours le même message « Identifiants invalides », que le compte existe ou non
-- La session dure 14 jours sans activité (expiration glissante), y compris dans l'application installée
+- La session dure 14 jours sans activité (expiration glissante), 90 jours au plus, y compris dans l'application installée
 - Le catalogue et ses fiches se lisent sans compte, sans le lien de lecture ni aucune action ; l'accueil renvoie alors vers le catalogue
 - Toute autre page demande une session : sans session, redirection vers la connexion puis retour sur la page demandée (chemin interne uniquement)
 - Pseudo et bouton « Se déconnecter » dans l'en-tête ; après déconnexion, plus aucune donnée n'est accessible
@@ -539,8 +551,9 @@ Le projet repose sur une séparation claire entre :
 | `id` | UUID | PK, NOT NULL | Identifiant unique |
 | `name` | VARCHAR(100) | NOT NULL, UNIQUE | Nom du genre (ex : "Romance") |
 | `slug` | VARCHAR(100) | NOT NULL, UNIQUE | Version URL du nom (ex : "romance") |
+| `kind` | ENUM | NOT NULL | `genre` / `public` / `theme` |
 
-**Genres prédéfinis :** Action, Romance, Fantasy, Horreur, Comédie, Drame, Thriller, Science-Fiction, Tranche de vie, Isekai, Sports, Mystère, Historique, Surnaturel
+**Référentiel (70) :** 23 genres (Action, Romance, Fantasy...), 6 publics (Ecchi, Josei, Mature, Seinen, Shojo, Shonen) et 41 thèmes (Murim, Régression, Donjons...). Liste complète : `backend/database/seeders/genre_seeder.ts`.
 
 ---
 
@@ -780,14 +793,17 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 |---|---|---|
 | `/` | Accueil / Dashboard | Vue d'ensemble : statistiques rapides, derniers webtoons ajoutés, en cours de lecture |
 | `/catalogue` | Catalogue global | Liste de tous les webtoons du catalogue avec recherche et filtres |
-| `/catalogue/ajouter` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
+| `/catalogue/new` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
 | `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : bloc « Ma liste » (ajout, puis modification sur place), liens de lecture, infos, genres, historique de lecture si le titre est dans la liste, webtoons similaires |
-| `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant. Administrateur seulement (étape 25), sinon retour à la fiche |
+| `/catalogue/:id/edit` | Modifier un webtoon | Formulaire de modification d'un webtoon existant. Administrateur seulement (étape 25), sinon retour à la fiche |
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag). Onglet de statut lu et écrit dans `?statut=` (`reading`, `completed`, `on_hold`, `plan_to_read`, `dropped` ; absent ou inconnu = « Tous »), cible du raccourci « Reprendre ma lecture » |
 | `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue). Administrateur seulement (étape 25), sinon retour au catalogue |
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
+| `/catalogue/sites` | Sites de lecture | Domaines des liens et changement de domaine en une fois. Administrateur seulement |
+| `/compte` | Mon compte | Mot de passe, sessions des autres appareils, suppression du compte |
+| `/confidentialite` | Confidentialité | Données collectées, durées et hébergeurs. Publique |
 | `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
 | `/inscription` | Inscription | Demande de compte, ou inscription directe avec `?token=` (invitation). Publique |
 | `/demandes` | Demandes d'inscription | Accepter ou refuser les comptes en attente. Administrateur seulement |
@@ -1053,7 +1069,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - [x] Historique de lecture (dates de chaque progression)
 - [x] Statistiques d'activité (calendrier de lecture, séries de jours)
 - [x] Titres alternatifs et détection des doublons
-- [x] Rythme de parution et indicateur "nouveau chapitre probable" (saisie manuelle, sans scraping)
+- [x] Rythme de parution et indicateur "nouveau chapitre probable" (sans scraping)
 - [x] Système de tags personnalisés en plus des genres
 - [x] Corbeille : suppression douce des webtoons, restauration pendant 30 jours
 - [x] Import / Export de la liste (format CSV ou JSON)
@@ -1091,6 +1107,6 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 | **MVP** | Minimum Viable Product — version minimale d'un produit qui contient uniquement les fonctionnalités essentielles |
 | **CRUD** | Create, Read, Update, Delete — les quatre opérations de base sur des données |
 | **UUID** | Identifiant unique universel, format standard pour les clés primaires en base de données |
-| **Bcrypt** | Algorithme de hachage sécurisé utilisé pour stocker les mots de passe de manière irréversible |
+| **Scrypt** | Algorithme de hachage sécurisé utilisé pour stocker les mots de passe de manière irréversible |
 | **Debounce** | Technique qui limite la fréquence d'exécution d'une fonction (ex : attendre que l'utilisateur ait fini de taper avant de lancer une recherche) |
 | **WCAG** | Web Content Accessibility Guidelines — recommandations internationales pour l'accessibilité web |

@@ -6,6 +6,10 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Modifié
+
+- Documentation : README, cahier des charges, `CLAUDE.md` et `docs/SECURITE.md` remis au niveau du site (inscription ouverte, deux langues, relevé de nuit, fin du Basic Auth, adresses des pages). Aucun changement dans l'application.
+
 ## [0.12.0] - 2026-12-24
 
 ### Ajouté
