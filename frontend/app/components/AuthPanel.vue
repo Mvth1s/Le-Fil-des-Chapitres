@@ -1,10 +1,13 @@
 <script setup lang="ts">
 // Cadre commun des pages de connexion, d'inscription et de reinitialisation
 // (roadmap etape 24) : carte etroite centree, titre en Dancing Script.
-defineProps<{
+const props = defineProps<{
   title: string
   subtitle?: string
 }>()
+
+// Titre de l'onglet (gabarit dans app.vue).
+useHead({ title: () => props.title })
 </script>
 
 <template>

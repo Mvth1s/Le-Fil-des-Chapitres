@@ -71,7 +71,6 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'fr' },
-      title: 'Le Fil des Chapitres',
       // Catalogue public mais non reference (voir aussi public/robots.txt), tant
       // que le site n'a pas son propre domaine (choix de Mvth1s, 24/12/2026).
       meta: [{ name: 'robots', content: 'noindex, nofollow' }],

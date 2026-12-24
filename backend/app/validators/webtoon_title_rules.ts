@@ -34,6 +34,24 @@ export async function isNormalizedTitleTaken(
   return !!(await main.first()) || !!(await alternative.first())
 }
 
+/** Meme comparaison, avec les webtoons en corbeille. */
+export async function isTitleInTrash(db: Database, title: string): Promise<boolean> {
+  const normalized = normalizeTitle(title)
+  if (normalized === '') return false
+  const row = await db
+    .from('webtoons')
+    .leftJoin('webtoon_titles', 'webtoon_titles.webtoon_id', 'webtoons.id')
+    .whereNotNull('webtoons.deleted_at')
+    .where((query) =>
+      query
+        .where('webtoons.normalized_title', normalized)
+        .orWhere('webtoon_titles.normalized_title', normalized)
+    )
+    .select('webtoons.id')
+    .first()
+  return !!row
+}
+
 /**
  * Champ alternativeTitles commun a la creation et a la mise a jour.
  * Chaque titre est refuse (422, champ alternativeTitles.<i>.title) s'il

@@ -7,7 +7,11 @@ test.group('uniqueViolationErrors', () => {
       uniqueViolationErrors({ code: '23505', constraint: 'webtoons_title_active_unique' }),
       {
         errors: [
-          { message: 'The title has already been taken', rule: 'database.unique', field: 'title' },
+          {
+            message: 'Ce titre est déjà dans le catalogue.',
+            rule: 'database.unique',
+            field: 'title',
+          },
         ],
       }
     )

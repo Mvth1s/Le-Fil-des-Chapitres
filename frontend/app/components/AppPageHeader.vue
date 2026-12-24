@@ -1,5 +1,5 @@
 <script setup lang="ts">
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string
     eyebrow?: string
@@ -10,6 +10,9 @@ withDefaults(
     subtitle: '',
   }
 )
+
+// Titre de l'onglet (gabarit dans app.vue).
+useHead({ title: () => props.title })
 </script>
 
 <template>

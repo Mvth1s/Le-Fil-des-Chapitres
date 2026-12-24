@@ -42,7 +42,8 @@ import type { importDataValidator } from '#validators/import_data'
 |
 | Entree deja dans la liste (conflit) : la progression la plus avancee
 | gagne (chaptersRead le plus grand ; statut, note, commentaire et dates
-| suivent l'entree gagnante ; a egalite, l'existant est garde). Les tags
+| suivent l'entree gagnante, sauf une valeur vide du fichier, qui n'efface
+| rien ; a egalite, l'existant est garde). Les tags
 | s'ajoutent (union), jamais retires.
 |
 | Regles metier :
@@ -465,7 +466,7 @@ export async function planImport(
     }
 
     // 3b. Entree deja dans la liste : la progression la plus avancee gagne.
-    const imported = progressOf(entry)
+    const imported = keepFilledFields(existing, progressOf(entry))
     const importWins = imported.chaptersRead > existing.chaptersRead
     if (!sameProgress(imported, existing)) {
       report.conflicts.push({
@@ -951,6 +952,22 @@ function progressOf(entry: ImportedEntry): Progress {
     comment: entry.comment ?? null,
     startedAt: entry.startedAt ?? null,
     finishedAt: entry.finishedAt ?? null,
+  }
+}
+
+/**
+ * Note, commentaire ou date vide dans le fichier : la valeur en place est
+ * gardee, un import n'efface rien sans le dire (issue #122). La date de fin
+ * n'est gardee que si l'entree importee est toujours terminee.
+ */
+function keepFilledFields(existing: Progress, imported: Progress): Progress {
+  return {
+    ...imported,
+    rating: imported.rating ?? existing.rating,
+    comment: imported.comment ?? existing.comment,
+    startedAt: imported.startedAt ?? existing.startedAt,
+    finishedAt:
+      imported.finishedAt ?? (imported.status === 'completed' ? existing.finishedAt : null),
   }
 }
 

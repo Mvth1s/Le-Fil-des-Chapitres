@@ -1,5 +1,7 @@
 import vine from '@vinejs/vine'
 import { USER_WEBTOON_STATUSES } from '#models/user_webtoon'
+import { IMPORT_MAX_CHAPTERS, IMPORT_MAX_TEXT } from '#validators/import_data'
+import { readingDateSchema } from '#validators/reading_date_rule'
 import { ratingSchema } from '#validators/rating_rule'
 import { tagIdsSchema } from '#validators/tag_ids_rule'
 
@@ -14,11 +16,11 @@ import { tagIdsSchema } from '#validators/tag_ids_rule'
 export const updateUserWebtoonValidator = vine.compile(
   vine.object({
     status: vine.enum(USER_WEBTOON_STATUSES).optional(),
-    chaptersRead: vine.number().withoutDecimals().min(0).optional(),
+    chaptersRead: vine.number().withoutDecimals().min(0).max(IMPORT_MAX_CHAPTERS).optional(),
     rating: ratingSchema().nullable().optional(),
-    comment: vine.string().trim().nullable().optional(),
-    startedAt: vine.date().nullable().optional(),
-    finishedAt: vine.date().nullable().optional(),
+    comment: vine.string().trim().maxLength(IMPORT_MAX_TEXT).nullable().optional(),
+    startedAt: readingDateSchema().nullable().optional(),
+    finishedAt: readingDateSchema().nullable().optional(),
     tagIds: tagIdsSchema(),
   })
 )

@@ -1,4 +1,5 @@
 import vine, { SimpleMessagesProvider } from '@vinejs/vine'
+import { FRENCH_MESSAGES } from '#validators/french_messages'
 import { TOKEN_MAX_LENGTH } from '#services/auth_tokens'
 
 /*
@@ -48,6 +49,7 @@ export function newPasswordSchema() {
 
 // Messages en francais, affiches tels quels sous le champ par le frontend.
 export const accountMessages = new SimpleMessagesProvider({
+  ...FRENCH_MESSAGES,
   'token.required': 'Ce lien est incomplet.',
   'token.minLength': 'Ce lien est incomplet.',
   'token.maxLength': 'Ce lien est invalide.',

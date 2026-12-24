@@ -6,6 +6,25 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
+### Ajouté
+
+- Titre d'onglet propre à chaque page.
+
+### Modifié
+
+- Message Discord du relevé : total du catalogue, fiches lues, modifiées, sans changement et en erreur, durée, puis le détail des nouveaux chapitres et des erreurs.
+- Messages de validation en français.
+
+### Corrigé
+
+- Lecture commencée ou terminée après minuit : la date est celle de Paris, plus celle de la veille.
+- Une date de lecture dans le futur est refusée à la saisie, comme à l'import.
+- Import : un commentaire, une note ou une date vide dans le fichier n'efface plus la valeur en place.
+- Un membre ne peut plus recréer un titre qui est dans la corbeille, ce qui bloquait sa restauration.
+- Textes et nombres trop grands : erreur claire au lieu d'une erreur 500.
+
 ## [0.6.1] - 2026-12-24
 
 ### Ajouté
@@ -232,7 +251,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.4.0...v0.5.0

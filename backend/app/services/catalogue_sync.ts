@@ -312,7 +312,7 @@ async function readSources(row: Row, get: FetchJson) {
 }
 
 /** Derniers episodes WEBTOON. Un flux en panne n'empeche pas de lire le reste. */
-async function readWebtoon(row: Row, get: FetchJson, log: (line: string) => void) {
+async function readWebtoon(row: Row, get: FetchJson, onError: (message: string) => void) {
   const latest: Record<string, number | null> = { fr: null, en: null }
   for (const url of row.webtoon_urls) {
     const match = url.match(WEBTOON)
@@ -324,7 +324,7 @@ async function readWebtoon(row: Row, get: FetchJson, log: (line: string) => void
       )
       latest[language] = highest([latest[language], latestFromWebtoonRss(String(xml))])
     } catch (error) {
-      log(`${row.title} : flux WEBTOON illisible (${errorMessage(error)})`)
+      onError(`flux WEBTOON illisible (${errorMessage(error)})`)
     }
   }
   return latest
@@ -346,11 +346,19 @@ function mergeDetails(sources: SourceDetails[]): SourceDetails {
   }
 }
 
+/** Dernier chapitre avant et apres le passage, null s'il n'a pas bouge. */
+export type ChapterChange = { from: number | null; to: number } | null
+
 export interface SyncReport {
+  /** Fiches du catalogue, corbeille exclue, suivies ou non. */
+  total: number
   checked: number
   completed: number
   newChapters: number
   failed: number
+  changes: { title: string; completed: boolean; fr: ChapterChange; en: ChapterChange }[]
+  /** Fiches en echec, et flux WEBTOON illisibles d'une fiche lue quand meme. */
+  errors: { title: string; message: string }[]
 }
 
 const WEBTOON_LINKS = `SELECT url FROM webtoon_links
@@ -392,18 +400,35 @@ export async function syncCatalogue(options: {
     .select(db.raw(`ARRAY(${WEBTOON_LINKS} ORDER BY position) AS webtoon_urls`))
     .select('latest_chapter_fr', 'latest_chapter_en', 'synced_at')
 
-  const report: SyncReport = { checked: 0, completed: 0, newChapters: 0, failed: 0 }
+  const [{ count }] = await db.from('webtoons').whereNull('deleted_at').count('* as count')
+  const report: SyncReport = {
+    total: Number(count),
+    checked: 0,
+    completed: 0,
+    newChapters: 0,
+    failed: 0,
+    changes: [],
+    errors: [],
+  }
+  const addError = (row: Row, message: string) => {
+    report.errors.push({ title: row.title, message })
+    log(`${row.title} : ${message}`)
+  }
   for (const row of rows) {
     try {
       const sources = await readSources(row, politeGet)
-      const webtoon = await readWebtoon(row, politeGet, log)
+      const webtoon = await readWebtoon(row, politeGet, (message) => addError(row, message))
       const fr = highest([sources.fr, webtoon.fr])
       const en = highest([sources.en, webtoon.en])
       const { details } = sources
       const first = row.synced_at === null && details !== null
-      const isNewer = (found: number | null, known: number | null) =>
-        found !== null && found > (known ?? 0)
-      const newer = isNewer(fr, row.latest_chapter_fr) || isNewer(en, row.latest_chapter_en)
+      const change = (known: number | null, found: number | null): ChapterChange =>
+        found !== null && found > (known ?? 0) ? { from: known, to: found } : null
+      const changes = {
+        fr: change(row.latest_chapter_fr, fr),
+        en: change(row.latest_chapter_en, en),
+      }
+      const newer = changes.fr !== null || changes.en !== null
 
       if (!dryRun)
         await save(row.id, { details: first ? details : null, synced: details !== null, fr, en })
@@ -411,12 +436,13 @@ export async function syncCatalogue(options: {
       if (first) report.completed++
       if (newer) report.newChapters++
       if (first || newer) {
+        report.changes.push({ title: row.title, completed: first, ...changes })
         log(`${row.title} : FR ${fr ?? '-'}, EN ${en ?? '-'}${first ? ', fiche completee' : ''}`)
       }
     } catch (error) {
       // Une fiche en echec n'arrete pas les autres : reprise au passage suivant.
       report.failed++
-      log(`${row.title} : echec (${errorMessage(error)})`)
+      addError(row, `echec (${errorMessage(error)})`)
     }
   }
   return report
