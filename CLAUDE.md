@@ -181,10 +181,14 @@ PUT    /api/user/password
 DELETE /api/user/sessions
 DELETE /api/user/account
 POST   /api/auth/reset-password    (public)
+GET    /api/signup-requests
+POST   /api/signup-requests/:id/approve
+DELETE /api/signup-requests/:id
 
 GET    /api/webtoons               (public, sans link ni résumé)
 GET    /api/webtoons/check-duplicate
 GET    /api/webtoons/:id           (public, sans link)
+GET    /api/webtoons/:id/similar   (public, sans link)
 POST   /api/webtoons
 PUT    /api/webtoons/:id
 DELETE /api/webtoons/:id
@@ -224,7 +228,7 @@ GET    /api/stats/activity
 
 Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
 `POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
-`DELETE /api/trash/:id`, `/api/reading-sites`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+`DELETE /api/trash/:id`, `/api/reading-sites`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
 pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.
