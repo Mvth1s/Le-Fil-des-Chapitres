@@ -14,7 +14,7 @@ Double objectif : outil réellement utilisé au quotidien, et support d'apprenti
 
 **Auteur unique :** Mvth1s (développeur junior). Utilisateurs : Mvth1s et, depuis la Phase 3,
 un cercle restreint, chaque inscription étant validée par l'administrateur.
-Licence MIT. Version courante : 0.1.3.
+Licence MIT. Version courante : voir `CHANGELOG.md`.
 
 ---
 
@@ -61,7 +61,7 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    et jamais utilisé pour filtrer une lecture du catalogue.
 2. **Backend avant frontend.** Aucune page Nuxt n'est écrite tant que les endpoints de l'étape
    correspondante ne répondent pas correctement en test manuel (Postman / Insomnia / Thunder Client).
-3. **Authentification par session, multi-utilisateurs en cours.** Depuis l'étape 24 :
+3. **Authentification par session, multi-utilisateurs.** Depuis l'étape 24 :
    session par cookie `HttpOnly` (`@adonisjs/session`, store base de données, table
    `sessions` ; `@adonisjs/auth`, guard `web`), pas de JWT. Toute route `/api/**` exige une
    session (middleware nommé `auth`, `401` JSON), sauf `POST /api/auth/login`, `/register`
@@ -85,8 +85,8 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    **Protection de l'instance publique, en plus de la session :** le navigateur ne parle
    qu'au frontend ; les requêtes `/api/**` passent par un proxy Nitro qui ajoute un en-tête
    `X-Api-Key` exigé par le backend en production, transmet le seul cookie de session et
-   relaie les `Set-Cookie` sans `Domain` ; le frontend entier est derrière une HTTP Basic
-   Auth (identifiants en variables d'environnement, retrait prévu à l'étape 28).
+   relaie les `Set-Cookie` sans `Domain`. Plus de HTTP Basic Auth depuis la 0.3.0 : le site
+   est public, sans référencement (`noindex`).
 4. **TypeScript partout.** Pas de fichier `.js` dans `frontend/` ni `backend/`.
    **Exception unique :** `frontend/public/sw.js`, le service worker (étape 23). Le
    navigateur le télécharge et l'exécute tel quel à l'URL fixe `/sw.js`, hors du bundle
@@ -100,13 +100,13 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 
 ## 5. Schéma de base de données
 
-Douze tables, clés primaires en UUID (PK composite pour les jonctions, identifiant aléatoire
+Treize tables, clés primaires en UUID (PK composite pour les jonctions, identifiant aléatoire
 texte pour `sessions`), colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
-| `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). `role` (`user` ou `admin`, NOT NULL, défaut `user`, CHECK `users_role_check`, étape 25). |
-| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. Informations (nullables) : `description_fr` et `description_en`, `mangaupdates_id` et `mangadex_id` (sources du relevé), `artist`, `origin_country` (liste fermée), `release_start` et `release_end` (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`), `latest_chapter_fr` et `latest_chapter_en` (la progression, elle, reste unique), `synced_at` (interne, `webtoons:sync`). `link` : ancienne colonne, inutilisée, à supprimer après la 0.4.0. |
+| `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). `role` (`user` ou `admin`, NOT NULL, défaut `user`, CHECK `users_role_check`, étape 25). `pending_since` (nullable) : demande d'inscription en attente ; `signup_note` (200 car., nullable). |
+| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. Informations (nullables) : `description_fr` et `description_en`, `mangaupdates_id` et `mangadex_id` (sources du relevé), `artist`, `origin_country` (liste fermée), `release_start` et `release_end` (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`), `latest_chapter_fr` et `latest_chapter_en` (la progression, elle, reste unique), `synced_at` (interne, `webtoons:sync`). `description` : ancienne colonne, inutilisée depuis la 0.9.0, à supprimer. |
 | `webtoon_links` | Liens de lecture | `url`, `language` (`fr`, `en`, `ko`, `ja`, `zh`, `other`), `position` (0 = principal). FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `url`). Jamais renvoyés sans session. |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | Référentiel inséré par seeder. `kind` : `genre`, `public` ou `theme`. `name` et `slug` UNIQUE. |
@@ -181,10 +181,14 @@ PUT    /api/user/password
 DELETE /api/user/sessions
 DELETE /api/user/account
 POST   /api/auth/reset-password    (public)
+GET    /api/signup-requests
+POST   /api/signup-requests/:id/approve
+DELETE /api/signup-requests/:id
 
 GET    /api/webtoons               (public, sans link ni résumé)
 GET    /api/webtoons/check-duplicate
 GET    /api/webtoons/:id           (public, sans link)
+GET    /api/webtoons/:id/similar   (public, sans link)
 POST   /api/webtoons
 PUT    /api/webtoons/:id
 DELETE /api/webtoons/:id
@@ -224,7 +228,7 @@ GET    /api/stats/activity
 
 Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
 `POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
-`DELETE /api/trash/:id`, `/api/reading-sites`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+`DELETE /api/trash/:id`, `/api/reading-sites`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
 pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.
@@ -327,6 +331,7 @@ node ace db:seed                                   # dev : affiche le mot de pas
 node ace user:invite [--email=...] [--base-url=...] [--json]     # lien /inscription?token=...
 node ace user:reset-password <email|pseudo> [--base-url=...]      # lien /reinitialisation?token=...
 node ace user:role <pseudo> <admin|user>                          # refuse de retrograder le dernier admin
+node ace webtoons:sync [--dry-run]                                # releve du catalogue (chaque nuit en production)
 node ace make:controller Webtoons
 node ace make:validator webtoon
 node ace make:model Webtoon -m
