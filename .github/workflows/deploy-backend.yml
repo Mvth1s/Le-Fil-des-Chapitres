@@ -144,6 +144,23 @@ jobs:
             || { echo "::error::ALWAYSDATA_API_TOKEN contient des caracteres inattendus"; exit 1; }
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
+      - name: Check alwaysdata API access
+        # Simple lecture du site, avant tout envoi et toute migration : un
+        # jeton expire ou revoque arrete le deploiement ici, au lieu
+        # d'echouer au redemarrage une fois la base migree (#114). Ne prouve
+        # pas le droit de redemarrer. Meme authentification que "Restart
+        # site" ; la reponse (configuration du site) n'est pas affichee.
+        if: steps.check.outputs.ready == 'true'
+        env:
+          API_TOKEN: ${{ secrets.ALWAYSDATA_API_TOKEN }}
+          ACCOUNT: ${{ secrets.ALWAYSDATA_ACCOUNT }}
+          SITE_ID: ${{ secrets.ALWAYSDATA_SITE_ID }}
+        run: |
+          printf 'user = "%s account=%s:"\n' "$API_TOKEN" "$ACCOUNT" \
+            | curl -fsS --max-time 30 --retry 2 -o /dev/null --basic -K - \
+              "https://api.alwaysdata.com/v1/site/${SITE_ID}/" \
+            || { echo "::error::API alwaysdata inaccessible (voir l'erreur curl) : rien n'a ete deploye. En cas de 401, renouveler ALWAYSDATA_API_TOKEN."; exit 1; }
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.check.outputs.ready == 'true'
         with:
