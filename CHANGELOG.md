@@ -6,6 +6,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Ajouté
 
 - Documentation : `docs/INCIDENT.md`, procédure à suivre quand un hébergeur est piraté ou qu'un secret a fuité.
@@ -176,7 +178,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.0...v0.1.1
