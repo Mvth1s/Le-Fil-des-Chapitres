@@ -5,10 +5,9 @@
 |
 | - En-tete fourni par le backend : garde tel quel, "public" reecrit en
 |   "private". Le backend marque les couvertures "public" (cache d'un an,
-|   immutable) ; derriere la Basic Auth et la session, "public" autoriserait
-|   un cache partage (le CDN de Vercel suit Cache-Control faute de
-|   CDN-Cache-Control) a stocker l'image et a la resservir sans
-|   identifiants. "private" garde le cache du navigateur seul. L'export
+|   immutable) ; "public" autoriserait un cache partage (le CDN de Vercel
+|   suit Cache-Control faute de CDN-Cache-Control) a garder une image
+|   supprimee. "private" garde le cache du navigateur seul. L'export
 |   (no-store) passe inchange.
 | - Pas d'en-tete : "no-store" par defaut (roadmap etape 24, revue). Les
 |   reponses /api portent des donnees de compte : ni le navigateur, ni un

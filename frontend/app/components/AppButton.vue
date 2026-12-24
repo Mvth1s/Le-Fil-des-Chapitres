@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
 import { NuxtLink } from '#components'
 
 type Variant = 'primary' | 'secondary' | 'outline' | 'ghost'
@@ -13,7 +14,7 @@ const props = withDefaults(
     // Lien avec l'apparence d'un bouton (jamais un <button> dans un <a>,
     // HTML invalide) : `to` = route interne (NuxtLink), `href` = lien externe
     // ouvert dans un nouvel onglet.
-    to?: string
+    to?: RouteLocationRaw
     href?: string
     // Avec href : lien de telechargement du meme site (export de donnees,
     // roadmap etape 20), ouvert sur place et non dans un nouvel onglet.

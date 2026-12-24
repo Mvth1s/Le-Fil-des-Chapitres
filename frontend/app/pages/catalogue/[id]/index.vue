@@ -20,7 +20,10 @@ const {
   key: `webtoon-${webtoonId}`,
 })
 
-const { isAdmin } = useAuth()
+const { user, isAdmin } = useAuth()
+// Visiteur sans session : fiche en lecture seule. Le backend ne renvoie pas le
+// lien de lecture.
+const signedOut = computed(() => user.value === null)
 const deleting = ref(false)
 const confirmOpen = ref(false)
 const toast = useToast()
@@ -58,7 +61,10 @@ const {
   pending: listPending,
   error: listError,
   refresh: refreshList,
-} = await useFetch<UserWebtoon[]>(`${apiBase}/user/list`, { key: 'user-list' })
+} = await useFetch<UserWebtoon[]>(`${apiBase}/user/list`, {
+  key: 'user-list',
+  immediate: !signedOut.value,
+})
 
 const listEntry = computed(() =>
   listEntries.value?.find((entry) => entry.webtoonId === webtoonId)
@@ -203,7 +209,20 @@ async function handleAddToList() {
 
         <section class="my-list" aria-labelledby="my-list-title">
           <h2 id="my-list-title" class="my-list__title">Ma liste</h2>
-          <p v-if="listPending && !listEntries" class="text-secondary" role="status">
+          <template v-if="signedOut">
+            <p class="my-list__visitor">
+              Connecte-toi pour ouvrir le lien de lecture et suivre ta progression.
+            </p>
+            <AppButton
+              :to="loginLocation(route.fullPath)"
+              variant="outline"
+              size="sm"
+              class="my-list__login"
+            >
+              Se connecter
+            </AppButton>
+          </template>
+          <p v-else-if="listPending && !listEntries" class="text-secondary" role="status">
             Chargement...
           </p>
           <div v-else-if="listError" class="error-box" role="alert">
@@ -367,6 +386,14 @@ async function handleAddToList() {
 .my-list__title {
   margin: 0;
   font-size: var(--fs-h3);
+}
+
+.my-list__visitor {
+  margin: 0;
+}
+
+.my-list__login {
+  align-self: flex-start;
 }
 
 .my-list__entry {

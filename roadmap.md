@@ -787,9 +787,9 @@ Terminé quand :
 **Dépend de :** Étape 26
 
 Contenu :
-- Limitation de débit sur la connexion, l'inscription et la réinitialisation (prérequis
-  avant d'ouvrir l'instance à d'autres personnes, voir l'étape 24)
-- Blocage temporaire après plusieurs échecs de connexion
+- [x] Limitation de débit sur la connexion, l'inscription et la réinitialisation, blocage
+  temporaire après plusieurs échecs (fait en avance, 24/12/2026)
+- [x] Écritures venant d'un autre site refusées par le proxy (#121)
 - Expiration des sessions, invalidation à la déconnexion et au changement de mot de passe
   (la réinitialisation par lien supprime déjà les sessions du compte depuis l'étape 24)
 - Protection CSRF si sessions par cookie
@@ -809,7 +809,9 @@ Terminé quand :
 **Dépend de :** Étape 27
 
 Contenu :
-- Retrait du Basic Auth global, maintien de `X-Api-Key` entre proxy et backend
+- [x] Retrait du Basic Auth global, maintien de `X-Api-Key` entre proxy et backend, et
+  catalogue lisible sans compte, sans les liens de lecture (fait en avance, 24/12/2026)
+- Référencement : à activer seulement avec un hébergement et un domaine propres
 - Migrations de production rejouées par `deploy-backend.yml`, sauvegarde manuelle de la
   base juste avant (export de l'étape 20 et dump SQL)
 - Variables d'environnement des nouveaux secrets (sessions, e-mail) sur chaque plateforme

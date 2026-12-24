@@ -5,8 +5,7 @@
  * donc jamais le serveur.
  *
  * Choix volontaires :
- * - en-tetes du client relayes par LISTE BLANCHE : jamais Authorization (Basic
- *   Auth du navigateur) ni Host ne partent vers le backend. Cookie : seul le
+ * - en-tetes du client relayes par LISTE BLANCHE : jamais Authorization ni Host ne partent vers le backend. Cookie : seul le
  *   cookie de session (server/utils/session-cookie.ts, roadmap etape 24) est transmis, les
  *   autres cookies de l'origine du frontend restent sur le frontend ;
  * - Set-Cookie du backend relaye au navigateur (connexion, deconnexion,
@@ -62,6 +61,11 @@ export default defineEventHandler(async (event) => {
     return { message: 'Bad gateway' }
   }
 
+  if (isCrossSiteWrite(event.method, getRequestHeader(event, 'sec-fetch-site'))) {
+    setResponseStatus(event, 403)
+    return { message: 'Forbidden' }
+  }
+
   // event.path = chemin brut + query, ex. "/api/webtoons/42?x=1".
   const [rawPath = '', query] = event.path.replace(/^\/api\/?/, '').split(/\?(.*)/s, 2)
 
@@ -86,6 +90,11 @@ export default defineEventHandler(async (event) => {
   const cookie = sessionCookieHeader(getRequestHeader(event, 'cookie'))
   if (cookie) headers.cookie = cookie
   if (apiKey) headers['x-api-key'] = apiKey
+  // Adresse du visiteur, pour la limitation des essais de connexion du
+  // backend. X-Forwarded-For n'est lu que sur Vercel, qui l'ecrase lui-meme :
+  // ailleurs, le visiteur pourrait y ecrire ce qu'il veut.
+  const clientIp = getRequestIP(event, { xForwardedFor: !!process.env.VERCEL })
+  if (clientIp) headers['x-client-ip'] = clientIp
 
   // content-length d'abord (rejet sans lire le corps), puis taille reelle lue
   // (corps chunked ou en-tete mensonger).

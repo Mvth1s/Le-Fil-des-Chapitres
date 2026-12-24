@@ -12,7 +12,7 @@ test.afterEach(async ({ page }) => {
 })
 
 test('+1 depuis le catalogue, vue grille et vue liste', async ({ page }) => {
-  // Mise en place par l'API (meme origine, Basic Auth du contexte) : seul le
+  // Mise en place par l'API (meme origine) : seul le
   // catalogue est teste ici, pas les formulaires.
   const created = await page.request.post('/api/webtoons', {
     // Serie terminee : seule une serie terminee borne le +1 au total (etape 17).

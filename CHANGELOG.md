@@ -6,6 +6,19 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Catalogue et fiches lisibles sans compte, en lecture seule. Le lien de lecture n'est renvoyé qu'aux comptes connectés. Sans session, l'accueil mène au catalogue et l'en-tête propose « Se connecter ».
+
+### Modifié
+
+- **Basic Auth retirée** : plus de fenêtre d'identifiants avant le site. Les variables `NUXT_BASIC_AUTH_*` ne servent plus.
+
+### Sécurité
+
+- Essais de connexion, d'inscription et de réinitialisation limités par adresse, `429` pendant 15 minutes (`@adonisjs/limiter` 3.1.0, nouvelle dépendance).
+- Le proxy refuse les écritures envoyées par un autre site (#121).
+
 ## [0.2.0] - 2026-12-24
 
 ### Ajouté

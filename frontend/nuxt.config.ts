@@ -29,10 +29,6 @@ export default defineNuxtConfig({
     // Cle X-Api-Key ajoutee par le proxy (NUXT_API_KEY), exigee par le backend
     // quand son API_KEY est defini.
     apiKey: '',
-    // Identifiants de la Basic Auth (server/middleware/basic-auth.ts) ;
-    // vides = protection desactivee (dev local uniquement).
-    basicAuthUser: '',
-    basicAuthPassword: '',
   },
   // En-tetes de securite en production seulement : en dev, la CSP casserait
   // le HMR de Vite (websocket, scripts injectes).
@@ -76,7 +72,8 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'fr' },
       title: 'Le Fil des Chapitres',
-      // Instance privee : ne pas indexer (voir aussi public/robots.txt).
+      // Catalogue public mais non reference (voir aussi public/robots.txt), tant
+      // que le site n'a pas son propre domaine (choix de Mvth1s, 24/12/2026).
       meta: [{ name: 'robots', content: 'noindex, nofollow' }],
       // Theme (roadmap etape 22) : script bloquant, place en tete du head
       // (tagPriority critical), qui pose data-theme et la meta theme-color
@@ -107,12 +104,9 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/png', href: '/favicon.png' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
         // Manifeste de l'application installable (roadmap etape 23).
-        // use-credentials : precaution, sans effet aujourd'hui. Les fichiers
-        // de public/ sont servis avant la Basic Auth (handler statique de
-        // Nitro en local, CDN sur Vercel) : le manifeste se charge sans
-        // identifiants. Si ce fichier devenait protege (Deployment Protection
-        // de Vercel, par exemple), le navigateur, qui le charge par defaut en
-        // requete anonyme, recevrait une 401 sans cet attribut.
+        // use-credentials : precaution si ce fichier devenait protege
+        // (Deployment Protection de Vercel, par exemple). Le navigateur le
+        // charge par defaut en requete anonyme et recevrait alors une 401.
         { rel: 'manifest', href: '/manifest.webmanifest', crossorigin: 'use-credentials' },
       ],
     },

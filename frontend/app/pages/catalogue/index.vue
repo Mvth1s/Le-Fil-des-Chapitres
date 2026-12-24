@@ -15,6 +15,9 @@ import {
 } from '~/utils/catalogue'
 
 const apiBase = useApiBase()
+// Visiteur sans session : catalogue en lecture seule, ni liste ni ajout.
+const { user, isAdmin } = useAuth()
+const signedOut = computed(() => user.value === null)
 // Les deux appels sont lances en parallele (Promise.all) plutot qu'en serie.
 const [
   { data: webtoons, pending, error, refresh },
@@ -30,7 +33,10 @@ const [
     // mismatch").
     key: 'webtoons-list',
   }),
-  useFetch<UserWebtoon[]>(`${apiBase}/user/list`, { key: 'user-list' }),
+  useFetch<UserWebtoon[]>(`${apiBase}/user/list`, {
+    key: 'user-list',
+    immediate: !signedOut.value,
+  }),
 ])
 const statusByWebtoonId = computed(
   () => new Map((entries.value ?? []).map((entry) => [entry.webtoonId, entry.status]))
@@ -47,8 +53,6 @@ const tableRows = computed(() =>
   results.value.map((webtoon) => ({ webtoon, entry: entryByWebtoonId.value.get(webtoon.id) }))
 )
 const { increment, pendingIds } = useChapterIncrement(entries)
-// Lien vers la corbeille : administrateur seulement (roadmap etape 25).
-const { isAdmin } = useAuth()
 function handleIncrement(webtoonId: string) {
   const entry = entryByWebtoonId.value.get(webtoonId)
   if (entry) void increment(entry)
@@ -167,9 +171,13 @@ function setView(next: 'grid' | 'list') {
     <AppPageHeader
       eyebrow="La bibliothèque"
       title="Catalogue global"
-      subtitle="Tous les webtoons référencés, qu'ils soient dans ta liste ou non. Cherche par titre ou auteur, filtre par genre ou par statut."
+      :subtitle="
+        signedOut
+          ? 'Tous les webtoons référencés. Cherche par titre ou auteur, filtre par genre.'
+          : 'Tous les webtoons référencés, qu\'ils soient dans ta liste ou non. Cherche par titre ou auteur, filtre par genre ou par statut.'
+      "
     >
-      <template #actions>
+      <template v-if="!signedOut" #actions>
         <!-- Corbeille (roadmap etape 19) : webtoons supprimes, restaurables 30 jours.
              Reservee a l'administrateur (etape 25). -->
         <AppButton v-if="isAdmin" to="/catalogue/corbeille" variant="ghost" size="sm">
@@ -188,8 +196,10 @@ function setView(next: 'grid' | 'list') {
 
     <div v-else-if="webtoons?.length === 0" class="empty">
       <h2>Le catalogue est vide</h2>
-      <p>Ajoute un premier webtoon pour commencer à construire ta bibliothèque.</p>
-      <AppButton to="/catalogue/new" variant="outline" size="sm">Ajouter un webtoon</AppButton>
+      <template v-if="!signedOut">
+        <p>Ajoute un premier webtoon pour commencer à construire ta bibliothèque.</p>
+        <AppButton to="/catalogue/new" variant="outline" size="sm">Ajouter un webtoon</AppButton>
+      </template>
     </div>
 
     <template v-else>
@@ -236,6 +246,7 @@ function setView(next: 'grid' | 'list') {
 
         <div class="filters__selects">
           <AppSelect
+            v-if="!signedOut"
             v-model="status"
             label="Statut dans ma liste"
             :options="statusOptions"
@@ -312,7 +323,7 @@ function setView(next: 'grid' | 'list') {
               <th scope="col">Auteur</th>
               <th scope="col">Chapitres</th>
               <th scope="col">Genres</th>
-              <th scope="col">Statut</th>
+              <th v-if="!signedOut" scope="col">Statut</th>
             </tr>
           </thead>
           <tbody>
@@ -353,7 +364,7 @@ function setView(next: 'grid' | 'list') {
                   />
                 </span>
               </td>
-              <td>
+              <td v-if="!signedOut">
                 <AppStatusChip
                   v-if="statusByWebtoonId.get(webtoon.id)"
                   :status="statusByWebtoonId.get(webtoon.id)!"

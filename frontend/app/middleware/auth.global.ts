@@ -1,6 +1,7 @@
 /**
- * Toute page exige une session, sauf les pages d'authentification
- * (roadmap etape 24). Sans session : /connexion?redirect=<page demandee>,
+ * Toute page exige une session, sauf les pages d'authentification (roadmap
+ * etape 24) et le catalogue en lecture (isPublicPage). L'accueil est personnel :
+ * un visiteur arrive sur le catalogue. Sans session : /connexion?redirect=<page demandee>,
  * la cible etant validee par safeRedirect (chemin interne uniquement).
  *
  * Au rendu serveur, la redirection part en 302 avant tout rendu : la page
@@ -20,5 +21,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
     if (user.value && to.path === LOGIN_PATH) return navigateTo(safeRedirect(to.query.redirect))
     return
   }
-  if (user.value === null) return navigateTo(loginLocation(to.fullPath))
+  if (user.value !== null || isPublicPage(to.path)) return
+  return navigateTo(to.path === '/' ? '/catalogue' : loginLocation(to.fullPath))
 })

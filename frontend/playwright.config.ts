@@ -10,8 +10,6 @@ import { defineConfig, devices } from '@playwright/test'
  *
  * Variables (toutes facultatives) :
  * - E2E_BASE_URL : URL du frontend (par defaut http://localhost:3000)
- * - E2E_BASIC_AUTH_USER / E2E_BASIC_AUTH_PASSWORD : identifiants Basic Auth
- *   quand le frontend tourne en mode build (obligatoires dans ce cas).
  * - E2E_BACKEND_DIR : dossier du backend ou lancer `node ace user:invite`
  *   (par defaut ../backend). Les variables du backend (DB_*, APP_KEY...)
  *   doivent etre dans l'environnement, comme pour le backend lui-meme.
@@ -25,9 +23,6 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export const STORAGE_STATE = 'e2e/.auth/user.json'
 
-const user = process.env.E2E_BASIC_AUTH_USER
-const password = process.env.E2E_BASIC_AUTH_PASSWORD
-
 export default defineConfig({
   testDir: './e2e',
   // Une seule base partagee : les tests s'executent l'un apres l'autre.
@@ -39,7 +34,6 @@ export default defineConfig({
   reporter: 'list',
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000',
-    httpCredentials: user && password ? { username: user, password } : undefined,
     locale: 'fr-FR',
     // Traces et captures servent au debogage local (test-results/). En CI,
     // elles ne sont pas conservees : la sortie "list" et les logs suffisent.

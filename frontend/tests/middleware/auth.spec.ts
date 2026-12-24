@@ -81,6 +81,26 @@ describe('middleware auth.global', () => {
     expect(navigateToMock).not.toHaveBeenCalled()
   })
 
+  it('sans session : catalogue et fiches accessibles, accueil vers le catalogue', async () => {
+    useState('auth-user').value = null
+
+    for (const path of ['/catalogue', '/catalogue/42']) {
+      expect(await run(route(path))).toBeUndefined()
+    }
+    expect(navigateToMock).not.toHaveBeenCalled()
+
+    await run(route('/'))
+    expect(navigateToMock).toHaveBeenLastCalledWith('/catalogue')
+
+    for (const path of ['/catalogue/new', '/catalogue/corbeille', '/catalogue/42/edit', '/liste']) {
+      await run(route(path))
+      expect(navigateToMock).toHaveBeenLastCalledWith({
+        path: '/connexion',
+        query: { redirect: path },
+      })
+    }
+  })
+
   it('les pages d authentification restent accessibles sans session', async () => {
     useState('auth-user').value = null
 

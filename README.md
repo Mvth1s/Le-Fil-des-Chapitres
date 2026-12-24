@@ -139,7 +139,6 @@ cp .env.example .env
 |---|---|---|
 | `NUXT_API_UPSTREAM` | URL du backend jointe par le proxy `/api/**` | `http://localhost:3333/api` (en Docker : `http://backend:3333/api`) |
 | `NUXT_API_KEY` | Valeur de l'en-tête `X-Api-Key`, identique à `API_KEY` du backend | vide en développement |
-| `NUXT_BASIC_AUTH_USER`, `NUXT_BASIC_AUTH_PASSWORD` | Basic Auth devant le frontend | vides en développement (désactivée) |
 
 En production, ces quatre variables sont obligatoires (voir `docs/DEPLOIEMENT.md`).
 
@@ -164,7 +163,6 @@ Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule foi
 | Variable | Rôle | Par défaut |
 |---|---|---|
 | `E2E_BASE_URL` | URL du frontend | `http://localhost:3000` |
-| `E2E_BASIC_AUTH_USER`, `E2E_BASIC_AUTH_PASSWORD` | Identifiants si la Basic Auth est active | aucun |
 | `E2E_INVITE_COMMAND` | Commande qui crée l'invitation du compte E2E (projet `setup`) | `node ace user:invite --json` dans `../backend`, avec les variables du backend dans l'environnement ; avec Docker : `docker compose exec -T backend node ace user:invite --json` |
 | `E2E_ACE_COMMAND` | Début de commande pour les autres appels `node ace` des E2E (rôle admin du compte principal, étape 25) | `node ace` dans `../backend` ; avec Docker : `docker compose exec -T backend node ace` |
 
@@ -175,7 +173,7 @@ admin par `node ace user:role` (étape 25) ; le test d'isolation crée en plus u
 non admin.
 
 Ne jamais pointer `E2E_BASE_URL` vers la production. En CI, le job `e2e` monte la stack
-complète en conditions de production (build Nuxt, Basic Auth, `X-Api-Key`).
+complète en conditions de production (build Nuxt, `X-Api-Key`).
 
 ---
 

@@ -82,6 +82,17 @@ describe('page /connexion', () => {
     expect(navigateToMock).toHaveBeenCalledWith('/')
   })
 
+  it('trop d essais (429) : le delai donne par le serveur est affiche', async () => {
+    const message = 'Trop de tentatives. Réessaie dans 15 minutes.'
+    fetchMock.mockRejectedValue(httpError(429, { message }))
+    const wrapper = await mountSuspended(ConnexionPage, { route: '/connexion' })
+    await input(wrapper, 'Pseudo ou adresse e-mail').setValue('lectrice')
+    await input(wrapper, 'Mot de passe').setValue('mauvais')
+    await submit(wrapper)
+
+    expect(wrapper.get('[role="alert"]').text()).toBe(message)
+  })
+
   it('echec : message generique annonce, mot de passe vide, focus sur le premier champ', async () => {
     fetchMock.mockRejectedValue(httpError(400, { message: 'Identifiants invalides' }))
     const wrapper = await mountSuspended(ConnexionPage, {

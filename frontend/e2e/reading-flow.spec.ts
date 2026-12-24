@@ -6,7 +6,7 @@ import { gotoHydrated, deleteWebtoonForever } from './helpers'
 const title = `E2E ${String(Date.now())}`
 let createdId: string | null = null
 
-// Nettoyage par l'API (le contexte porte deja les identifiants Basic Auth) :
+// Nettoyage par l'API (le contexte porte deja les cookies de session) :
 // le test met le webtoon en corbeille depuis la fiche, la suppression
 // definitive est faite ici (corbeille, roadmap etape 19), y compris si le
 // test echoue avant.

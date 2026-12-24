@@ -25,8 +25,8 @@
  *
  * Navigations : le service worker ne repond QUE si self.navigator.onLine
  * vaut false, avec la page hors ligne. Sinon il ne repond pas du tout et le
- * navigateur traite la navigation lui-meme : l'invite native de la Basic Auth
- * (401) fonctionne donc exactement comme sans service worker. Cas perdu :
+ * navigateur traite la navigation lui-meme, comme sans service worker. Cas
+ * perdu :
  * onLine vaut true alors que le reseau est coupe (Wi-Fi sans Internet,
  * coupure non detectee) ; le navigateur affiche alors sa propre page
  * d'erreur au lieu de offline.html.
