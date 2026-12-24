@@ -4,6 +4,8 @@ import type { Infer } from '@vinejs/vine/types'
 import db from '@adonisjs/lucid/services/db'
 import type { QueryClientContract, TransactionClientContract } from '@adonisjs/lucid/types/database'
 import type { UserWebtoonStatus } from '#models/user_webtoon'
+import type { LinkLanguage } from '#models/webtoon_link'
+import { MAX_LINKS } from '#validators/webtoon_details_rules'
 import type { PublicationStatus } from '#models/webtoon'
 import { TAG_COLORS, TAGS_PER_USER_LIMIT, type TagColor } from '#models/tag'
 import { normalizeTitle } from '#services/title_normalizer'
@@ -34,7 +36,9 @@ import type { importDataValidator } from '#validators/import_data'
 |   plus restaurer (409), et masquerait l'entree existante du compte ;
 | - sinon le webtoon est cree dans le catalogue (genres connus par slug,
 |   inconnus ignores et signales), avec created_by = le compte qui importe.
-| Un webtoon existant n'est jamais modifie par l'import (catalogue partage).
+| Un webtoon existant n'est jamais modifie par l'import (catalogue partage),
+| a une exception pres : l'administrateur peut lui AJOUTER des liens de
+| lecture (links absents de la fiche), a la suite des liens en place.
 |
 | Entree deja dans la liste (conflit) : la progression la plus avancee
 | gagne (chaptersRead le plus grand ; statut, note, commentaire et dates
@@ -196,11 +200,21 @@ type PlannedEntry =
       tagKeysToAdd: string[]
     }
 
+// type et non interface : insertChunked attend un Record<string, unknown>.
+type LinkRow = {
+  id: string
+  webtoon_id: string
+  url: string
+  language: LinkLanguage
+  position: number
+}
+
 interface Plan {
   report: ImportReport
   entries: PlannedEntry[]
   tags: PlannedTag[]
   restoreIds: string[]
+  linkRows: LinkRow[]
 }
 
 /**
@@ -235,6 +249,40 @@ export async function planImport(
       id: row.id,
     })
   }
+
+  // Liens deja en place, pour n'ajouter que les nouveaux (admin seulement).
+  const linkRows: LinkRow[] = []
+  const linksByWebtoon = new Map<string, { urls: Set<string>; next: number }>()
+  if (importer.canRestore && payload.entries.some((entry) => entry.webtoon.links?.length)) {
+    const rows: { webtoon_id: string; url: string; position: number }[] = await client
+      .from('webtoon_links')
+      .select('webtoon_id', 'url', 'position')
+    for (const row of rows) {
+      const known = linksByWebtoon.get(row.webtoon_id) ?? { urls: new Set(), next: 0 }
+      known.urls.add(row.url)
+      known.next = Math.max(known.next, row.position + 1)
+      linksByWebtoon.set(row.webtoon_id, known)
+    }
+  }
+  /** Prevoit les liens manquants d'un webtoon existant, renvoie leur nombre. */
+  const planLinks = (webtoonId: string, links: { url: string; language: LinkLanguage }[]) => {
+    if (!importer.canRestore) return 0
+    const known = linksByWebtoon.get(webtoonId) ?? { urls: new Set<string>(), next: 0 }
+    const missing = links
+      .filter((link) => !known.urls.has(link.url))
+      .slice(0, Math.max(0, MAX_LINKS - known.urls.size))
+    missing.forEach((link, offset) =>
+      linkRows.push({
+        id: randomUUID(),
+        webtoon_id: webtoonId,
+        url: link.url,
+        language: link.language,
+        position: known.next + offset,
+      })
+    )
+    return missing.length
+  }
+
   const existingTagCount = tags.size
   // Tags du fichier : ceux de premier niveau d'abord (ils portent la
   // couleur), puis ceux des entrees. Le premier nom rencontre gagne.
@@ -365,6 +413,19 @@ export async function planImport(
     const entryTagKeys = [...new Set((entry.tags ?? []).map(tagKey))]
     const item: ImportItem = { index, title, webtoon: resolution, warnings }
 
+    // Appele une fois l'entree acceptee : une entree en erreur n'ajoute rien.
+    const addLinks = () => {
+      const count = target ? planLinks(target.id, entry.webtoon.links ?? []) : 0
+      if (count > 0) {
+        warnings.push(
+          count > 1
+            ? `${count} liens de lecture ajoutés à la fiche.`
+            : 'Lien de lecture ajouté à la fiche.'
+        )
+      }
+      return count
+    }
+
     if (!existing) {
       // 3a. Nouvelle entree.
       const exceeded = exceedsTotal(entry.chaptersRead, bounds)
@@ -389,6 +450,7 @@ export async function planImport(
         newWebtoon = { id: randomUUID(), genreIds }
       }
       if (resolution === 'restore' && target) restoreIds.add(target.id)
+      addLinks()
 
       plannedEntries.push({
         kind: 'create',
@@ -431,6 +493,7 @@ export async function planImport(
     // "unchanged" silencieux, meme si la progression ne bouge pas.
     const restored = resolution === 'restore'
     if (restored && target) restoreIds.add(target.id)
+    const linksAdded = addLinks()
 
     if (importWins || tagKeysToAdd.length > 0 || restored) {
       plannedEntries.push({
@@ -441,6 +504,9 @@ export async function planImport(
         progressChanged: importWins,
         tagKeysToAdd,
       })
+      report.toUpdate.push(item)
+    } else if (linksAdded > 0) {
+      // Seule la fiche change : l'entree et sa date de progression non.
       report.toUpdate.push(item)
     } else {
       report.unchanged.push(item)
@@ -457,7 +523,13 @@ export async function planImport(
     webtoonsToRestore: restoreIds.size,
     tagsToCreate: report.tagsToCreate.length,
   }
-  return { report, entries: plannedEntries, tags: [...tags.values()], restoreIds: [...restoreIds] }
+  return {
+    report,
+    entries: plannedEntries,
+    tags: [...tags.values()],
+    restoreIds: [...restoreIds],
+    linkRows,
+  }
 }
 
 /** Apercu : aucun verrou, aucune ecriture. */
@@ -521,7 +593,7 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
   const webtoonRows = []
   const genreRows = []
   const titleRows = []
-  const linkRows: Record<string, unknown>[] = []
+  const linkRows = [...plan.linkRows]
   const entryRows = []
   const logRows = []
   const entryTagRows = []
