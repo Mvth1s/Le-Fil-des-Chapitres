@@ -19,6 +19,7 @@ import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken, isTitleInTrash } from '#validators/webtoon_title_rules'
 import { canManageCatalogue } from '#services/catalogue_permissions'
+import { hasValidSession } from '#services/user_session'
 import { getCurrentUser } from '#services/current_user'
 
 export default class WebtoonsController {
@@ -27,8 +28,9 @@ export default class WebtoonsController {
    * pas charges, donc jamais renvoyes : ils menent vers des sites tiers
    * (choix de Mvth1s, 24/12/2026).
    */
-  async index({ auth, response }: HttpContext) {
-    const signedIn = await auth.check()
+  async index(ctx: HttpContext) {
+    const { response } = ctx
+    const signedIn = await hasValidSession(ctx)
     const webtoons = await Webtoon.query()
       .apply((scopes) => scopes.active())
       .preload('genres', orderGenres)
@@ -38,8 +40,9 @@ export default class WebtoonsController {
     return response.ok(webtoons)
   }
 
-  async show({ auth, params, response }: HttpContext) {
-    const signedIn = await auth.check()
+  async show(ctx: HttpContext) {
+    const { params, response } = ctx
+    const signedIn = await hasValidSession(ctx)
     const webtoon = await Webtoon.query()
       .apply((scopes) => scopes.active())
       .where('id', params.id)

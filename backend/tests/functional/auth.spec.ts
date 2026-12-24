@@ -110,6 +110,7 @@ test.group('Auth - inscription sur invitation', (group) => {
       username: 'nouvelle.lectrice',
       email: 'lectrice@example.com',
       role: 'user',
+      createdAt: response.body().createdAt,
     })
     assert.notEqual(user.password, PASSWORD)
     assert.isTrue(await hash.verify(user.password, PASSWORD))
@@ -304,7 +305,7 @@ test.group('Auth - inscription sur invitation', (group) => {
     }
     const ok = await client
       .post('/api/auth/register')
-      .json(registration(token, { username: 'a'.repeat(30), password: 'b'.repeat(128) }))
+      .json(registration(token, { username: 'a'.repeat(30), password: 'abcdefgh'.repeat(16) }))
     ok.assertStatus(201)
   })
 })
@@ -328,6 +329,7 @@ test.group('Auth - connexion, deconnexion, me', (group) => {
       username: 'Lectrice',
       email: 'lectrice@example.com',
       role: 'user',
+      createdAt: response.body().createdAt,
     })
     response.assertSession(SESSION_KEY, user.id)
   })
@@ -412,6 +414,7 @@ test.group('Auth - connexion, deconnexion, me', (group) => {
       username: 'lectrice',
       email: 'lectrice@example.com',
       role: 'user',
+      createdAt: response.body().createdAt,
     })
   })
 

@@ -802,7 +802,10 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 | `POST` | `/api/auth/register` | Inscription sur invitation (`token`, `username`, `email`, `password`), `201` avec le compte, session ouverte. Publique |
 | `POST` | `/api/auth/login` | Connexion (`identifier` : pseudo ou e-mail, `password`), `200` avec le compte, session ouverte. Publique |
 | `POST` | `/api/auth/logout` | Déconnexion, `204` (ligne de session supprimée) |
-| `GET` | `/api/auth/me` | Compte de la session, `200` `{ id, username, email, role }` |
+| `GET` | `/api/auth/me` | Compte de la session, `200` `{ id, username, email, role, createdAt }` |
+| `PUT` | `/api/user/password` | Changer de mot de passe (`currentPassword`, `password`), `204` ; ferme les autres sessions |
+| `DELETE` | `/api/user/sessions` | Fermer les sessions des autres appareils, `200` `{ closed }` |
+| `DELETE` | `/api/user/account` | Supprimer son compte (`currentPassword`), `204` ; `409` pour un administrateur |
 | `POST` | `/api/auth/reset-password` | Nouveau mot de passe (`token`, `password`), `204`. Publique |
 
 Règles de contrat de l'authentification :
@@ -1030,18 +1033,18 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 
 > Détail étape par étape dans `roadmap.md` (étapes 12 à 23).
 
-- [ ] Tests de bout en bout (Playwright)
-- [ ] Mise à jour rapide de la progression depuis le catalogue (+1 chapitre)
-- [ ] Historique de lecture (dates de chaque progression)
-- [ ] Statistiques d'activité (calendrier de lecture, séries de jours)
-- [ ] Titres alternatifs et détection des doublons
-- [ ] Rythme de parution et indicateur "nouveau chapitre probable" (saisie manuelle, sans scraping)
-- [ ] Système de tags personnalisés en plus des genres
-- [ ] Corbeille : suppression douce des webtoons, restauration pendant 30 jours
-- [ ] Import / Export de la liste (format CSV ou JSON)
-- [ ] Image de couverture : upload (pas seulement URL externe)
-- [ ] Mode sombre / clair (clair par défaut)
-- [ ] Application installable (PWA)
+- [x] Tests de bout en bout (Playwright)
+- [x] Mise à jour rapide de la progression depuis le catalogue (+1 chapitre)
+- [x] Historique de lecture (dates de chaque progression)
+- [x] Statistiques d'activité (calendrier de lecture, séries de jours)
+- [x] Titres alternatifs et détection des doublons
+- [x] Rythme de parution et indicateur "nouveau chapitre probable" (saisie manuelle, sans scraping)
+- [x] Système de tags personnalisés en plus des genres
+- [x] Corbeille : suppression douce des webtoons, restauration pendant 30 jours
+- [x] Import / Export de la liste (format CSV ou JSON)
+- [x] Image de couverture : upload (pas seulement URL externe)
+- [x] Mode sombre / clair (clair par défaut)
+- [x] Application installable (PWA)
 
 ### Phase 3 — Multi-utilisateurs (Version 1.0.0)
 
@@ -1050,8 +1053,8 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 
 - [x] Système d'authentification complet (inscription sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
 - [x] Isolation des listes de lecture par utilisateur ; rôles `user` et `admin` sur le catalogue partagé
-- [ ] Page de profil utilisateur et gestion du compte (export, suppression)
-- [ ] Gestion des sessions et sécurité renforcée
+- [x] Page de profil utilisateur et gestion du compte (export, suppression)
+- [x] Gestion des sessions et sécurité renforcée
 - [ ] Mise en production multi-utilisateurs sur alwaysdata et Vercel
 
 ---

@@ -12,6 +12,8 @@ import {
 import { verifyCredentials } from '#services/credentials'
 import { allowTokenRequest, startLoginAttempt } from '#services/auth_throttle'
 import { accountTakenErrors } from '#services/unique_violation'
+import { logAuthEvent } from '#services/auth_log'
+import { closeSessions, endSession, startSession } from '#services/user_session'
 import { getCurrentUser } from '#services/current_user'
 import { registerValidator } from '#validators/register'
 import { loginValidator } from '#validators/login'
@@ -45,12 +47,13 @@ const invalidTokenErrors = (message: string) => ({
  * l'admin ; la securite reste au backend.
  */
 function serializeUser(user: User) {
-  return { id: user.id, username: user.username, email: user.email, role: user.role }
-}
-
-async function startSession({ auth, session }: HttpContext, user: User) {
-  await auth.use('web').login(user)
-  await session.tag(user.id)
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+  }
 }
 
 export default class AuthController {
@@ -100,6 +103,7 @@ export default class AuthController {
     if (!user) return invalidInvitation()
 
     await startSession(ctx, user)
+    logAuthEvent(ctx, 'registered', user.id)
     return response.created(serializeUser(user))
   }
 
@@ -110,10 +114,14 @@ export default class AuthController {
     const succeed = await startLoginAttempt(ctx, identifier)
     if (!succeed) return
     const user = await verifyCredentials(identifier, password)
-    if (!user) return response.badRequest(INVALID_CREDENTIALS)
+    if (!user) {
+      logAuthEvent(ctx, 'login_failed')
+      return response.badRequest(INVALID_CREDENTIALS)
+    }
     await succeed()
 
     await startSession(ctx, user)
+    logAuthEvent(ctx, 'login', user.id)
     return response.ok(serializeUser(user))
   }
 
@@ -122,9 +130,11 @@ export default class AuthController {
    * la table sessions (store database) ; le cookie restant ne designe plus
    * rien.
    */
-  async logout({ auth, response }: HttpContext) {
-    await auth.use('web').logout()
-    return response.noContent()
+  async logout(ctx: HttpContext) {
+    const user = await getCurrentUser(ctx)
+    await endSession(ctx)
+    logAuthEvent(ctx, 'logout', user.id)
+    return ctx.response.noContent()
   }
 
   /** GET /api/auth/me : le compte de la session. */
@@ -165,10 +175,11 @@ export default class AuthController {
       user.password = passwordHash
       await user.useTransaction(trx).save()
       // Sessions rattachees au compte par session.tag() a la connexion.
-      await trx.from('sessions').where('user_id', user.id).delete()
-      return true
+      await closeSessions(user.id, undefined, trx)
+      return user.id
     })
     if (!done) return invalidLink()
+    logAuthEvent(ctx, 'password_reset', done)
     return response.noContent()
   }
 }

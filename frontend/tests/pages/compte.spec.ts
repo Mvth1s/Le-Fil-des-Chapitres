@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
+import ComptePage from '~/pages/compte.vue'
+import ConfidentialitePage from '~/pages/confidentialite.vue'
+
+const { fetchMock, navigateToMock } = vi.hoisted(() => ({
+  fetchMock: vi.fn(),
+  navigateToMock: vi.fn(),
+}))
+mockNuxtImport('$fetch', () => fetchMock)
+mockNuxtImport('navigateTo', () => navigateToMock)
+
+const USER = {
+  id: 'u-1',
+  username: 'lectrice',
+  email: 'lectrice@example.com',
+  role: 'user',
+  createdAt: '2026-12-23T23:30:00.000Z',
+}
+const PASSWORD = 'lanterne brume violon'
+
+beforeEach(() => {
+  useState('auth-user').value = { ...USER }
+  fetchMock.mockReset()
+  navigateToMock.mockReset()
+})
+afterEach(() => {
+  document.body.innerHTML = ''
+})
+
+async function fill(wrapper: VueWrapper, name: string, value: string) {
+  await wrapper.get(`input[name="${name}"]`).setValue(value)
+}
+
+describe('page /compte', () => {
+  it("affiche le compte, date d'inscription a l'heure de Paris", async () => {
+    const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    const text = wrapper.get('dl').text()
+    expect(text).toContain('lectrice@example.com')
+    expect(text).toContain('24 décembre 2026')
+    expect(text).toContain('Membre')
+  })
+
+  it('change le mot de passe et vide les champs', async () => {
+    fetchMock.mockResolvedValue(undefined)
+    const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    await fill(wrapper, 'current-password', 'ancien')
+    await fill(wrapper, 'new-password', PASSWORD)
+    await fill(wrapper, 'confirm-password', PASSWORD)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith('/api/user/password', {
+      method: 'PUT',
+      body: { currentPassword: 'ancien', password: PASSWORD },
+    })
+    expect(wrapper.get<HTMLInputElement>('input[name="new-password"]').element.value).toBe('')
+  })
+
+  it("affiche les erreurs du backend et n'envoie rien si la confirmation differe", async () => {
+    const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    await fill(wrapper, 'current-password', 'ancien')
+    await fill(wrapper, 'new-password', PASSWORD)
+    await fill(wrapper, 'confirm-password', 'autre')
+    await wrapper.get('form').trigger('submit')
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fetchMock.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        statusCode: 422,
+        data: { errors: [{ field: 'currentPassword', message: 'Pas le bon.' }] },
+      })
+    )
+    await fill(wrapper, 'confirm-password', PASSWORD)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Pas le bon.')
+  })
+
+  it('supprime le compte apres confirmation par mot de passe', async () => {
+    fetchMock.mockResolvedValue(undefined)
+    const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    const open = wrapper.findAll('button').find((b) => b.text() === 'Supprimer mon compte')!
+    await open.trigger('click')
+    const dialog = document.querySelector('[role="dialog"]')!
+    const input = dialog.querySelector<HTMLInputElement>('input[type="password"]')!
+    input.value = 'ancien'
+    input.dispatchEvent(new Event('input'))
+    await flushPromises()
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'))
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith('/api/user/account', {
+      method: 'DELETE',
+      body: { currentPassword: 'ancien' },
+    })
+    expect(useState('auth-user').value).toBeNull()
+    expect(navigateToMock).toHaveBeenCalledWith('/catalogue')
+  })
+
+  it("l'administrateur n'a pas de bouton de suppression", async () => {
+    useState('auth-user').value = { ...USER, role: 'admin' }
+    const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Supprimer mon compte')
+    expect(wrapper.text()).toContain('ne peut pas être supprimé')
+  })
+})
+
+describe('page /confidentialite', () => {
+  it('nomme les hebergeurs, le contact et la CNIL', async () => {
+    const wrapper = await mountSuspended(ConfidentialitePage, { route: '/confidentialite' })
+    for (const expected of ['alwaysdata', 'Vercel', 'CNIL', '@pm.me', 'Mvth1s']) {
+      expect(wrapper.text()).toContain(expected)
+    }
+  })
+})

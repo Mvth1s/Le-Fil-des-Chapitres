@@ -6,6 +6,19 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
+### Ajouté
+
+- Page « Mon compte » : informations, changement de mot de passe, déconnexion des autres appareils, thème, export et suppression du compte.
+- Page « Confidentialité », publique, liée en bas de chaque page.
+- Journal des connexions, avec une adresse IP tronquée et sans identifiant saisi.
+
+### Modifié
+
+- Un nouveau mot de passe trop courant ou construit sur le pseudo, l'e-mail ou le nom du site est refusé.
+- Une session se ferme au plus tard 90 jours après la connexion. Changer de mot de passe ferme toutes les autres.
+
 ## [0.7.0] - 2026-12-24
 
 ### Ajouté
@@ -251,7 +264,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.5.0...v0.6.0
