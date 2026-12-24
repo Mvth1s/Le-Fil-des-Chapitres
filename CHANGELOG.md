@@ -6,6 +6,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Ajouté
 
 - Fiches : artiste, pays d'origine, dates du premier et du dernier chapitre (année, mois ou jour), dernier chapitre connu en français et en anglais.
@@ -207,7 +209,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.3...v0.2.0
 [0.1.3]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.1.2...v0.1.3
