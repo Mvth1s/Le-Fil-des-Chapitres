@@ -17,24 +17,26 @@ import {
 const props = withDefaults(
   defineProps<{
     item: Webtoon | UserWebtoon
-    // 'link' : le titre est un lien vers la fiche ; 'event' : le titre est un
-    // bouton qui emet `open` (ex. modale de la liste de lecture).
-    openMode?: 'link' | 'event'
+    // Crayon qui emet `edit` (liste de lecture).
+    editable?: boolean
     // Requete en cours pour cette entree : le +1 reste focusable mais inactif.
     busy?: boolean
     // Statuts qui affichent le +1 (le catalogue y ajoute "a lire").
     incrementStatuses?: readonly UserWebtoonStatus[]
   }>(),
-  { openMode: 'link', busy: false, incrementStatuses: () => DEFAULT_INCREMENT_STATUSES }
+  { editable: false, busy: false, incrementStatuses: () => DEFAULT_INCREMENT_STATUSES }
 )
 
 const emit = defineEmits<{
-  open: []
+  edit: []
   increment: []
 }>()
 
 const entry = computed(() => ('webtoon' in props.item ? props.item : null))
 const webtoon = computed(() => ('webtoon' in props.item ? props.item.webtoon : props.item))
+
+// Absent sans session : le backend ne renvoie alors aucun lien.
+const link = computed(() => readingLink(webtoon.value))
 
 const total = computed(() => webtoon.value.chaptersTotal)
 // Un compte exact, quand il est connu, remplace "nouveau chapitre probable".
@@ -63,22 +65,38 @@ const canIncrement = computed(
         class="wt-card__cover"
       />
       <AppStatusChip v-if="entry" :status="entry.status" class="wt-card__chip" />
+      <button
+        v-if="editable"
+        type="button"
+        class="wt-card__edit"
+        :aria-label="t('Modifier ma lecture, {0}', [webtoon.title])"
+        :title="t('Modifier ma lecture')"
+        @click="emit('edit')"
+      >
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 20h4L19 9l-4-4L4 16z" />
+          <path d="m13 7 4 4" />
+        </svg>
+      </button>
     </div>
 
     <div class="wt-card__body">
       <h3 class="wt-card__title">
-        <!-- Lien (ou bouton) etire sur toute la carte via ::after : la carte
-             entiere est cliquable sans imbriquer le bouton +1 dans un lien. -->
-        <NuxtLink
-          v-if="openMode === 'link'"
-          :to="`/catalogue/${webtoon.id}`"
-          class="wt-card__open"
-        >
+        <!-- Lien etire sur toute la carte via ::after : la carte entiere est
+             cliquable sans imbriquer les boutons dans un lien. -->
+        <NuxtLink :to="`/catalogue/${webtoon.id}`" class="wt-card__open">
           {{ webtoon.title }}
         </NuxtLink>
-        <button v-else type="button" class="wt-card__open" @click="emit('open')">
-          {{ webtoon.title }}
-        </button>
       </h3>
       <p class="wt-card__author">
         <AppFlag v-if="webtoon.originCountry" :country="webtoon.originCountry" />
@@ -112,12 +130,25 @@ const canIncrement = computed(
           {{ t('Ch. {0}', [chapterProgressLabel(entry.chaptersRead, total)]) }}
         </span>
         <span v-else-if="total" class="wt-card__chapters">{{ t('{0} chapitres', [total]) }}</span>
-        <ChapterIncrementButton
-          v-if="canIncrement"
-          :title="webtoon.title"
-          :busy="busy"
-          @increment="emit('increment')"
-        />
+        <div v-if="link || canIncrement" class="wt-card__buttons">
+          <a
+            v-if="link"
+            :href="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="wt-card__read"
+            :aria-label="t('Lire {0} sur {1}', [webtoon.title, linkSite(link.url)])"
+            :title="`${linkSite(link.url)} (${t(LINK_LANGUAGE_LABELS[link.language])})`"
+          >
+            {{ t('Lire') }}
+          </a>
+          <ChapterIncrementButton
+            v-if="canIncrement"
+            :title="webtoon.title"
+            :busy="busy"
+            @increment="emit('increment')"
+          />
+        </div>
       </div>
     </div>
   </article>
@@ -189,14 +220,8 @@ const canIncrement = computed(
 }
 
 .wt-card__open {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
   color: var(--color-text);
   text-decoration: none;
-  cursor: pointer;
 }
 
 .wt-card__open::after {
@@ -264,5 +289,49 @@ const canIncrement = computed(
   gap: 8px;
   margin-top: auto;
   padding-top: 8px;
+}
+
+.wt-card__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Au-dessus du ::after du lien etire, comme ChapterIncrementButton. */
+.wt-card__read,
+.wt-card__edit {
+  position: relative;
+  z-index: 1;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-field-border);
+  transition: background-color 120ms ease;
+}
+
+.wt-card__read {
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-small);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 40px : cible confortable au doigt, sur la couverture. */
+.wt-card__edit {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.wt-card__read:hover,
+.wt-card__edit:hover {
+  background-color: var(--color-accent-tint);
 }
 </style>

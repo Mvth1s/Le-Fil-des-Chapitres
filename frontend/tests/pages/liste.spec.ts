@@ -57,6 +57,7 @@ mockNuxtImport('$fetch', () => fetchMock)
 beforeEach(() => {
   state.entries = []
   state.tags = []
+  clearNuxtState('liste-filtres')
   fetchMock.mockReset()
   useToast().toasts.value = []
 })
@@ -104,10 +105,8 @@ function dialogButton(label: string) {
   return button
 }
 
-async function openCard(wrapper: Wrapper, title: string) {
-  const card = wrapper.findAll('.wt-card__open').find((b) => b.text() === title)
-  if (!card) throw new Error(`carte introuvable : ${title}`)
-  await card.trigger('click')
+async function openEdit(wrapper: Wrapper, title: string) {
+  await wrapper.get(`button[aria-label="Modifier ma lecture, ${title}"]`).trigger('click')
   await flushPromises()
 }
 
@@ -203,17 +202,29 @@ describe('page liste : etats vides', () => {
 })
 
 describe('page liste : edition dans la modale', () => {
-  it('un clic sur la carte ouvre la modale avec le lien vers la fiche', async () => {
+  it('la carte mene a la fiche, le crayon ouvre la modale', async () => {
     state.entries = SAMPLE()
     const wrapper = await mountPage()
+    const link = wrapper.findAll('.wt-card__open').find((item) => item.text() === 'Titre 2')
+    expect(link?.attributes('href')).toBe('/catalogue/webtoon-2')
     expect(dialog()).toBeNull()
 
-    await openCard(wrapper, 'Titre 2')
+    await openEdit(wrapper, 'Titre 2')
     expect(dialog()?.textContent).toContain('Modifier ma lecture')
     expect(dialog()?.textContent).toContain('Titre 2')
-    expect(dialog()?.querySelector('a[href="/catalogue/webtoon-2"]')?.textContent.trim()).toBe(
-      'Voir la fiche du webtoon'
-    )
+  })
+
+  it('filtres et tri gardes au retour sur la page', async () => {
+    state.entries = SAMPLE()
+    const first = await mountPage()
+    await first.get('input[type="search"]').setValue('Titre 3')
+    await first.findAll('section.filters select')[2]!.setValue('unread')
+    first.unmount()
+
+    const second = await mountPage()
+    expect(second.get<HTMLInputElement>('input[type="search"]').element.value).toBe('Titre 3')
+    expect(second.findAll<HTMLSelectElement>('section.filters select')[2]!.element.value).toBe('unread')
+    expect(cardTitles(second)).toEqual(['Titre 3'])
   })
 
   it('Enregistrer envoie un PUT, met la carte a jour, ferme la modale et affiche un toast', async () => {
@@ -221,7 +232,7 @@ describe('page liste : edition dans la modale', () => {
     fetchMock.mockResolvedValue({ ...makeEntry(1), chaptersRead: 8 })
     const wrapper = await mountPage()
 
-    await openCard(wrapper, 'Titre 1')
+    await openEdit(wrapper, 'Titre 1')
     await submitEdit()
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -242,7 +253,7 @@ describe('page liste : edition dans la modale', () => {
     })
     const wrapper = await mountPage()
 
-    await openCard(wrapper, 'Titre 1')
+    await openEdit(wrapper, 'Titre 1')
     await submitEdit()
 
     expect(dialog()?.textContent).toContain('La note doit être comprise entre 0 et 10.')
@@ -257,7 +268,7 @@ describe('page liste : edition dans la modale', () => {
     })
     const wrapper = await mountPage()
 
-    await openCard(wrapper, 'Titre 1')
+    await openEdit(wrapper, 'Titre 1')
     await submitEdit()
 
     expect(dialog()?.querySelector('[role="alert"]')?.textContent.trim()).toBe(
@@ -272,7 +283,7 @@ describe('page liste : retrait', () => {
     fetchMock.mockResolvedValue(undefined)
     const wrapper = await mountPage()
 
-    await openCard(wrapper, 'Titre 2')
+    await openEdit(wrapper, 'Titre 2')
     dialogButton('Retirer de ma liste').click()
     await flushPromises()
 
@@ -406,7 +417,7 @@ describe('page liste : tags', () => {
     fetchMock.mockResolvedValueOnce(withTags(entry, [favori, relecture]))
     const wrapper = await mountPage()
 
-    await openCard(wrapper, 'Titre 1')
+    await openEdit(wrapper, 'Titre 1')
     const boxes = Array.from(
       dialog()?.querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]') ?? []
     )

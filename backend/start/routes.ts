@@ -68,6 +68,7 @@ router
   .group(() => {
     router.get('/webtoons', [WebtoonsController, 'index'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
+    router.get('/webtoons/:id/similar', [WebtoonsController, 'similar'])
     router.get('/genres', [GenresController, 'index'])
     // Nom contraint a <uuid>.webp : tout autre nom (traversee comprise) ne
     // correspond a aucune route (404) et n'atteint jamais le disque.

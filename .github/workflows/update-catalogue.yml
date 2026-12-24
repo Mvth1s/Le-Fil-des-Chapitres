@@ -102,7 +102,9 @@ jobs:
           }
           main </dev/null
           REMOTE
-          } | ssh -F "$SSH_CONFIG" -o ServerAliveInterval=30 alwaysdata 'bash -s' | tee "$RUNNER_TEMP/sync.log"
+          } | ssh -F "$SSH_CONFIG" -o ServerAliveInterval=30 alwaysdata 'bash -s' \
+            | tee "$RUNNER_TEMP/sync.log" | sed '/^=== LECTURES ===$/,$d'
+          # sed : les lectures en cours ne s'ecrivent pas dans ce journal, public.
 
       - name: Discord summary
         # Bilan ecrit par la commande (backend/app/services/sync_summary.ts), apres
@@ -114,7 +116,7 @@ jobs:
           STATUS: ${{ job.status }}
         run: |
           log="$RUNNER_TEMP/sync.log"
-          summary=$([ -f "$log" ] && sed '1,/^=== BILAN ===$/d' "$log" || true)
+          summary=$([ -f "$log" ] && sed -e '1,/^=== BILAN ===$/d' -e '/^=== LECTURES ===$/,$d' "$log" || true)
           if [ "$STATUS" != success ]; then
             export TITLE="Relevé du catalogue en échec" COLOR=13147045
           elif ! grep -qx '\*\*Erreurs (0)\*\*' <<< "$summary"; then
@@ -128,6 +130,20 @@ jobs:
             echo "Le relevé s'est arrêté avant son bilan. Fin du journal :"
             printf '```\n%s\n```\n' "$(tail -n 15 "$log" 2>/dev/null | cut -c 1-150)"
           fi | .github/scripts/discord.sh
+
+      - name: Discord reading alert
+        # Second message (backend/app/services/reading_alert.ts), seulement si une
+        # serie en cours de lecture a de nouveaux chapitres.
+        if: always()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_CATALOGUE }}
+          LINK: https://le-fil-des-chapitres.vercel.app/liste?statut=reading
+          TITLE: Nouveaux chapitres de tes lectures
+          COLOR: 9149290
+        run: |
+          log="$RUNNER_TEMP/sync.log"
+          alert=$([ -f "$log" ] && sed '1,/^=== LECTURES ===$/d' "$log" || true)
+          [ -z "$alert" ] || printf '%s\n' "$alert" | .github/scripts/discord.sh
 
       - name: Remove SSH material
         if: always()

@@ -56,7 +56,7 @@ test('supprimer, restaurer a l identique, puis supprimer definitivement', async 
   await gotoHydrated(page, `/catalogue/${webtoonId}`)
   const myList = page.locator('.my-list')
   await expect(myList).toContainText('Ch. 7 / 20')
-  await expect(myList).toContainText('Ma note : 8 / 10')
+  await expect(myList.getByLabel(/^Note/)).toHaveValue('8')
 
   // 5. Nouvelle suppression, puis suppression definitive depuis la corbeille.
   await page.getByRole('button', { name: 'Supprimer', exact: true }).click()

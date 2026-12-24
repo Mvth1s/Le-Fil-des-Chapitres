@@ -1,4 +1,4 @@
-import type { UserWebtoonStatus } from '~/types/user-webtoon'
+import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 
 // Valeurs brutes du formulaire d'edition : les champs numeriques valent
 // string | number (voir AppInput.vue, type="number"), les dates sont au
@@ -27,6 +27,37 @@ export interface ReadingEntryPayload {
   startedAt: string | null
   finishedAt: string | null
   tagIds: string[]
+}
+
+export function readingEntryValues(entry: UserWebtoon): ReadingEntryFormValues {
+  return {
+    status: entry.status,
+    chaptersRead: entry.chaptersRead,
+    rating: entry.rating ?? '',
+    comment: entry.comment ?? '',
+    startedAt: toDateInputValue(entry.startedAt),
+    finishedAt: toDateInputValue(entry.finishedAt),
+    tagIds: entry.tags.map((tag) => tag.id),
+  }
+}
+
+// Nouvelles valeurs de l'entree pour les champs que le lecteur n'a pas
+// modifies depuis `previous`. String : un champ numerique saisi est une chaine.
+export function changedValues(
+  previous: UserWebtoon,
+  next: UserWebtoon,
+  current: ReadingEntryFormValues
+): Partial<ReadingEntryFormValues> {
+  const before = readingEntryValues(previous)
+  const after = readingEntryValues(next)
+  const text = (value: string | number | string[]) =>
+    Array.isArray(value) ? [...value].sort().join() : String(value)
+  return Object.fromEntries(
+    Object.entries(after).filter(([key]) => {
+      const field = key as keyof ReadingEntryFormValues
+      return text(current[field]) === text(before[field])
+    })
+  )
 }
 
 function isBlank(value: string | number) {

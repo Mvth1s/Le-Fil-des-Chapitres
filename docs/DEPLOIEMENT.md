@@ -794,7 +794,7 @@ variables > Actions > New repository secret), pas de l'environnement `production
 
 | Secret | Salon | Contenu |
 |---|---|---|
-| `DISCORD_WEBHOOK_CATALOGUE` | Relevé | Bilan de chaque relevé de nuit (`update-catalogue.yml`) |
+| `DISCORD_WEBHOOK_CATALOGUE` | Relevé | Bilan de chaque relevé de nuit (`update-catalogue.yml`), puis, s'il y en a, les nouveaux chapitres des séries en cours de lecture d'un administrateur |
 | `DISCORD_WEBHOOK_PROJET` | Projet | Déploiements, CI en échec sur `dev` et `main`, PR, issues, versions (`notify-discord.yml`) |
 
 Un troisième webhook prévient d'une demande d'inscription. Il est envoyé par le backend : son adresse

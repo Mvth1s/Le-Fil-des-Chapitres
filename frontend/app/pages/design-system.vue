@@ -284,7 +284,7 @@ const statusOptions = [
     <section>
       <h2>Carte webtoon</h2>
       <p class="text-secondary">
-        Webtoon hors liste, en cours (bouton +1), terminé, total inconnu, ouverture par événement.
+        Webtoon hors liste, en cours (bouton +1), terminé, total inconnu avec crayon.
       </p>
       <div class="wt-grid">
         <WebtoonCard :item="demoWebtoon" />
@@ -292,9 +292,9 @@ const statusOptions = [
         <WebtoonCard :item="demoCompleted" />
         <WebtoonCard
           :item="demoNoTotal"
-          open-mode="event"
+          editable
           @increment="demoNoTotal.chaptersRead += 1"
-          @open="toast.success('Événement open émis.')"
+          @edit="toast.success('Événement edit émis.')"
         />
       </div>
     </section>

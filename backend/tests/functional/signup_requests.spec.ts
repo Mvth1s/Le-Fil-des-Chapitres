@@ -8,7 +8,10 @@ import env from '#start/env'
 import User from '#models/user'
 import Webtoon from '#models/webtoon'
 import { MAX_PENDING_SIGNUPS, PENDING_SIGNUP_DAYS } from '#services/signup_requests'
-import { PUBLICATION_STATUS_FIXES } from '#database/data/publication_status_fixes'
+import {
+  PUBLICATION_STATUS_FIXES,
+  PUBLICATION_STATUS_FIXES_2,
+} from '#database/data/publication_status_fixes'
 import FixStatuses from '#database/migrations/1798900000001_fix_publication_statuses'
 import { adminUser, createUser } from '#tests/helpers/auth'
 
@@ -183,6 +186,11 @@ test.group('Etats de publication corriges', (group) => {
   test('56 identifiants distincts ; un etat change a la main reste', async ({ assert }) => {
     const ids = Object.values(PUBLICATION_STATUS_FIXES).flat()
     assert.lengthOf(new Set(ids), 56)
+    // Seconde liste : 24 autres, sans recoupement.
+    ids.push(...Object.values(PUBLICATION_STATUS_FIXES_2).flat())
+    assert.lengthOf(ids, 80)
+    assert.lengthOf(new Set(ids), 80)
+    assert.isTrue(ids.every((id) => /^[0-9a-z]{7}$/.test(id)))
 
     const [first, second] = PUBLICATION_STATUS_FIXES.hiatus
     const make = (title: string, mangaupdatesId: string, status: 'ongoing' | 'finished') =>

@@ -19,6 +19,7 @@ import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken, isTitleInTrash } from '#validators/webtoon_title_rules'
 import { listWebtoons } from '#services/catalogue_list'
+import { similarWebtoons } from '#services/similar_webtoons'
 import { canManageCatalogue } from '#services/catalogue_permissions'
 import { hasValidSession } from '#services/user_session'
 import { getCurrentUser } from '#services/current_user'
@@ -45,6 +46,14 @@ export default class WebtoonsController {
       .if(signedIn, (query) => query.preload('links', orderLinks))
       .firstOrFail()
     return response.ok(webtoon)
+  }
+
+  /**
+   * GET /api/webtoons/:id/similar : fiches qui partagent le plus de genres.
+   * Publique comme show ; jamais de liens de lecture.
+   */
+  async similar({ params, response }: HttpContext) {
+    return response.ok(await similarWebtoons(params.id))
   }
 
   /**

@@ -865,3 +865,7 @@ français y est incomplet : le 24/12/2026, 92 séries sur les 270 suivies ont un
   Scans) : leur page d'accueil ne propose ni flux RSS ni API documentée. Non retenus.
 - manga-scantrad.com : `robots_disallowed` le 24/12/2026, comme le `.io`. Liens seulement.
 - AniList est exclu : ses conditions interdisent l'usage par un site de suivi de lecture.
+
+**Fait le 24/12/2026 (0.10.0 à 0.12.0).** Création de compte ouverte avec accord de l'administrateur,
+drapeaux d'origine, site en français et en anglais, modification de la lecture sur la fiche, bouton
+« Lire », tri par chapitres à lire, alerte Discord des nouveaux chapitres, webtoons similaires.

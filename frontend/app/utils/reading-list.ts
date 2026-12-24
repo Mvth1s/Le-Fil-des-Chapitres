@@ -1,5 +1,6 @@
 import { USER_WEBTOON_STATUSES, type UserWebtoon, type UserWebtoonStatus } from '~/types/user-webtoon'
 import { normalizeSearch } from './search'
+import { unreadCount } from './webtoon-details'
 
 export type ReadingListSort =
   | 'title'
@@ -9,6 +10,7 @@ export type ReadingListSort =
   | 'rating'
   | 'rating-asc'
   | 'progress'
+  | 'unread'
 
 export interface ReadingListCriteria {
   search: string
@@ -31,6 +33,27 @@ export function parseStatusQuery(value: unknown): UserWebtoonStatus | '' {
     ? (value as UserWebtoonStatus)
     : ''
 }
+
+// Recherche, filtres et tri choisis : gardes en memoire (useState) le temps
+// de la visite, pour retrouver sa vue en revenant d'une fiche.
+export const LIST_FILTERS_KEY = 'liste-filtres'
+
+export interface ReadingListFilters {
+  search: string
+  genreFilter: string
+  tagFilter: string
+  // Chaine dans le select ('' = toutes les notes), convertie pour le filtre.
+  minRatingFilter: string
+  sort: ReadingListSort
+}
+
+export const emptyListFilters = (): ReadingListFilters => ({
+  search: '',
+  genreFilter: '',
+  tagFilter: '',
+  minRatingFilter: '',
+  sort: 'title',
+})
 
 // Progression en fraction (0 a 1), null si le total est inconnu (null ou 0).
 function progressOf(entry: UserWebtoon): number | null {
@@ -88,6 +111,8 @@ export function filterAndSortReadingList(
         return compareNullsLast(a.rating, b.rating, true) || byTitle(a, b)
       case 'progress':
         return compareNullsLast(progressOf(a), progressOf(b)) || byTitle(a, b)
+      case 'unread':
+        return compareNullsLast(unreadCount(a), unreadCount(b)) || byTitle(a, b)
       default:
         return byTitle(a, b)
     }
