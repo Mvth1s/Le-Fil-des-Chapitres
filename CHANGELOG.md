@@ -6,6 +6,13 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-24
+
+### Modifié
+
+- Catalogue et liste de lecture : lecture de la base allégée. Au test de charge avec 3 lecteurs, la mémoire passe de 325 à 214 Mo et le temps médian de 56 à 17 ms (nouveau réglage `NODE_OPTIONS` compris).
+- Tests de bout en bout sur Firefox et WebKit (moteur de Safari), en plus de Chromium.
+
 ## [0.9.0] - 2026-12-24
 
 ### Ajouté
@@ -281,7 +288,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.6.1...v0.7.0

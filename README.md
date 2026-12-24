@@ -6,7 +6,7 @@
 
 **Suivez, organisez et gérez votre lecture de webtoons.**
 
-[![Version](https://img.shields.io/badge/version-0.9.0-blue?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.1-blue?style=flat-square)](CHANGELOG.md)
 [![Licence MIT](https://img.shields.io/badge/licence-MIT-green?style=flat-square)](LICENSE)
 [![Nuxt 4](https://img.shields.io/badge/Nuxt-4.x-00DC82?style=flat-square&logo=nuxt.js)](https://nuxt.com)
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-7.x-5A45FF?style=flat-square)](https://adonisjs.com)
@@ -181,7 +181,7 @@ dans le formulaire), et celles qui ont un lien de lecture `webtoons.com`. En pro
 
 Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
 Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
-`npx playwright install chromium`. Variables facultatives :
+`npx playwright install chromium firefox webkit`. Variables facultatives :
 
 | Variable | Rôle | Par défaut |
 |---|---|---|
