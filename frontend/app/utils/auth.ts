@@ -48,7 +48,7 @@ export function isAuthPage(path: string): boolean {
  */
 export function isPublicPage(path: string): boolean {
   if (/^\/confidentialite\/?$/.test(path)) return true
-  return /^\/catalogue(?:\/(?!new\/?$|corbeille\/?$)[^/]+)?\/?$/.test(path)
+  return /^\/catalogue(?:\/(?!new\/?$|corbeille\/?$|sites\/?$)[^/]+)?\/?$/.test(path)
 }
 
 // Endpoints dont une 401 ne doit pas renvoyer vers la connexion : /me sert

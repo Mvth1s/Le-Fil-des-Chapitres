@@ -5,9 +5,10 @@ import WebtoonLink from '#models/webtoon_link'
 import { latestFromWebtoonRss, syncCatalogue, type FetchJson } from '#services/catalogue_sync'
 
 const MANGADEX_ID = '11111111-2222-4333-8444-555555555555'
-const DESCRIPTION = 'Resume.\n\nSource : https://www.mangaupdates.com/series/abc1234/titre'
+const SOURCE = { mangaupdatesId: 'abc1234' }
 
 const series = {
+  description: 'A hunter wakes up.\n\n**Original Webtoon:**  \n[Naver](https://comic.naver.com/1)',
   title: 'Titre source',
   type: 'Manhwa',
   year: '2019',
@@ -28,6 +29,7 @@ const manga = {
   id: MANGADEX_ID,
   attributes: {
     links: { mu: 'abc1234' },
+    description: { fr: 'Un chasseur se réveille.', en: 'Autre.' },
     originalLanguage: 'ko',
     year: 2018,
     tags: [{ attributes: { name: { en: 'Demons' } } }],
@@ -72,7 +74,7 @@ test.group('Synchronisation du catalogue', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   // Les autres fiches de la base de test ne sont pas concernees.
   group.each.setup(async () => {
-    await Webtoon.query().update({ description: null })
+    await Webtoon.query().update({ mangaupdates_id: null, mangadex_id: null })
     await WebtoonLink.query().delete()
   })
 
@@ -80,7 +82,7 @@ test.group('Synchronisation du catalogue', (group) => {
     const webtoon = await Webtoon.create({
       title: 'Sync A',
       author: 'Auteur',
-      description: DESCRIPTION,
+      ...SOURCE,
     })
 
     const first = await run(volumes('12.5', '3', 'none'), volumes('45'))
@@ -88,6 +90,8 @@ test.group('Synchronisation du catalogue', (group) => {
     await webtoon.refresh()
     await webtoon.load('genres')
     assert.containSubset(webtoon.serialize(), {
+      descriptionFr: 'Un chasseur se réveille.',
+      descriptionEn: 'A hunter wakes up.',
       artist: 'Dessinateur',
       originCountry: 'KR',
       releaseStart: '2019',
@@ -115,7 +119,7 @@ test.group('Synchronisation du catalogue', (group) => {
     const webtoon = await Webtoon.create({
       title: 'Sync B',
       author: 'Auteur',
-      description: DESCRIPTION,
+      ...SOURCE,
       artist: 'Saisi a la main',
       releaseEnd: '2018',
       latestChapterEn: 60,
@@ -131,7 +135,7 @@ test.group('Synchronisation du catalogue', (group) => {
     const webtoon = await Webtoon.create({
       title: 'Sync F',
       author: 'Auteur',
-      description: `Source : https://mangadex.org/title/${MANGADEX_ID}`,
+      mangadexId: MANGADEX_ID,
     })
     await run(volumes('8'), [])
     await webtoon.refresh()
@@ -179,13 +183,12 @@ test.group('Synchronisation du catalogue', (group) => {
   })
 
   test('fiche en echec ou sans source et dry-run', async ({ assert }) => {
-    const broken = DESCRIPTION.replace('abc1234', 'def456')
-    await Webtoon.create({ title: 'Sync C', author: 'Auteur', description: broken })
-    await Webtoon.create({ title: 'Sync D', author: 'Auteur', description: 'Sans source' })
+    await Webtoon.create({ title: 'Sync C', author: 'Auteur', mangaupdatesId: 'def456' })
+    await Webtoon.create({ title: 'Sync D', author: 'Auteur' })
     const kept = await Webtoon.create({
       title: 'Sync E',
       author: 'Auteur',
-      description: DESCRIPTION,
+      ...SOURCE,
     })
 
     const report = await run([], [], true)

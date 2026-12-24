@@ -233,7 +233,7 @@ async function handleAddToList() {
           </ul>
         </section>
 
-        <p v-if="webtoon.description" class="detail__description">{{ webtoon.description }}</p>
+        <WebtoonSummary :webtoon="webtoon" />
 
         <section class="my-list" aria-labelledby="my-list-title">
           <h2 id="my-list-title" class="my-list__title">Ma liste</h2>
@@ -421,15 +421,6 @@ async function handleAddToList() {
 }
 
 /* Largeur de lecture confortable. */
-.detail__description {
-  max-width: 65ch;
-  margin: 0;
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
 .my-list {
   display: flex;
   flex-direction: column;

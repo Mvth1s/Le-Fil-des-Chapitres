@@ -62,7 +62,6 @@ function demoWebtoonOf(id: string, title: string, author: string, chaptersTotal:
     title,
     author,
     chaptersTotal,
-    description: null,
     coverUrl: null,
     publicationStatus: 'ongoing',
     releaseDay: null,

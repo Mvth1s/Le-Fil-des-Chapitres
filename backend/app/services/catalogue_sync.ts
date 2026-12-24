@@ -1,19 +1,19 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import db from '@adonisjs/lucid/services/db'
 import type { OriginCountry } from '#models/webtoon'
+import { cleanSummary } from '#services/webtoon_description'
 
 /*
 | Complete les fiches a partir de MangaUpdates, MangaDex et WEBTOON (commande
 | webtoons:sync, lancee chaque nuit par .github/workflows/update-catalogue.yml).
 |
-| Une fiche est suivie si sa description contient une ligne
-| "Source : https://www.mangaupdates.com/series/<id>/..." ou
-| "Source : https://mangadex.org/title/<uuid>", ou si un de ses liens de
+| Une fiche est suivie si elle a un identifiant MangaUpdates ou MangaDex
+| (mangaupdates_id, mangadex_id), ou si un de ses liens de
 | lecture mene a une serie WEBTOON officielle (webtoons.com, /fr/ ou /en/) :
 | le flux RSS que le site publie donne alors le dernier episode.
 |
-| - Au premier passage seulement : artiste, pays, annee de debut (champs
-|   vides) et genres (ajoutes, jamais retires). Ensuite les corrections
+| - Au premier passage seulement : resumes, artiste, pays, annee de debut
+|   (champs vides) et genres (ajoutes, jamais retires). Ensuite les corrections
 |   faites a la main ne sont plus touchees.
 | - A chaque passage : dernier chapitre connu en FR (MangaDex, WEBTOON)
 |   et en EN (MangaUpdates, MangaDex, WEBTOON), le plus haut l'emporte. Jamais en baisse : une source en retard ou
@@ -22,9 +22,6 @@ import type { OriginCountry } from '#models/webtoon'
 | Une fiche terminee n'est relue que tous les 30 jours.
 */
 
-const MANGAUPDATES = /Source : https:\/\/www\.mangaupdates\.com\/series\/([0-9a-z]{1,12})\b/
-const MANGADEX =
-  /Source : https:\/\/mangadex\.org\/title\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/
 const WEBTOON =
   /^https:\/\/www\.webtoons\.com\/(fr|en)\/([a-z0-9-]+)\/([a-z0-9-]+)\/list\?title_no=(\d+)$/
 const USER_AGENT = 'LeFilDesChapitres/1.0 (+https://github.com/Mvth1s/Le-Fil-des-Chapitres)'
@@ -37,7 +34,8 @@ const MAX_CHAPTER = 10_000
 // Une categorie MangaUpdates est ouverte au vote : un seul avis ne suffit pas.
 const MIN_CATEGORY_VOTES = 2
 
-export type FetchJson = (url: string) => Promise<any>
+/** body : requete POST en JSON. */
+export type FetchJson = (url: string, body?: unknown) => Promise<any>
 
 /** Noms de genres, categories et tags des deux sites, en minuscules, vers nos slugs. */
 const GENRE_SLUGS: Record<string, string> = {
@@ -154,6 +152,8 @@ const COUNTRY_BY_LANGUAGE: Record<string, OriginCountry> = {
 }
 
 export interface SourceDetails {
+  descriptionFr: string | null
+  descriptionEn: string | null
   artist: string | null
   country: OriginCountry | null
   year: string | null
@@ -161,9 +161,15 @@ export interface SourceDetails {
 }
 
 /** Corps JSON, ou texte pour un flux RSS. */
-export async function fetchSource(url: string) {
+export async function fetchSource(url: string, body?: unknown) {
   const response = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json, application/rss+xml' },
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      'User-Agent': USER_AGENT,
+      'Accept': 'application/json, application/rss+xml',
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   })
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
@@ -200,6 +206,8 @@ export function detailsFromMangaUpdates(series: any): SourceDetails {
       .map((row: any) => row.category),
   ]
   return {
+    descriptionFr: null,
+    descriptionEn: cleanSummary(series.description),
     artist: joinNames(
       (series.authors ?? []).filter((row: any) => row.type === 'Artist').map((row: any) => row.name)
     ),
@@ -210,7 +218,10 @@ export function detailsFromMangaUpdates(series: any): SourceDetails {
 }
 
 export function detailsFromMangaDex(manga: any): SourceDetails {
+  const text = manga.attributes.description ?? {}
   return {
+    descriptionFr: cleanSummary(text.fr),
+    descriptionEn: cleanSummary(text.en),
     artist: joinNames(
       (manga.relationships ?? [])
         .filter((row: any) => row.type === 'artist')
@@ -255,7 +266,8 @@ export function latestFromWebtoonRss(xml: string): number | null {
 interface Row {
   id: string
   title: string
-  description: string | null
+  mangaupdates_id: string | null
+  mangadex_id: string | null
   /** Liens vers webtoons.com seulement. */
   webtoon_urls: string[]
   latest_chapter_fr: number | null
@@ -263,15 +275,20 @@ interface Row {
   synced_at: Date | null
 }
 
+/** Resume accepte par les validators (10 000 caracteres). */
+const MAX_SUMMARY = 10_000
+
 /**
  * Lit la fiche sur les deux sites. Chacun mene a l'autre par l'identifiant
  * MangaUpdates que MangaDex indique : seule une correspondance exacte est
  * retenue, jamais un titre ressemblant.
  */
-async function readSources(row: Row, get: FetchJson) {
-  const description = row.description ?? ''
-  let muId = description.match(MANGAUPDATES)?.[1] ?? null
-  const mdId = description.match(MANGADEX)?.[1]
+export async function readSources(
+  ids: Pick<Row, 'mangaupdates_id' | 'mangadex_id'>,
+  get: FetchJson
+) {
+  let muId = ids.mangaupdates_id
+  const mdId = ids.mangadex_id
   let manga: any = null
 
   if (!muId && mdId) {
@@ -304,6 +321,8 @@ async function readSources(row: Row, get: FetchJson) {
     ...(manga ? [detailsFromMangaDex(manga)] : []),
   ]
   return {
+    series,
+    manga,
     // null : aucune de ces deux sources, rien pour completer la fiche.
     details: details.length > 0 ? mergeDetails(details) : null,
     fr: await latest('fr'),
@@ -338,7 +357,11 @@ function errorMessage(error: unknown) {
 function mergeDetails(sources: SourceDetails[]): SourceDetails {
   const first = <T>(pick: (source: SourceDetails) => T | null) =>
     sources.map(pick).find((value) => value !== null) ?? null
+  const summary = (pick: (source: SourceDetails) => string | null) =>
+    first(pick)?.slice(0, MAX_SUMMARY) ?? null
   return {
+    descriptionFr: summary((source) => source.descriptionFr),
+    descriptionEn: summary((source) => source.descriptionEn),
     artist: first((source) => source.artist),
     country: first((source) => source.country),
     year: first((source) => source.year),
@@ -372,12 +395,12 @@ export async function syncCatalogue(options: {
   log?: (line: string) => void
 }): Promise<SyncReport> {
   const { dryRun = false, noDelay = false, get = fetchSource, log = () => {} } = options
-  const politeGet: FetchJson = async (url) => {
+  const politeGet: FetchJson = async (url, body) => {
     if (!noDelay) {
       const isMangaDex = url.startsWith('https://api.mangadex.org/')
       await sleep(isMangaDex ? MANGADEX_DELAY_MS : MANGAUPDATES_DELAY_MS)
     }
-    return get(url)
+    return get(url, body)
   }
 
   const staleBefore = new Date(Date.now() - FINISHED_REFRESH_DAYS * 24 * 3600 * 1000)
@@ -386,7 +409,8 @@ export async function syncCatalogue(options: {
     .whereNull('deleted_at')
     .where((query) =>
       query
-        .whereRaw("description ~ 'Source : https://(www\\.mangaupdates\\.com|mangadex\\.org)/'")
+        .whereNotNull('mangaupdates_id')
+        .orWhereNotNull('mangadex_id')
         .orWhereRaw(`EXISTS (${WEBTOON_LINKS})`)
     )
     .where((query) =>
@@ -396,7 +420,7 @@ export async function syncCatalogue(options: {
         .orWhere('synced_at', '<', staleBefore)
     )
     .orderBy('title', 'asc')
-    .select('id', 'title', 'description')
+    .select('id', 'title', 'mangaupdates_id', 'mangadex_id')
     .select(db.raw(`ARRAY(${WEBTOON_LINKS} ORDER BY position) AS webtoon_urls`))
     .select('latest_chapter_fr', 'latest_chapter_en', 'synced_at')
 
@@ -470,6 +494,8 @@ async function save(
       `UPDATE webtoons SET
          latest_chapter_fr = GREATEST(latest_chapter_fr, ?::int),
          latest_chapter_en = GREATEST(latest_chapter_en, ?::int),
+         description_fr = COALESCE(description_fr, ?::text),
+         description_en = COALESCE(description_en, ?::text),
          artist = COALESCE(artist, ?::text),
          origin_country = COALESCE(origin_country, ?::text),
          -- Une fin deja saisie avant cette annee : on ne cree pas d'incoherence.
@@ -481,6 +507,8 @@ async function save(
       [
         fr,
         en,
+        details?.descriptionFr ?? null,
+        details?.descriptionEn ?? null,
         details?.artist ?? null,
         details?.country ?? null,
         details?.year ?? null,

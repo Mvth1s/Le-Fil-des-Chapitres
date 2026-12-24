@@ -37,7 +37,12 @@ export default class WebtoonsController {
       .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
       .if(signedIn, (query) => query.preload('links', orderLinks))
       .orderBy('title', 'asc')
-    return response.ok(webtoons)
+    // Resumes reserves a la fiche : la moitie du poids de la liste.
+    return response.ok(
+      webtoons.map((webtoon) =>
+        webtoon.serialize({ fields: { omit: ['descriptionFr', 'descriptionEn'] } })
+      )
+    )
   }
 
   async show(ctx: HttpContext) {
@@ -110,7 +115,10 @@ export default class WebtoonsController {
           {
             title: webtoonFields.title,
             author: webtoonFields.author,
-            description: webtoonFields.description ?? null,
+            descriptionFr: webtoonFields.descriptionFr ?? null,
+            descriptionEn: webtoonFields.descriptionEn ?? null,
+            mangaupdatesId: webtoonFields.mangaupdatesId ?? null,
+            mangadexId: webtoonFields.mangadexId ?? null,
             coverUrl: webtoonFields.coverUrl ?? null,
             chaptersTotal: webtoonFields.chaptersTotal ?? null,
             artist: webtoonFields.artist ?? null,
@@ -168,7 +176,10 @@ export default class WebtoonsController {
     const changes = {
       title: fields.title,
       author: fields.author,
-      ...(fields.description !== undefined && { description: fields.description }),
+      ...(fields.descriptionFr !== undefined && { descriptionFr: fields.descriptionFr }),
+      ...(fields.descriptionEn !== undefined && { descriptionEn: fields.descriptionEn }),
+      ...(fields.mangaupdatesId !== undefined && { mangaupdatesId: fields.mangaupdatesId }),
+      ...(fields.mangadexId !== undefined && { mangadexId: fields.mangadexId }),
       ...(fields.coverUrl !== undefined && { coverUrl: fields.coverUrl }),
       ...(fields.chaptersTotal !== undefined && { chaptersTotal: fields.chaptersTotal }),
       ...(fields.artist !== undefined && { artist: fields.artist }),

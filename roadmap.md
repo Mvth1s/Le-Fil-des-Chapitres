@@ -835,17 +835,17 @@ Pistes non planifiées, à rediscuter le moment venu :
 
 ### Idées notées le 24/12/2026 (à planifier)
 
-**Fiches en français et en anglais.** Titre et description dans les deux langues, avec un choix
-de langue à l'affichage. Aujourd'hui, une seule description par webtoon : 41 en français
-(MangaDex), 230 en anglais (MangaUpdates).
-- À décider : table de traductions ou colonnes par langue ; source des textes français
-  manquants (manga-scantrad, site de lecture principal de Mvth1s, ou rédaction à la main).
+**Fait le 24/12/2026 (0.9.0).** Résumés en français et en anglais, avec le choix sur la fiche. 239
+résumés français rédigés à partir des textes anglais. Les titres dans les deux langues passent par
+les titres alternatifs, déjà rattachés à une langue. Recherche à l'ajout dans MangaUpdates et
+MangaDex. Changement de domaine d'un site de lecture en un seul endroit, sans table : les sites sont
+déduits des liens. Colonne `webtoons.link` supprimée.
+- Reste à faire : supprimer la colonne `webtoons.description`, gardée pour un retour arrière.
 
 **Fait le 24/12/2026 (0.4.0).** Plusieurs liens de lecture par webtoon (`webtoon_links`), artiste,
 pays, dates, genres étendus et classés, dernier chapitre connu en FR et en EN avec relevé chaque
 nuit (`webtoons:sync`). Suivi FR et EN : une seule progression, le chapitre 50 est le même dans les
 deux langues ; seul le dernier chapitre disponible est séparé.
-- Reste à faire : supprimer la colonne `webtoons.link`, gardée pour un retour arrière.
 - Dates de fin : aucune des sources ne les donne, à saisir à la main.
 
 **Sources multiples pour le catalogue.** Souhait de Mvth1s : lire surtout en français
@@ -853,10 +853,6 @@ deux langues ; seul le dernier chapitre disponible est séparé.
 d'origine : importer tous les webtoons français de manga-scantrad.
 - manga-scantrad : le 24/12/2026, l'outil de lecture de Claude a été refusé par le site
   (`robots_disallowed`). Pas de lecture automatique ; liens ajoutés à la main.
-- Piste proposée, à valider : recherche à la demande dans MangaDex et MangaUpdates au moment
-  d'ajouter un titre, plutôt qu'un import en masse.
-- Piste proposée, à valider : une table des sites (nom, langue, domaine) reliée à
-  `webtoon_links`, pour corriger un changement de domaine en un seul endroit.
 
 **Sources de chapitres supplémentaires.** Le relevé de nuit couvre MangaDex et MangaUpdates. Le
 français y est incomplet : le 24/12/2026, 92 séries sur les 270 suivies ont un chapitre français sur MangaDex.

@@ -57,8 +57,19 @@ export default class Webtoon extends BaseModel {
   @column()
   declare author: string
 
+  // Resume par langue ; la fiche affiche le francais s'il existe.
   @column()
-  declare description: string | null
+  declare descriptionFr: string | null
+
+  @column()
+  declare descriptionEn: string | null
+
+  // Sources lues par webtoons:sync et citees sur la fiche. NULL = non suivie.
+  @column()
+  declare mangaupdatesId: string | null
+
+  @column()
+  declare mangadexId: string | null
 
   @column()
   declare coverUrl: string | null

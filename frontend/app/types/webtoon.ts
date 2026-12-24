@@ -37,6 +37,12 @@ export type OriginCountry = (typeof ORIGIN_COUNTRIES)[number]
 
 // Informations facultatives d'une fiche. null = inconnu.
 export interface WebtoonDetails {
+  // Resumes : absents de GET /api/webtoons, qui ne sert pas a les lire.
+  descriptionFr?: string | null
+  descriptionEn?: string | null
+  // Sources suivies par le releve de nuit.
+  mangaupdatesId?: string | null
+  mangadexId?: string | null
   artist?: string | null
   originCountry?: OriginCountry | null
   // "AAAA", "AAAA-MM" ou "AAAA-MM-JJ".
@@ -83,7 +89,6 @@ export interface Webtoon extends WebtoonDetails {
   id: string
   title: string
   author: string
-  description: string | null
   coverUrl: string | null
   chaptersTotal: number | null
   publicationStatus: PublicationStatus
@@ -109,7 +114,6 @@ export interface WebtoonFormPayload extends WebtoonDetails {
   title: string
   author: string
   // null efface la valeur, absent la laisse inchangee.
-  description?: string | null
   coverUrl?: string | null
   chaptersTotal?: number | null
   // Toujours envoyes : null efface le jour ou la frequence.
@@ -128,6 +132,34 @@ export interface WebtoonFormPayload extends WebtoonDetails {
 export interface WebtoonCoverChange {
   file: File | null
   remove: boolean
+}
+
+// Resultat de GET /api/catalogue-lookup : titre trouve sur MangaUpdates.
+export interface LookupResult {
+  sourceId: string
+  title: string
+  type: string
+  year: string | null
+  // Fiche existante du catalogue, null sinon.
+  webtoonId: string | null
+}
+
+// GET /api/catalogue-lookup/:sourceId : champs du formulaire d'ajout.
+export interface LookupDetails extends WebtoonDetails {
+  title: string
+  author: string | null
+  coverUrl: string | null
+  publicationStatus: PublicationStatus
+  genres: Genre[]
+  duplicates: PossibleDuplicate[]
+}
+
+// Element de GET /api/reading-sites.
+export interface ReadingSite {
+  host: string
+  links: number
+  webtoons: number
+  languages: LinkLanguage[]
 }
 
 // Element de GET /api/trash (roadmap etape 19) : webtoon en corbeille, avec

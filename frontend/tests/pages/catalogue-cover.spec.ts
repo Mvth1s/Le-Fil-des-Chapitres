@@ -20,7 +20,6 @@ const WEBTOON: Webtoon = {
   id: '6a1f1c0e-2b7d-4c8e-9f3a-1d2e3f4a5b6c',
   title: 'Titre',
   author: 'Auteur',
-  description: null,
   coverUrl: null,
   chaptersTotal: null,
   publicationStatus: 'ongoing',

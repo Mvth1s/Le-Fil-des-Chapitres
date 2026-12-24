@@ -79,6 +79,7 @@ const chaptersSchema = () => vine.number().withoutDecimals().min(0).max(IMPORT_M
 const webtoonSchema = vine.object({
   title: vine.string().trim().minLength(1).maxLength(255),
   author: vine.string().trim().minLength(1).maxLength(255),
+  // Fichiers exportes avant la 0.9.0 : une seule description, sources comprises.
   description: vine.string().trim().maxLength(IMPORT_MAX_TEXT).nullable().optional(),
   // URL https externe, ou chemin d'une couverture envoyee
   // (/api/covers/<uuid>.webp, roadmap etape 21) tel qu'exporte. Le chemin

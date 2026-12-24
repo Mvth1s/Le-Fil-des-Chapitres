@@ -29,7 +29,10 @@ export interface ExportedEntry {
   webtoon: {
     title: string
     author: string
-    description: string | null
+    descriptionFr: string | null
+    descriptionEn: string | null
+    mangaupdatesId: string | null
+    mangadexId: string | null
     coverUrl: string | null
     links: { url: string; language: LinkLanguage }[]
     artist: string | null
@@ -92,7 +95,10 @@ interface EntryRow {
   finished_at: string | null
   title: string
   author: string
-  description: string | null
+  description_fr: string | null
+  description_en: string | null
+  mangaupdates_id: string | null
+  mangadex_id: string | null
   cover_url: string | null
   artist: string | null
   origin_country: OriginCountry | null
@@ -135,7 +141,10 @@ export async function buildExport(
       'user_webtoons.comment',
       'webtoons.title',
       'webtoons.author',
-      'webtoons.description',
+      'webtoons.description_fr',
+      'webtoons.description_en',
+      'webtoons.mangaupdates_id',
+      'webtoons.mangadex_id',
       'webtoons.cover_url',
       'webtoons.artist',
       'webtoons.origin_country',
@@ -226,7 +235,10 @@ export async function buildExport(
     webtoon: {
       title: entry.title,
       author: entry.author,
-      description: entry.description,
+      descriptionFr: entry.description_fr,
+      descriptionEn: entry.description_en,
+      mangaupdatesId: entry.mangaupdates_id,
+      mangadexId: entry.mangadex_id,
       coverUrl: entry.cover_url,
       links: linksByWebtoon.get(entry.webtoon_id) ?? [],
       artist: entry.artist,

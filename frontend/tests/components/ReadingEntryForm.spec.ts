@@ -28,7 +28,6 @@ function makeEntry(
       id: 'webtoon-1',
       title: 'Titre',
       author: 'Auteur',
-      description: null,
       coverUrl: null,
       chaptersTotal,
       publicationStatus,

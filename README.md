@@ -176,8 +176,8 @@ node ace webtoons:sync --dry-run   # affiche sans rien écrire
 node ace webtoons:sync
 ```
 
-La commande suit les fiches dont la description contient une ligne `Source : ` vers MangaUpdates
-ou MangaDex, et celles qui ont un lien de lecture `webtoons.com`. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
+La commande suit les fiches qui ont une fiche MangaUpdates ou MangaDex renseignée (« Sources suivies »
+dans le formulaire), et celles qui ont un lien de lecture `webtoons.com`. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
 
 Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
 Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
