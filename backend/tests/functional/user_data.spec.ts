@@ -9,7 +9,7 @@ import Tag, { TAGS_PER_USER_LIMIT } from '#models/tag'
 import User from '#models/user'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
-import { testUser } from '#tests/helpers/auth'
+import { createUser, testUser } from '#tests/helpers/auth'
 import { csvEscape, csvTextCell, type ExportDocument } from '#services/data_export'
 import type { ImportReport } from '#services/data_import'
 import { IMPORT_MAX_ENTRIES } from '#validators/import_data'
@@ -472,6 +472,48 @@ test.group('User data - import', (group) => {
 
     response.assertStatus(200)
     assert.lengthOf((response.body() as ImportReport).errors, 0)
+  })
+
+  test('admin : les liens absents sont ajoutes a la fiche, un compte simple n ajoute rien', async ({
+    client,
+    assert,
+  }) => {
+    const { webtoon, entry } = await createListedWebtoon('Vorlune Liens')
+    const other = { url: 'https://example.com/autre', language: 'en' as const }
+    const document = payload([
+      importEntry('Vorlune Liens', {
+        webtoon: { links: [{ url: LINK, language: 'fr' }, other] },
+        chaptersRead: 0,
+      }),
+    ])
+    const send = async (user: User) => {
+      const response = await client
+        .post('/api/user/import')
+        .loginAs(user)
+        .qs({ mode: 'apply' })
+        .json(document)
+      response.assertStatus(200)
+      return response.body() as ImportReport
+    }
+    const urls = async () => {
+      const links = await webtoon.related('links').query().orderBy('position', 'asc')
+      return links.map((link) => link.url)
+    }
+
+    await send(await createUser('vorlune_simple'))
+    assert.deepEqual(await urls(), [LINK])
+
+    const report = await send(await testUser())
+    assert.deepInclude(report.summary, { toUpdate: 1, unchanged: 0, errors: 0 })
+    assert.deepEqual(report.toUpdate[0].warnings, ['Lien de lecture ajouté à la fiche.'])
+    assert.deepEqual(await urls(), [LINK, other.url])
+    // La date de derniere progression ne bouge pas.
+    const before = entry.updatedAt.toMillis()
+    await entry.refresh()
+    assert.equal(entry.updatedAt.toMillis(), before)
+
+    const again = await send(await testUser())
+    assert.deepInclude(again.summary, { toUpdate: 0, unchanged: 1 })
   })
 
   test('un webtoon en corbeille est signale en apercu et restaure seulement en apply', async ({

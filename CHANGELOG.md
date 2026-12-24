@@ -8,6 +8,10 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ### Ajouté
 
+- Import : un administrateur peut ajouter des liens de lecture à des fiches existantes. Les liens en place ne changent pas.
+
+### Ajouté
+
 - Relevé de nuit : flux RSS de WEBTOON, pour toute fiche avec un lien `webtoons.com` en français ou en anglais. 16 liens officiels français ajoutés au catalogue.
 - Notifications Discord sur deux salons : bilan du relevé, et vie du projet (déploiements, CI en échec, PR, issues, versions). Sans webhook configuré, rien n'est envoyé.
 
