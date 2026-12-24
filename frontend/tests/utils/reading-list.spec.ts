@@ -26,7 +26,6 @@ function entry(opts: EntryOptions): UserWebtoon {
     id: `w-${opts.title}`,
     title: opts.title,
     author: opts.author ?? 'Auteur',
-    description: null,
     coverUrl: null,
     chaptersTotal: opts.chaptersTotal ?? null,
     publicationStatus: 'ongoing',

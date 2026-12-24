@@ -19,7 +19,8 @@ import {
 
 const props = withDefaults(
   defineProps<{
-    initialValue?: Webtoon
+    // Partiel : fiche preremplie par WebtoonLookup.
+    initialValue?: Partial<Webtoon>
     genres: Genre[]
     submitLabel: string
     errors?: Record<string, string>
@@ -40,7 +41,22 @@ const emit = defineEmits<{
 
 const title = ref(props.initialValue?.title ?? '')
 const author = ref(props.initialValue?.author ?? '')
-const description = ref(props.initialValue?.description ?? '')
+const descriptionFr = ref(props.initialValue?.descriptionFr ?? '')
+const descriptionEn = ref(props.initialValue?.descriptionEn ?? '')
+const summaries = [
+  { key: 'descriptionFr', label: 'Résumé en français', lang: 'fr', model: descriptionFr },
+  { key: 'descriptionEn', label: 'Résumé en anglais', lang: 'en', model: descriptionEn },
+] as const
+// Sources suivies : adresses affichees, identifiants enregistres.
+const mangaupdates = ref(sourceUrl('mangaupdates', props.initialValue?.mangaupdatesId) ?? '')
+const mangadex = ref(sourceUrl('mangadex', props.initialValue?.mangadexId) ?? '')
+const sourceErrors = ref<Record<string, string>>({})
+function readSource(source: 'mangaupdates' | 'mangadex', value: string) {
+  if (value.trim() === '') return null
+  const id = sourceIdFrom(source, value)
+  if (!id) sourceErrors.value[source] = "Cette adresse n'est pas celle d'une fiche de ce site."
+  return id
+}
 // Couverture (roadmap etape 21) : URL externe OU fichier envoye. Une
 // couverture deja envoyee (chemin local /api/covers/...) n'apparait pas
 // dans le champ URL : le formulaire s'ouvre alors en mode fichier.
@@ -150,7 +166,7 @@ const releaseFrequencyOptions = [
   { value: '', label: 'Non renseignée' },
   ...RELEASE_FREQUENCIES.map((value) => ({ value, label: RELEASE_FREQUENCY_LABELS[value] })),
 ]
-const selectedGenreIds = ref<string[]>(props.initialValue?.genres.map((genre) => genre.id) ?? [])
+const selectedGenreIds = ref<string[]>(props.initialValue?.genres?.map((genre) => genre.id) ?? [])
 
 // Titres alternatifs (roadmap etape 16). `key` : identifiant local stable
 // d'une ligne, pour le :key du v-for et pour rattacher les erreurs du
@@ -291,6 +307,10 @@ const isHttpCover = computed(
 )
 
 function handleSubmit() {
+  sourceErrors.value = {}
+  const mangaupdatesId = readSource('mangaupdates', mangaupdates.value)
+  const mangadexId = readSource('mangadex', mangadex.value)
+  if (Object.keys(sourceErrors.value).length > 0) return
   const filledRows = alternativeTitles.value.filter((row) => row.title.trim() !== '')
   submittedRowKeys.value = filledRows.map((row) => row.key)
   const filledLinks = links.value.filter((row) => row.url.trim() !== '')
@@ -300,7 +320,10 @@ function handleSubmit() {
     title: title.value,
     author: author.value,
     // null efface la valeur, undefined la laisse inchangee.
-    description: description.value.trim() || null,
+    descriptionFr: descriptionFr.value.trim() || null,
+    descriptionEn: descriptionEn.value.trim() || null,
+    mangaupdatesId,
+    mangadexId,
     // Mode fichier : coverUrl absent, la couverture est envoyee a part. Une
     // couverture envoyee n'est pas effacee par un champ URL laisse vide.
     coverUrl: urlMode ? coverUrl.value.trim() || (hasLocalCover ? undefined : null) : undefined,
@@ -355,18 +378,23 @@ function handleSubmit() {
       </div>
       <AppInput v-model="author" label="Auteur" :error="errors.author" />
 
-      <div class="webtoon-form__field">
-        <label for="webtoon-description" class="webtoon-form__label">Description</label>
+      <div v-for="summary in summaries" :key="summary.key" class="webtoon-form__field">
+        <label :for="`webtoon-${summary.key}`" class="webtoon-form__label">{{ summary.label }}</label>
         <textarea
-          id="webtoon-description"
-          v-model="description"
+          :id="`webtoon-${summary.key}`"
+          v-model="summary.model.value"
           rows="5"
+          :lang="summary.lang"
           class="webtoon-form__textarea"
-          :aria-invalid="!!errors.description"
-          :aria-describedby="errors.description ? 'webtoon-description-error' : undefined"
+          :aria-invalid="!!errors[summary.key]"
+          :aria-describedby="errors[summary.key] ? `webtoon-${summary.key}-error` : undefined"
         />
-        <p v-if="errors.description" id="webtoon-description-error" class="webtoon-form__error">
-          {{ errors.description }}
+        <p
+          v-if="errors[summary.key]"
+          :id="`webtoon-${summary.key}-error`"
+          class="webtoon-form__error"
+        >
+          {{ errors[summary.key] }}
         </p>
       </div>
 
@@ -471,8 +499,7 @@ function handleSubmit() {
         <legend class="webtoon-form__label">Origine et dates</legend>
         <p class="webtoon-form__hint">
           Dates : une année (2020), un mois (2020-05) ou un jour (2020-05-12). Les derniers
-          chapitres se mettent à jour seuls si la description contient une ligne
-          « Source : » vers MangaUpdates ou MangaDex.
+          chapitres se mettent à jour seuls avec une source suivie ci-dessous.
         </p>
         <div class="webtoon-form__details">
           <AppInput v-model="artist" label="Artiste" :error="errors.artist" />
@@ -500,6 +527,28 @@ function handleSubmit() {
             label="Dernier chapitre en anglais"
             type="number"
             :error="errors.latestChapterEn"
+          />
+        </div>
+      </fieldset>
+
+      <fieldset class="webtoon-form__field webtoon-form__fieldset">
+        <legend class="webtoon-form__label">Sources suivies</legend>
+        <p class="webtoon-form__hint">
+          Colle l'adresse de la fiche sur l'un de ces sites : les nouveaux chapitres sont relevés
+          chaque nuit.
+        </p>
+        <div class="webtoon-form__details">
+          <AppInput
+            v-model="mangaupdates"
+            label="Fiche MangaUpdates"
+            placeholder="https://www.mangaupdates.com/series/..."
+            :error="sourceErrors.mangaupdates || errors.mangaupdatesId"
+          />
+          <AppInput
+            v-model="mangadex"
+            label="Fiche MangaDex"
+            placeholder="https://mangadex.org/title/..."
+            :error="sourceErrors.mangadex || errors.mangadexId"
           />
         </div>
       </fieldset>

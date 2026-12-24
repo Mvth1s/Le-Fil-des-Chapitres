@@ -120,6 +120,13 @@ describe('WebtoonForm : soumission', () => {
     await inputs(wrapper)[0]!.setValue('Solo Leveling')
     await inputs(wrapper)[1]!.setValue('Chugong')
     await wrapper.findAll('input[type="checkbox"]')[1]!.setValue(true)
+    const source = wrapper.get('input[placeholder*="mangaupdates"]')
+    // Adresse d'un autre site : rien n'est envoye.
+    await source.setValue('https://exemple.test/series/abc1234')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+    expect(wrapper.text()).toContain("n'est pas celle d'une fiche")
+    await source.setValue('https://www.mangaupdates.com/series/abc1234/titre')
     await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('submit')).toEqual([
@@ -127,7 +134,10 @@ describe('WebtoonForm : soumission', () => {
         {
           title: 'Solo Leveling',
           author: 'Chugong',
-          description: null,
+          descriptionFr: null,
+          descriptionEn: null,
+          mangaupdatesId: 'abc1234',
+          mangadexId: null,
           coverUrl: null,
           chaptersTotal: null,
           artist: null,
@@ -164,7 +174,10 @@ describe('WebtoonForm : soumission', () => {
     expect(wrapper.emitted('submit')?.[0]?.[0]).toEqual({
       title: 'Titre',
       author: 'Auteur',
-      description: 'Une histoire',
+      descriptionFr: 'Une histoire',
+      descriptionEn: null,
+      mangaupdatesId: null,
+      mangadexId: null,
       coverUrl: 'https://exemple.test/c.jpg',
       chaptersTotal: 120,
       artist: 'Dessin',
@@ -262,12 +275,12 @@ describe('WebtoonForm : parution', () => {
 describe('WebtoonForm : erreurs', () => {
   it('affiche les erreurs description et genreIds, aria-invalid sur la textarea', () => {
     const wrapper = mountForm({
-      errors: { description: 'Trop longue', genreIds: 'Genre inconnu' },
+      errors: { descriptionFr: 'Trop longue', genreIds: 'Genre inconnu' },
     })
     const textarea = wrapper.get('textarea')
     expect(textarea.attributes('aria-invalid')).toBe('true')
-    expect(textarea.attributes('aria-describedby')).toBe('webtoon-description-error')
-    expect(wrapper.get('#webtoon-description-error').text()).toBe('Trop longue')
+    expect(textarea.attributes('aria-describedby')).toBe('webtoon-descriptionFr-error')
+    expect(wrapper.get('#webtoon-descriptionFr-error').text()).toBe('Trop longue')
     expect(wrapper.get('fieldset .webtoon-form__error').text()).toBe('Genre inconnu')
   })
 
@@ -282,7 +295,6 @@ const EXISTING: Webtoon = {
   id: 'webtoon-1',
   title: 'Solo Leveling',
   author: 'Chugong',
-  description: null,
   coverUrl: null,
   chaptersTotal: null,
   publicationStatus: 'ongoing',

@@ -19,6 +19,8 @@ const TagsController = () => import('#controllers/tags_controller')
 const TrashController = () => import('#controllers/trash_controller')
 const UserDataController = () => import('#controllers/user_data_controller')
 const CoversController = () => import('#controllers/covers_controller')
+const CatalogueLookupController = () => import('#controllers/catalogue_lookup_controller')
+const ReadingSitesController = () => import('#controllers/reading_sites_controller')
 const AccountController = () => import('#controllers/account_controller')
 const AuthController = () => import('#controllers/auth_controller')
 
@@ -91,6 +93,16 @@ router
     // restaurer et retirer une couverture sont reserves a l'admin
     // (middleware "admin", 403 JSON, pose apres "auth").
     router.post('/webtoons', [WebtoonsController, 'store'])
+    // Recherche a l'ajout : preremplit le formulaire depuis MangaUpdates et
+    // MangaDex (services/catalogue_lookup.ts).
+    router.get('/catalogue-lookup', [CatalogueLookupController, 'index'])
+    router
+      .get('/catalogue-lookup/:sourceId', [CatalogueLookupController, 'show'])
+      .where('sourceId', /^[0-9a-z]{1,12}$/)
+    // Sites de lecture : un changement de domaine en un seul endroit.
+    router.get('/reading-sites', [ReadingSitesController, 'index']).use(middleware.admin())
+    router.put('/reading-sites', [ReadingSitesController, 'update']).use(middleware.admin())
+
     router.put('/webtoons/:id', [WebtoonsController, 'update']).use(middleware.admin())
     router.delete('/webtoons/:id', [WebtoonsController, 'destroy']).use(middleware.admin())
     router.post('/webtoons/:id/restore', [WebtoonsController, 'restore']).use(middleware.admin())

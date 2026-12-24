@@ -90,3 +90,31 @@ export function remainingChaptersLabel(
   const label = `${String(first.count)} à lire en ${first.language.toUpperCase()}`
   return second ? `${label}, ${String(second.count)} en ${second.language.toUpperCase()}` : label
 }
+
+const SOURCES = {
+  mangaupdates: {
+    url: 'https://www.mangaupdates.com/series/',
+    pattern: /^(?:https?:\/\/(?:www\.)?mangaupdates\.com\/series\/)?([0-9a-z]{1,12})(?:[/?#].*)?$/i,
+  },
+  mangadex: {
+    url: 'https://mangadex.org/title/',
+    pattern:
+      /^(?:https?:\/\/(?:www\.)?mangadex\.org\/title\/)?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:[/?#].*)?$/i,
+  },
+}
+
+/** Adresse publique d'une source, null sans identifiant. */
+export function sourceUrl(source: keyof typeof SOURCES, id?: string | null): string | null {
+  return id ? `${SOURCES[source].url}${id}` : null
+}
+
+/** Identifiant tire d'une adresse collee ; null si elle ne correspond pas. */
+export function sourceIdFrom(source: keyof typeof SOURCES, value: string): string | null {
+  return SOURCES[source].pattern.exec(value.trim())?.[1]?.toLowerCase() ?? null
+}
+
+/** Domaine seul, meme si une adresse complete a ete collee. */
+export function siteHost(value: string): string {
+  const text = value.trim().toLowerCase()
+  return URL.canParse(text) ? new URL(text).hostname : text
+}

@@ -80,7 +80,9 @@ tags par nom.
 |---|---|---|---|
 | `title` | chaîne | oui | 1 à 255 caractères. Sert à retrouver le webtoon (voir 4.1). |
 | `author` | chaîne | oui | 1 à 255 caractères. |
-| `description` | chaîne ou `null` | non | 10 000 caractères au plus. |
+| `descriptionFr`, `descriptionEn` | chaîne ou `null` | non | Résumé par langue, 10 000 caractères au plus chacun. |
+| `mangaupdatesId`, `mangadexId` | chaîne ou `null` | non | Sources suivies : identifiants tirés de leur adresse. |
+| `description` | chaîne ou `null` | non | Exports antérieurs à la 0.9.0. Lue à l'import : langue reconnue, ligne « Source : » convertie en identifiant. Plus jamais écrite. |
 | `coverUrl` | chaîne ou `null` | non | URL `https://` (500 caractères au plus), ou chemin d'une couverture envoyée `/api/covers/<uuid>.webp`. Voir 1.1. |
 | `links` | tableau | non | `[{ "url", "language" }]`, 10 au plus, le premier est le lien principal ; `language` parmi `fr`, `en`, `ko`, `ja`, `zh`, `other`. |
 | `link` | chaîne ou `null` | non | Exports antérieurs à la 0.4.0 : un seul lien. Lu à l'import si `links` est absent (langue `other`), plus jamais écrit. |
@@ -123,7 +125,10 @@ Indenté ici pour la lecture.
       "webtoon": {
         "title": "Garbage Time",
         "author": "2sung",
-        "description": null,
+        "descriptionFr": null,
+        "descriptionEn": null,
+        "mangaupdatesId": null,
+        "mangadexId": null,
         "coverUrl": null,
         "links": [],
         "artist": null,

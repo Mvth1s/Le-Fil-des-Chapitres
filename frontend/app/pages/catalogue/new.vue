@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Genre, WebtoonCoverChange, WebtoonFormPayload } from '~/types/webtoon'
+import type { Genre, Webtoon, WebtoonCoverChange, WebtoonFormPayload } from '~/types/webtoon'
 
 const apiBase = useApiBase()
 const router = useRouter()
@@ -14,6 +14,15 @@ const submitLabel = computed(() =>
 )
 
 const { data: genres } = await useFetch<Genre[]>(`${apiBase}/genres`, { key: 'genres' })
+
+// Fiche trouvee par la recherche : le formulaire est recree avec ses valeurs.
+const picked = shallowRef<Partial<Webtoon>>()
+const formKey = ref(0)
+function usePicked(value: Partial<Webtoon>) {
+  picked.value = value
+  errors.value = {}
+  formKey.value++
+}
 
 // La couverture envoyee a besoin de l'id du webtoon : elle part APRES la
 // creation (roadmap etape 21). Si son envoi echoue, le webtoon existe deja :
@@ -68,7 +77,10 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
       title="Ajouter un webtoon"
       subtitle="Le titre rejoint le catalogue commun ; tu pourras ensuite l'ajouter à ta liste."
     />
+    <WebtoonLookup @pick="usePicked" />
     <WebtoonForm
+      :key="formKey"
+      :initial-value="picked"
       :genres="genres ?? []"
       :submit-label="submitLabel"
       :errors="errors"

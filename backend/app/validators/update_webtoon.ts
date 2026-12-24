@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { IMPORT_MAX_CHAPTERS, IMPORT_MAX_TEXT } from '#validators/import_data'
+import { IMPORT_MAX_CHAPTERS } from '#validators/import_data'
 import { coverUrlSchema } from '#validators/cover_url_rule'
 import { webtoonDetailsRules } from '#validators/webtoon_details_rules'
 import { releaseScheduleRules } from '#validators/release_schedule_rules'
@@ -42,8 +42,6 @@ export const updateWebtoonValidator = vine.compile(
         return !(await isNormalizedTitleTaken(db, value, field.meta.webtoonId))
       }),
     author: vine.string().trim().minLength(1).maxLength(255),
-    // null efface la valeur, absent la laisse inchangee.
-    description: vine.string().trim().maxLength(IMPORT_MAX_TEXT).nullable().optional(),
     // URL https, ou chemin local actuel renvoye tel quel par le formulaire
     // (roadmap etape 21, voir cover_url_rule.ts et le controleur).
     // Sur une union, optional() passe avant nullable() : dans l'autre ordre,

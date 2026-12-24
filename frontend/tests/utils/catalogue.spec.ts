@@ -9,7 +9,6 @@ const romance = { id: 'g2', name: 'Romance', slug: 'romance', kind: 'genre' as c
 function webtoon(over: Partial<Webtoon> & Pick<Webtoon, 'id' | 'title'>): Webtoon {
   return {
     author: 'Auteur',
-    description: null,
     coverUrl: null,
     chaptersTotal: null,
     publicationStatus: 'ongoing',
