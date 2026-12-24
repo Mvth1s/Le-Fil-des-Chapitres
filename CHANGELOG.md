@@ -6,6 +6,14 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Site en français et en anglais, avec un choix par drapeau dans le header. Première visite : français si le navigateur est en français, anglais sinon. Genres, dates, messages d'erreur et page Confidentialité compris.
+
+### Modifié
+
+- Header sur deux lignes en dessous de 1500 px de large.
+
 ## [0.10.0] - 2026-12-24
 
 ### Ajouté

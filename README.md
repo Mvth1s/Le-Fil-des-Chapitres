@@ -42,6 +42,7 @@
 
 **Application**
 - 👥 Inscription validée par l'administrateur, données isolées par compte, rôle administrateur
+- 🌍 En français et en anglais
 - 🌗 Thème clair ou sombre, application installable (PWA)
 - 🐳 Lancement complet avec Docker Compose
 
