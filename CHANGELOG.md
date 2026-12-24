@@ -6,6 +6,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
 ### Ajouté
 
 - Import : un administrateur peut ajouter des liens de lecture à des fiches existantes. Les liens en place ne changent pas.
@@ -224,7 +226,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.2.0...v0.3.0
