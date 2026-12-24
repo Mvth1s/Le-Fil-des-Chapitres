@@ -14,7 +14,7 @@ const name = useId()
 
 const options: { value: ThemeChoice; label: string }[] = THEME_CHOICES.map((value) => ({
   value,
-  label: THEME_LABELS[value],
+  label: t(THEME_LABELS[value]),
 }))
 </script>
 
@@ -22,12 +22,12 @@ const options: { value: ThemeChoice; label: string }[] = THEME_CHOICES.map((valu
   <!-- Masque (place gardee, pas de decalage) jusqu'a la relecture du choix
        memorise : evite d'afficher "Clair" coche en theme sombre. -->
   <fieldset class="theme-switcher" :class="{ 'is-pending': !ready }">
-    <legend class="sr-only">Thème</legend>
+    <legend class="sr-only">{{ t('Thème') }}</legend>
     <label
       v-for="option in options"
       :key="option.value"
       class="theme-switcher__option"
-      :title="`Thème ${option.label.toLowerCase()}`"
+      :title="t('Thème {0}', [option.label.toLowerCase()])"
     >
       <input
         type="radio"

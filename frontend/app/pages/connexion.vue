@@ -32,10 +32,10 @@ async function handleSubmit() {
     errors.value = extractValidationErrors(err)
     if (Object.keys(errors.value).length === 0) {
       const { statusCode, data } = err as { statusCode?: number; data?: { message?: string } }
-      if (statusCode === 400) globalError.value = 'Identifiants invalides.'
+      if (statusCode === 400) globalError.value = t('Identifiants invalides.')
       // 403 : compte pas encore valide. 429 : trop d'essais, avec le delai restant.
-      else if ((statusCode === 403 || statusCode === 429) && data?.message) globalError.value = data.message
-      else globalError.value = 'La connexion a échoué. Réessaie dans un instant.'
+      else if ((statusCode === 403 || statusCode === 429) && data?.message) globalError.value = translateMessage(data.message)
+      else globalError.value = t('La connexion a échoué. Réessaie dans un instant.')
     }
     password.value = ''
     await form.value?.focusFirstError()
@@ -46,27 +46,27 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <AuthPanel title="Connexion" subtitle="Retrouve ta liste de lecture là où tu l'as laissée.">
+  <AuthPanel :title="t('Connexion')" :subtitle="t('Retrouve ta liste de lecture là où tu l\'as laissée.')">
     <p v-if="passwordChanged" class="auth-info" role="status">
-      Ton mot de passe a été changé. Connecte-toi avec le nouveau.
+      {{ t('Ton mot de passe a été changé. Connecte-toi avec le nouveau.') }}
     </p>
     <AuthForm
       ref="form"
-      submit-label="Se connecter"
+      :submit-label="t('Se connecter')"
       :submitting="submitting"
       :global-error="globalError"
       @submit="handleSubmit"
     >
       <AppInput
         v-model="identifier"
-        label="Pseudo ou adresse e-mail"
+        :label="t('Pseudo ou adresse e-mail')"
         name="username"
         autocomplete="username"
         :error="errors.identifier"
       />
       <AppInput
         v-model="password"
-        label="Mot de passe"
+        :label="t('Mot de passe')"
         type="password"
         name="password"
         autocomplete="current-password"
@@ -74,10 +74,10 @@ async function handleSubmit() {
       />
     </AuthForm>
     <p class="auth-note">
-      Pas encore de compte ? <NuxtLink :to="SIGNUP_PATH">Créer un compte</NuxtLink>
+      {{ t('Pas encore de compte ?') }} <NuxtLink :to="SIGNUP_PATH">{{ t('Créer un compte') }}</NuxtLink>
     </p>
     <p class="auth-note">
-      Mot de passe oublié ? Demande un lien de réinitialisation à la personne qui gère le site.
+      {{ t('Mot de passe oublié ? Demande un lien de réinitialisation à la personne qui gère le site.') }}
     </p>
   </AuthPanel>
 </template>

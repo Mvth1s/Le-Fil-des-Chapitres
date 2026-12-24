@@ -25,11 +25,11 @@ const facts = computed(() => {
   const value = webtoon.value
   if (!value) return []
   return [
-    { label: 'Artiste', value: value.artist },
-    { label: 'Pays', value: value.originCountry ? COUNTRY_LABELS[value.originCountry] : null },
-    { label: 'Publication', value: releasePeriodLabel(value) },
-    { label: 'Dernier chapitre en français', value: value.latestChapterFr },
-    { label: 'Dernier chapitre en anglais', value: value.latestChapterEn },
+    { label: t('Artiste'), value: value.artist },
+    { label: t('Pays'), value: value.originCountry ? t(COUNTRY_LABELS[value.originCountry]) : null },
+    { label: t('Publication'), value: releasePeriodLabel(value) },
+    { label: t('Dernier chapitre en français'), value: value.latestChapterFr },
+    { label: t('Dernier chapitre en anglais'), value: value.latestChapterEn },
   ].filter((fact) => fact.value)
 })
 
@@ -53,15 +53,15 @@ async function handleDelete() {
     const title = webtoon.value?.title
     await $fetch(`${apiBase}/webtoons/${webtoonId}`, { method: 'DELETE' })
     confirmOpen.value = false
-    toast.success('Déplacé dans la corbeille.', {
-      label: 'Annuler',
+    toast.success(t('Déplacé dans la corbeille.'), {
+      label: t('Annuler'),
       handler: async () => {
         await restore(webtoonId, title)
       },
     })
     await router.push('/catalogue')
   } catch (error) {
-    toast.error(adminActionErrorMessage(error, 'La suppression a échoué. Réessaie dans un instant.'))
+    toast.error(adminActionErrorMessage(error, t('La suppression a échoué. Réessaie dans un instant.')))
   } finally {
     deleting.value = false
   }
@@ -85,7 +85,7 @@ const listEntry = computed(() =>
 
 const statusOptions = USER_WEBTOON_STATUSES.map((value) => ({
   value,
-  label: STATUS_LABELS[value],
+  label: t(STATUS_LABELS[value]),
 }))
 const newStatus = ref<UserWebtoonStatus>('plan_to_read')
 const adding = ref(false)
@@ -128,15 +128,15 @@ async function handleAddToList() {
       method: 'POST',
       body: { webtoonId, status: newStatus.value },
     })
-    toast.success('Webtoon ajouté à ta liste de lecture.')
+    toast.success(t('Webtoon ajouté à ta liste de lecture.'))
     await refreshAndFocusLink()
   } catch (error) {
     if (isAlreadyInListError(error)) {
-      toast.error('Ce webtoon est déjà dans ta liste de lecture.')
+      toast.error(t('Ce webtoon est déjà dans ta liste de lecture.'))
       await refreshAndFocusLink()
     } else {
       const firstMessage = Object.values(extractValidationErrors(error))[0]
-      toast.error(firstMessage ?? "L'ajout à ta liste a échoué. Réessaie dans un instant.")
+      toast.error(firstMessage ?? t("L'ajout à ta liste a échoué. Réessaie dans un instant."))
     }
   } finally {
     adding.value = false
@@ -146,15 +146,15 @@ async function handleAddToList() {
 
 <template>
   <main class="page">
-    <NuxtLink to="/catalogue" class="back-link text-secondary">&larr; Retour au catalogue</NuxtLink>
+    <NuxtLink to="/catalogue" class="back-link text-secondary">{{ t('← Retour au catalogue') }}</NuxtLink>
 
-    <p v-if="pending" class="text-secondary">Chargement...</p>
+    <p v-if="pending" class="text-secondary">{{ t('Chargement...') }}</p>
 
     <div v-else-if="error" class="error-box" role="alert">
-      <p v-if="error.statusCode === 404">Ce webtoon n'existe pas.</p>
+      <p v-if="error.statusCode === 404">{{ t("Ce webtoon n'existe pas.") }}</p>
       <template v-else>
-        <p>Impossible de charger cette fiche pour le moment.</p>
-        <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+        <p>{{ t('Impossible de charger cette fiche pour le moment.') }}</p>
+        <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
       </template>
     </div>
 
@@ -167,14 +167,14 @@ async function handleAddToList() {
       />
 
       <div class="detail__main">
-        <AppPageHeader eyebrow="Fiche du catalogue" :title="webtoon.title" :subtitle="webtoon.author">
+        <AppPageHeader :eyebrow="t('Fiche du catalogue')" :title="webtoon.title" :subtitle="webtoon.author">
           <!-- Modifier et supprimer : administrateur seulement (roadmap etape 25). -->
           <template v-if="isAdmin" #actions>
             <AppButton :to="`/catalogue/${webtoonId}/edit`" variant="outline" size="sm">
-              Modifier
+              {{ t('Modifier') }}
             </AppButton>
             <AppButton variant="ghost" size="sm" :disabled="deleting" @click="confirmOpen = true">
-              Supprimer
+              {{ t('Supprimer') }}
             </AppButton>
           </template>
         </AppPageHeader>
@@ -188,14 +188,14 @@ async function handleAddToList() {
           class="detail__alt-titles"
           aria-labelledby="alt-titles-title"
         >
-          <h2 id="alt-titles-title" class="detail__alt-titles-title">Autres titres</h2>
+          <h2 id="alt-titles-title" class="detail__alt-titles-title">{{ t('Autres titres') }}</h2>
           <ul class="detail__alt-titles-list">
             <li v-for="alternative in webtoon.alternativeTitles" :key="alternative.id">
               <!-- lang : prononciation correcte par les lecteurs d'ecran. -->
               <span :lang="alternative.language === 'other' ? undefined : alternative.language">{{
                 alternative.title
               }}</span>
-              <span class="text-secondary"> ({{ TITLE_LANGUAGE_LABELS[alternative.language] }})</span>
+              <span class="text-secondary"> ({{ t(TITLE_LANGUAGE_LABELS[alternative.language]) }})</span>
             </li>
           </ul>
         </section>
@@ -203,15 +203,18 @@ async function handleAddToList() {
         <div class="detail__meta">
           <!-- Rythme de parution (roadmap etape 17). -->
           <p class="text-secondary detail__publication">
-            {{ PUBLICATION_STATUS_LABELS[webtoon.publicationStatus] }}
+            {{ t(PUBLICATION_STATUS_LABELS[webtoon.publicationStatus]) }}
             <template v-if="releaseScheduleLabel(webtoon)">
               <br>{{ releaseScheduleLabel(webtoon) }}
             </template>
           </p>
           <!-- Serie non terminee : le total = chapitres parus a ce jour. -->
           <p v-if="webtoon.chaptersTotal" class="text-secondary">
-            {{ webtoon.chaptersTotal }}
-            {{ webtoon.publicationStatus === 'finished' ? 'chapitres au total' : 'chapitres parus' }}
+            {{
+              webtoon.publicationStatus === 'finished'
+                ? t('{0} chapitres au total', [webtoon.chaptersTotal])
+                : t('{0} chapitres parus', [webtoon.chaptersTotal])
+            }}
           </p>
         </div>
 
@@ -223,11 +226,11 @@ async function handleAddToList() {
         </dl>
 
         <section v-if="webtoon.links?.length" aria-labelledby="links-title">
-          <h2 id="links-title" class="detail__alt-titles-title">Lire ce webtoon</h2>
+          <h2 id="links-title" class="detail__alt-titles-title">{{ t('Lire ce webtoon') }}</h2>
           <ul class="detail__links">
             <li v-for="link in webtoon.links" :key="link.url">
               <AppButton :href="link.url" variant="outline" size="sm">
-                {{ linkSite(link.url) }} ({{ LINK_LANGUAGE_LABELS[link.language] }})
+                {{ linkSite(link.url) }} ({{ t(LINK_LANGUAGE_LABELS[link.language]) }})
               </AppButton>
             </li>
           </ul>
@@ -236,10 +239,10 @@ async function handleAddToList() {
         <WebtoonSummary :webtoon="webtoon" />
 
         <section class="my-list" aria-labelledby="my-list-title">
-          <h2 id="my-list-title" class="my-list__title">Ma liste</h2>
+          <h2 id="my-list-title" class="my-list__title">{{ t('Ma liste') }}</h2>
           <template v-if="signedOut">
             <p class="my-list__visitor">
-              Connecte-toi pour ouvrir les liens de lecture et suivre ta progression.
+              {{ t('Connecte-toi pour ouvrir les liens de lecture et suivre ta progression.') }}
             </p>
             <AppButton
               :to="loginLocation(route.fullPath)"
@@ -247,22 +250,22 @@ async function handleAddToList() {
               size="sm"
               class="my-list__login"
             >
-              Se connecter
+              {{ t('Se connecter') }}
             </AppButton>
           </template>
           <p v-else-if="listPending && !listEntries" class="text-secondary" role="status">
-            Chargement...
+            {{ t('Chargement...') }}
           </p>
           <div v-else-if="listError" class="error-box" role="alert">
-            <p>Impossible de vérifier ta liste de lecture pour le moment.</p>
-            <AppButton variant="outline" size="sm" @click="refreshList()">Réessayer</AppButton>
+            <p>{{ t('Impossible de vérifier ta liste de lecture pour le moment.') }}</p>
+            <AppButton variant="outline" size="sm" @click="refreshList()">{{ t('Réessayer') }}</AppButton>
           </div>
           <div v-else-if="listEntry" class="my-list__entry">
             <!-- Live : statut et chapitres annonces apres un +1. -->
             <div class="my-list__summary" aria-live="polite">
               <AppStatusChip :status="listEntry.status" />
               <span class="my-list__chapters">
-                Ch. {{ chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal) }}
+                {{ t('Ch. {0}', [chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal)]) }}
               </span>
             </div>
             <p v-if="remainingChaptersLabel(listEntry, webtoon)" class="my-list__rating">
@@ -273,9 +276,9 @@ async function handleAddToList() {
             </div>
             <p class="my-list__rating">
               <template v-if="listEntry.rating !== null">
-                Ma note : <strong>{{ listEntry.rating }} / 10</strong>
+                {{ t('Ma note :') }} <strong>{{ listEntry.rating }} / 10</strong>
               </template>
-              <template v-else>Pas encore de note.</template>
+              <template v-else>{{ t('Pas encore de note.') }}</template>
             </p>
             <div class="my-list__actions">
               <button
@@ -285,15 +288,15 @@ async function handleAddToList() {
                 :aria-disabled="pendingIds.has(listEntry.id)"
                 @click="!pendingIds.has(listEntry.id) && handleIncrement()"
               >
-                +1 chapitre
+                {{ t('+1 chapitre') }}
               </button>
-              <NuxtLink ref="listLink" to="/liste">Voir et modifier dans ma liste</NuxtLink>
+              <NuxtLink ref="listLink" to="/liste">{{ t('Voir et modifier dans ma liste') }}</NuxtLink>
             </div>
           </div>
           <form v-else class="my-list__form" @submit.prevent="handleAddToList">
-            <AppSelect v-model="newStatus" label="Statut de lecture" :options="statusOptions" />
+            <AppSelect v-model="newStatus" :label="t('Statut de lecture')" :options="statusOptions" />
             <AppButton type="submit" :aria-disabled="adding">
-              {{ adding ? 'Ajout...' : 'Ajouter à ma liste' }}
+              {{ adding ? t('Ajout...') : t('Ajouter à ma liste') }}
             </AppButton>
           </form>
         </section>
@@ -307,11 +310,9 @@ async function handleAddToList() {
     </article>
 
     <AppModal v-model:open="confirmOpen" :persistent="deleting">
-      <template #title>Supprimer ce webtoon ?</template>
+      <template #title>{{ t('Supprimer ce webtoon ?') }}</template>
       <p>
-        {{ webtoon?.title }} sera déplacé dans la corbeille et disparaîtra du catalogue et de la
-        liste de lecture de tous les comptes qui le suivent. Tu pourras le restaurer avec leur
-        progression depuis la corbeille, qui indique sa date de suppression définitive.
+        {{ t('{0} sera déplacé dans la corbeille et disparaîtra du catalogue et de la liste de lecture de tous les comptes qui le suivent. Tu pourras le restaurer avec leur progression depuis la corbeille, qui indique sa date de suppression définitive.', [webtoon?.title]) }}
       </p>
       <template #actions>
         <AppButton
@@ -320,7 +321,7 @@ async function handleAddToList() {
           :aria-disabled="deleting"
           @click="!deleting && (confirmOpen = false)"
         >
-          Annuler
+          {{ t('Annuler') }}
         </AppButton>
         <AppButton
           variant="secondary"
@@ -328,7 +329,7 @@ async function handleAddToList() {
           :aria-disabled="deleting"
           @click="handleDelete"
         >
-          {{ deleting ? 'Suppression...' : 'Supprimer' }}
+          {{ deleting ? t('Suppression...') : t('Supprimer') }}
         </AppButton>
       </template>
     </AppModal>

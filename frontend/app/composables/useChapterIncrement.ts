@@ -19,7 +19,7 @@ export function useChapterIncrement(entries: Ref<UserWebtoon[] | undefined>) {
     // Hors ligne (roadmap etape 23) : rien n'est envoye ni mis en attente, la
     // valeur affichee ne change pas.
     if (isOffline()) {
-      toast.error(OFFLINE_WRITE_MESSAGE)
+      toast.error(t(OFFLINE_WRITE_MESSAGE))
       return null
     }
     pendingIds.add(entry.id)
@@ -37,10 +37,10 @@ export function useChapterIncrement(entries: Ref<UserWebtoon[] | undefined>) {
       // Reseau coupe pendant la requete : meme message que hors ligne.
       toast.error(
         isNetworkError(error)
-          ? OFFLINE_WRITE_MESSAGE
+          ? t(OFFLINE_WRITE_MESSAGE)
           : (extractBusinessError(error) ??
               Object.values(extractValidationErrors(error))[0] ??
-              'La mise à jour de la progression a échoué. Réessaie dans un instant.')
+              t('La mise à jour de la progression a échoué. Réessaie dans un instant.'))
       )
       return null
     } finally {

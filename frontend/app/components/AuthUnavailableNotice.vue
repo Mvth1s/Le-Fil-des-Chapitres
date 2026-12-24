@@ -21,11 +21,10 @@ async function retry() {
 <template>
   <div v-if="unavailable" class="auth-unavailable" role="alert">
     <p class="auth-unavailable__text">
-      Le serveur ne répond pas pour l'instant : impossible de vérifier ta session. Réessaie dans
-      un instant.
+      {{ t("Le serveur ne répond pas pour l'instant : impossible de vérifier ta session. Réessaie dans un instant.") }}
     </p>
     <AppButton variant="secondary" size="sm" :disabled="retrying" @click="retry">
-      Réessayer
+      {{ t('Réessayer') }}
     </AppButton>
   </div>
 </template>

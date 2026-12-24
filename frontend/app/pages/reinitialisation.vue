@@ -46,7 +46,7 @@ async function handleSubmit() {
     errors.value = fieldErrors
     if (tokenError) globalError.value = tokenError
     else if (Object.keys(fieldErrors).length === 0) {
-      globalError.value = 'La réinitialisation a échoué. Réessaie dans un instant.'
+      globalError.value = t('La réinitialisation a échoué. Réessaie dans un instant.')
     }
     await form.value?.focusFirstError()
   } finally {
@@ -56,30 +56,30 @@ async function handleSubmit() {
 </script>
 
 <template>
-  <AuthPanel title="Nouveau mot de passe" subtitle="Choisis le mot de passe de ton compte.">
+  <AuthPanel :title="t('Nouveau mot de passe')" :subtitle="t('Choisis le mot de passe de ton compte.')">
     <p v-if="!token" class="auth-missing" role="alert">
-      Ce lien de réinitialisation est incomplet. Vérifie que tu as bien copié le lien en entier.
+      {{ t('Ce lien de réinitialisation est incomplet. Vérifie que tu as bien copié le lien en entier.') }}
     </p>
     <AuthForm
       v-else
       ref="form"
-      submit-label="Enregistrer le mot de passe"
+      :submit-label="t('Enregistrer le mot de passe')"
       :submitting="submitting"
       :global-error="globalError"
       @submit="handleSubmit"
     >
       <AppInput
         v-model="password"
-        label="Nouveau mot de passe"
+        :label="t('Nouveau mot de passe')"
         type="password"
         name="new-password"
         autocomplete="new-password"
-        :hint="`${PASSWORD_MIN_LENGTH} caractères minimum.`"
+        :hint="t('{0} caractères minimum.', [PASSWORD_MIN_LENGTH])"
         :error="errors.password"
       />
       <AppInput
         v-model="confirmation"
-        label="Confirme le mot de passe"
+        :label="t('Confirme le mot de passe')"
         type="password"
         name="confirm-password"
         autocomplete="new-password"
@@ -87,7 +87,7 @@ async function handleSubmit() {
       />
     </AuthForm>
     <p class="auth-note">
-      <NuxtLink :to="LOGIN_PATH">Retour à la connexion</NuxtLink>
+      <NuxtLink :to="LOGIN_PATH">{{ t('Retour à la connexion') }}</NuxtLink>
     </p>
   </AuthPanel>
 </template>

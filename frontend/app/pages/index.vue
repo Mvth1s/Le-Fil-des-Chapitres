@@ -30,7 +30,7 @@ const hour = ref<number | null>(null)
 onMounted(() => {
   hour.value = new Date().getHours()
 })
-const greeting = computed(() => (hour.value === null ? 'Bonjour,' : greetingFor(hour.value)))
+const greeting = computed(() => (hour.value === null ? t('Bonjour,') : greetingFor(hour.value)))
 
 const listIsEmpty = computed(() => stats.value?.totalWebtoons === 0)
 
@@ -119,7 +119,7 @@ async function handleIncrement(entry: UserWebtoon, fromReading = false) {
 // le reporte sur la carte qui prend sa place (ou la precedente), sinon sur le
 // titre de section, pour ne pas renvoyer le clavier en haut de page.
 async function moveFocusAfterRemoval(index: number, title: string) {
-  announcement.value = `${title} : terminé, retiré des lectures en cours.`
+  announcement.value = t('{0} : terminé, retiré des lectures en cours.', [title])
   await nextTick()
   const links = readingSection.value?.querySelectorAll<HTMLElement>('.wt-card__open') ?? []
   const target = links[index] ?? links[index - 1] ?? readingHeading.value
@@ -130,22 +130,22 @@ async function moveFocusAfterRemoval(index: number, title: string) {
 <template>
   <main class="page">
     <!-- h1 de secours : une fois charge, le titre du hero est le seul h1. -->
-    <h1 v-if="pending || error || !stats" class="sr-only">Le Fil des Chapitres</h1>
+    <h1 v-if="pending || error || !stats" class="sr-only">{{ t('Le Fil des Chapitres') }}</h1>
 
-    <p v-if="pending" class="text-secondary">Chargement...</p>
+    <p v-if="pending" class="text-secondary">{{ t('Chargement...') }}</p>
 
     <div v-else-if="error" class="error-box">
-      <p>Impossible de charger le tableau de bord pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      <p>{{ t('Impossible de charger le tableau de bord pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
 
     <template v-else-if="stats">
       <div class="hero">
         <div class="hero__text">
-          <p class="hero__eyebrow">Webtoon tracker</p>
+          <p class="hero__eyebrow">{{ t('Webtoon tracker') }}</p>
           <h1 v-if="listIsEmpty" class="hero__title">
-            Bienvenue,<br>
-            ta liste de lecture t'attend.
+            {{ t('Bienvenue,') }}<br>
+            {{ t("ta liste de lecture t'attend.") }}
           </h1>
           <h1 v-else class="hero__title">
             {{ greeting }}<br>
@@ -153,24 +153,22 @@ async function moveFocusAfterRemoval(index: number, title: string) {
           </h1>
 
           <p v-if="listIsEmpty" class="hero__lead">
-            Parcours le catalogue et ajoute un premier titre à ta liste pour suivre ta progression
-            chapitre après chapitre.
+            {{ t('Parcours le catalogue et ajoute un premier titre à ta liste pour suivre ta progression chapitre après chapitre.') }}
           </p>
           <p v-else class="hero__lead">
-            Tu as lu
+            {{ t('Tu as lu') }}
             <strong>{{ countLabel(stats.totalChaptersRead, 'chapitre', 'chapitres') }}</strong>
-            au fil de <strong>{{ countLabel(stats.totalWebtoons, 'titre', 'titres') }}</strong>.
-            Reprends là où tu en es, ou parcours le catalogue pour découvrir un nouveau récit.
+            {{ t('au fil de') }} <strong>{{ countLabel(stats.totalWebtoons, 'titre', 'titres') }}</strong>{{ t('. Reprends là où tu en es, ou parcours le catalogue pour découvrir un nouveau récit.') }}
           </p>
 
           <div class="hero__actions">
             <template v-if="listIsEmpty">
-              <AppButton to="/catalogue" class="hero__cta">Parcourir le catalogue</AppButton>
-              <AppButton to="/catalogue/new" variant="outline">Ajouter un webtoon</AppButton>
+              <AppButton to="/catalogue" class="hero__cta">{{ t('Parcourir le catalogue') }}</AppButton>
+              <AppButton to="/catalogue/new" variant="outline">{{ t('Ajouter un webtoon') }}</AppButton>
             </template>
             <template v-else>
-              <AppButton to="/liste" class="hero__cta">Reprendre la lecture</AppButton>
-              <AppButton to="/catalogue" variant="outline">Parcourir le catalogue</AppButton>
+              <AppButton to="/liste" class="hero__cta">{{ t('Reprendre la lecture') }}</AppButton>
+              <AppButton to="/catalogue" variant="outline">{{ t('Parcourir le catalogue') }}</AppButton>
             </template>
           </div>
         </div>
@@ -181,13 +179,12 @@ async function moveFocusAfterRemoval(index: number, title: string) {
 
       <section v-if="!listIsEmpty && !listError" class="section" aria-labelledby="week-title">
         <div class="section__head">
-          <h2 id="week-title" class="section__title">À lire cette semaine</h2>
+          <h2 id="week-title" class="section__title">{{ t('À lire cette semaine') }}</h2>
         </div>
 
         <template v-if="weekEntries.length > 0">
           <p class="section__lead">
-            Un nouveau chapitre est probablement paru depuis ta dernière lecture : ajoute-le avec
-            +1 chapitre une fois lu.
+            {{ t('Un nouveau chapitre est probablement paru depuis ta dernière lecture : ajoute-le avec +1 chapitre une fois lu.') }}
           </p>
           <div class="wt-grid">
             <WebtoonCard
@@ -201,14 +198,12 @@ async function moveFocusAfterRemoval(index: number, title: string) {
         </template>
 
         <div v-else class="empty">
-          <h3>Rien de neuf pour l'instant</h3>
+          <h3>{{ t("Rien de neuf pour l'instant") }}</h3>
           <p v-if="hasScheduledReading">
-            Aucune de tes séries en cours n'a de nouveau chapitre probable depuis ta dernière
-            lecture.
+            {{ t("Aucune de tes séries en cours n'a de nouveau chapitre probable depuis ta dernière lecture.") }}
           </p>
           <p v-else>
-            Renseigne le jour et la fréquence de parution de tes séries en cours sur leur fiche
-            pour voir ici celles qui ont un nouveau chapitre.
+            {{ t('Renseigne le jour et la fréquence de parution de tes séries en cours sur leur fiche pour voir ici celles qui ont un nouveau chapitre.') }}
           </p>
         </div>
       </section>
@@ -216,15 +211,15 @@ async function moveFocusAfterRemoval(index: number, title: string) {
       <section v-if="!listIsEmpty" ref="readingSection" class="section" aria-labelledby="reading-title">
         <div class="section__head">
           <h2 id="reading-title" ref="readingHeading" class="section__title" tabindex="-1">
-            En cours
+            {{ t('En cours') }}
           </h2>
-          <NuxtLink to="/liste" class="section__link">Voir ma liste →</NuxtLink>
+          <NuxtLink to="/liste" class="section__link">{{ t('Voir ma liste →') }}</NuxtLink>
         </div>
         <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
         <div v-if="listError" class="error-box">
-          <p>Impossible de charger tes lectures en cours.</p>
-          <AppButton variant="outline" size="sm" @click="refreshList()">Réessayer</AppButton>
+          <p>{{ t('Impossible de charger tes lectures en cours.') }}</p>
+          <AppButton variant="outline" size="sm" @click="refreshList()">{{ t('Réessayer') }}</AppButton>
         </div>
 
         <div v-else-if="readingEntries.length > 0" class="wt-grid">
@@ -238,40 +233,39 @@ async function moveFocusAfterRemoval(index: number, title: string) {
         </div>
 
         <div v-else class="empty">
-          <h3>Aucune lecture en cours</h3>
+          <h3>{{ t('Aucune lecture en cours') }}</h3>
           <template v-if="planCount > 0">
             <p>
-              Tu as {{ countLabel(planCount, 'titre', 'titres') }} à lire dans ta liste : c'est le
-              moment d'en commencer un.
+              {{ t("Tu as {0} à lire dans ta liste : c'est le moment d'en commencer un.", [countLabel(planCount, 'titre', 'titres')]) }}
             </p>
-            <AppButton to="/liste" variant="outline" size="sm">Choisir dans ma liste</AppButton>
+            <AppButton to="/liste" variant="outline" size="sm">{{ t('Choisir dans ma liste') }}</AppButton>
           </template>
           <template v-else>
-            <p>Trouve ton prochain récit dans le catalogue.</p>
-            <AppButton to="/catalogue" variant="outline" size="sm">Parcourir le catalogue</AppButton>
+            <p>{{ t('Trouve ton prochain récit dans le catalogue.') }}</p>
+            <AppButton to="/catalogue" variant="outline" size="sm">{{ t('Parcourir le catalogue') }}</AppButton>
           </template>
         </div>
       </section>
 
       <section v-if="!listIsEmpty" class="section" aria-labelledby="overview-title">
         <div class="section__head">
-          <h2 id="overview-title" class="section__title">Aperçu</h2>
+          <h2 id="overview-title" class="section__title">{{ t('Aperçu') }}</h2>
         </div>
         <dl class="stat-row">
           <div class="stat">
-            <dt class="stat__label">Webtoons suivis</dt>
+            <dt class="stat__label">{{ t('Webtoons suivis') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.totalWebtoons) }}</dd>
           </div>
           <div class="stat">
-            <dt class="stat__label">En cours</dt>
+            <dt class="stat__label">{{ t('En cours') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.byStatus.reading) }}</dd>
           </div>
           <div class="stat">
-            <dt class="stat__label">Terminés</dt>
+            <dt class="stat__label">{{ t('Terminés') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.byStatus.completed) }}</dd>
           </div>
           <div class="stat">
-            <dt class="stat__label">Chapitres lus</dt>
+            <dt class="stat__label">{{ t('Chapitres lus') }}</dt>
             <dd class="stat__value">{{ formatCount(stats.totalChaptersRead) }}</dd>
           </div>
         </dl>
@@ -281,17 +275,17 @@ async function moveFocusAfterRemoval(index: number, title: string) {
     <!-- Hors de la branche stats : le catalogue s'affiche meme si /stats echoue. -->
     <section class="section" aria-labelledby="recent-title">
       <div class="section__head">
-        <h2 id="recent-title" class="section__title">Récemment ajoutés au catalogue</h2>
+        <h2 id="recent-title" class="section__title">{{ t('Récemment ajoutés au catalogue') }}</h2>
         <NuxtLink v-if="recentItems.length > 0" to="/catalogue" class="section__link">
-          Voir le catalogue →
+          {{ t('Voir le catalogue →') }}
         </NuxtLink>
       </div>
 
-      <p v-if="webtoonsPending" class="text-secondary">Chargement du catalogue...</p>
+      <p v-if="webtoonsPending" class="text-secondary">{{ t('Chargement du catalogue...') }}</p>
 
       <div v-else-if="webtoonsError" class="error-box">
-        <p>Impossible de charger le catalogue pour le moment.</p>
-        <AppButton variant="outline" size="sm" @click="refreshWebtoons()">Réessayer</AppButton>
+        <p>{{ t('Impossible de charger le catalogue pour le moment.') }}</p>
+        <AppButton variant="outline" size="sm" @click="refreshWebtoons()">{{ t('Réessayer') }}</AppButton>
       </div>
 
       <div v-else-if="recentItems.length > 0" class="wt-grid">
@@ -305,9 +299,9 @@ async function moveFocusAfterRemoval(index: number, title: string) {
       </div>
 
       <div v-else class="empty">
-        <h3>Le catalogue est vide</h3>
-        <p>Ajoute un premier webtoon pour commencer à construire ta bibliothèque.</p>
-        <AppButton to="/catalogue/new" variant="outline" size="sm">Ajouter un webtoon</AppButton>
+        <h3>{{ t('Le catalogue est vide') }}</h3>
+        <p>{{ t('Ajoute un premier webtoon pour commencer à construire ta bibliothèque.') }}</p>
+        <AppButton to="/catalogue/new" variant="outline" size="sm">{{ t('Ajouter un webtoon') }}</AppButton>
       </div>
     </section>
   </main>

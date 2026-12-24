@@ -32,13 +32,13 @@ async function answer(request: SignupRequest, accept: boolean) {
       ? $fetch(`${path}/approve`, { method: 'POST' })
       : $fetch(path, { method: 'DELETE' }))
     toast.success(
-      accept ? `${request.username} peut maintenant se connecter.` : 'Demande refusée et effacée.'
+      accept ? t('{0} peut maintenant se connecter.', [request.username]) : t('Demande refusée et effacée.')
     )
   } catch (err) {
     toast.error(
       httpStatus(err) === 404
-        ? "Cette demande n'existe plus."
-        : adminActionErrorMessage(err, "L'enregistrement a échoué. Réessaie dans un instant.")
+        ? t("Cette demande n'existe plus.")
+        : adminActionErrorMessage(err, t("L'enregistrement a échoué. Réessaie dans un instant."))
     )
   } finally {
     rejecting.value = null
@@ -49,7 +49,7 @@ async function answer(request: SignupRequest, accept: boolean) {
 }
 
 function dateLabel(value: string) {
-  return new Date(value).toLocaleDateString('fr-FR', {
+  return new Date(value).toLocaleDateString(dateLocale(), {
     dateStyle: 'long',
     timeZone: 'Europe/Paris',
   })
@@ -59,15 +59,15 @@ function dateLabel(value: string) {
 <template>
   <main class="page">
     <AppPageHeader
-      eyebrow="Le site"
-      title="Demandes d'inscription"
-      subtitle="Accepte les personnes que tu connais. Une demande sans réponse s'efface après 30 jours."
+      :eyebrow="t('Le site')"
+      :title="t('Demandes d\'inscription')"
+      :subtitle="t('Accepte les personnes que tu connais. Une demande sans réponse s\'efface après 30 jours.')"
     />
     <div v-if="error" class="error-box" role="alert">
-      <p>Impossible de charger les demandes pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      <p>{{ t('Impossible de charger les demandes pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
-    <p v-else-if="requests?.length === 0">Aucune demande en attente.</p>
+    <p v-else-if="requests?.length === 0">{{ t('Aucune demande en attente.') }}</p>
     <ul v-else-if="user && isAdmin" class="requests">
       <li v-for="request in requests" :key="request.id">
         <div class="requests__who">
@@ -79,36 +79,35 @@ function dateLabel(value: string) {
           <AppButton
             size="sm"
             :disabled="busyId !== null"
-            :aria-label="`Accepter ${request.username}`"
+            :aria-label="t('Accepter {0}', [request.username])"
             @click="answer(request, true)"
           >
-            Accepter
+            {{ t('Accepter') }}
           </AppButton>
           <AppButton
             variant="outline"
             size="sm"
             :disabled="busyId !== null"
-            :aria-label="`Refuser ${request.username}`"
+            :aria-label="t('Refuser {0}', [request.username])"
             @click="rejecting = request"
           >
-            Refuser
+            {{ t('Refuser') }}
           </AppButton>
         </div>
       </li>
     </ul>
 
     <AppModal v-model:open="rejectOpen" :persistent="busyId !== null">
-      <template #title>Refuser cette demande ?</template>
+      <template #title>{{ t('Refuser cette demande ?') }}</template>
       <p>
-        La demande de {{ rejecting?.username }} sera effacée. La personne n'est pas prévenue et
-        pourra en refaire une.
+        {{ t("La demande de {0} sera effacée. La personne n'est pas prévenue et pourra en refaire une.", [rejecting?.username]) }}
       </p>
       <template #actions>
         <AppButton variant="ghost" :disabled="busyId !== null" @click="rejectOpen = false">
-          Annuler
+          {{ t('Annuler') }}
         </AppButton>
         <AppButton :disabled="busyId !== null" @click="rejecting && answer(rejecting, false)">
-          Refuser la demande
+          {{ t('Refuser la demande') }}
         </AppButton>
       </template>
     </AppModal>

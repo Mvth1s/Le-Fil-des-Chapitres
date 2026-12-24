@@ -65,12 +65,12 @@ async function handleSubmit(payload: TagFormValues) {
       }))
     }
     formOpen.value = false
-    toast.success(target ? 'Le tag a été modifié.' : 'Le tag a été créé.')
+    toast.success(target ? t('Le tag a été modifié.') : t('Le tag a été créé.'))
   } catch (err) {
     formErrors.value = extractValidationErrors(err)
     if (Object.keys(formErrors.value).length === 0) {
       formGlobalError.value =
-        extractBusinessError(err) ?? "L'enregistrement a échoué. Réessaie dans un instant."
+        extractBusinessError(err) ?? t("L'enregistrement a échoué. Réessaie dans un instant.")
     }
   } finally {
     saving.value = false
@@ -99,25 +99,25 @@ async function handleRemove() {
       tags: entry.tags.filter((tag) => tag.id !== target.id),
     }))
     removeOpen.value = false
-    toast.success('Le tag a été supprimé.')
+    toast.success(t('Le tag a été supprimé.'))
   } catch {
-    toast.error('La suppression a échoué. Réessaie dans un instant.')
+    toast.error(t('La suppression a échoué. Réessaie dans un instant.'))
   } finally {
     removing.value = false
   }
 }
 
 function entriesLabel(count: number) {
-  return count === 0 ? 'Aucun titre' : `${String(count)} ${count > 1 ? 'titres' : 'titre'}`
+  return count === 0 ? t('Aucun titre') : countLabel(count, 'titre', 'titres')
 }
 </script>
 
 <template>
   <main class="page">
     <AppPageHeader
-      eyebrow="Ton fil"
-      title="Mes tags"
-      subtitle="Classe tes lectures selon tes propres critères. Un tag supprimé disparaît de tes titres, qui restent dans ta liste."
+      :eyebrow="t('Ton fil')"
+      :title="t('Mes tags')"
+      :subtitle="t('Classe tes lectures selon tes propres critères. Un tag supprimé disparaît de tes titres, qui restent dans ta liste.')"
     >
       <template #actions>
         <AppButton
@@ -126,50 +126,49 @@ function entriesLabel(count: number) {
           :aria-disabled="limitReached"
           @click="!limitReached && openForm(null)"
         >
-          Nouveau tag
+          {{ t('Nouveau tag') }}
         </AppButton>
       </template>
     </AppPageHeader>
 
     <p class="back">
-      <NuxtLink to="/liste" class="back__link">Retour à ma liste</NuxtLink>
+      <NuxtLink to="/liste" class="back__link">{{ t('Retour à ma liste') }}</NuxtLink>
     </p>
 
     <p v-if="limitReached" class="text-secondary">
-      Tu as atteint la limite de {{ TAGS_PER_USER_LIMIT }} tags. Supprime un tag pour en créer un
-      autre.
+      {{ t('Tu as atteint la limite de {0} tags. Supprime un tag pour en créer un autre.', [TAGS_PER_USER_LIMIT]) }}
     </p>
 
-    <p v-if="pending" class="text-secondary">Chargement des tags...</p>
+    <p v-if="pending" class="text-secondary">{{ t('Chargement des tags...') }}</p>
 
     <div v-else-if="error" class="error-box">
-      <p>Impossible de charger tes tags pour le moment.</p>
-      <AppButton variant="outline" size="sm" @click="refresh()">Réessayer</AppButton>
+      <p>{{ t('Impossible de charger tes tags pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
 
     <div v-else-if="!tags?.length" class="empty">
-      <h2>Aucun tag pour le moment</h2>
-      <p>Crée un tag ("relecture", "coup de cœur"...), puis attribue-le depuis ta liste.</p>
-      <AppButton variant="outline" size="sm" @click="openForm(null)">Créer un tag</AppButton>
+      <h2>{{ t('Aucun tag pour le moment') }}</h2>
+      <p>{{ t('Crée un tag ("relecture", "coup de cœur"...), puis attribue-le depuis ta liste.') }}</p>
+      <AppButton variant="outline" size="sm" @click="openForm(null)">{{ t('Créer un tag') }}</AppButton>
     </div>
 
-    <ul v-else class="tag-list" aria-label="Mes tags">
+    <ul v-else class="tag-list" :aria-label="t('Mes tags')">
       <li v-for="tag in tags" :key="tag.id" class="tag-row">
         <TagPill :name="tag.name" :color="tag.color" />
         <span class="tag-row__count">{{ entriesLabel(tag.entriesCount) }}</span>
         <span class="tag-row__actions">
-          <AppButton variant="ghost" size="sm" :aria-label="`Modifier le tag ${tag.name}`" @click="openForm(tag)">
-            Modifier
+          <AppButton variant="ghost" size="sm" :aria-label="t('Modifier le tag {0}', [tag.name])" @click="openForm(tag)">
+            {{ t('Modifier') }}
           </AppButton>
-          <AppButton variant="ghost" size="sm" :aria-label="`Supprimer le tag ${tag.name}`" @click="askRemove(tag)">
-            Supprimer
+          <AppButton variant="ghost" size="sm" :aria-label="t('Supprimer le tag {0}', [tag.name])" @click="askRemove(tag)">
+            {{ t('Supprimer') }}
           </AppButton>
         </span>
       </li>
     </ul>
 
     <AppModal v-model:open="formOpen" :persistent="saving">
-      <template #title>{{ formTarget ? 'Modifier le tag' : 'Nouveau tag' }}</template>
+      <template #title>{{ formTarget ? t('Modifier le tag') : t('Nouveau tag') }}</template>
       <TagForm
         :key="formTarget?.id ?? 'new'"
         :tag="formTarget"
@@ -183,11 +182,9 @@ function entriesLabel(count: number) {
     </AppModal>
 
     <AppModal v-model:open="removeOpen" :persistent="removing">
-      <template #title>Supprimer ce tag ?</template>
+      <template #title>{{ t('Supprimer ce tag ?') }}</template>
       <p>
-        Le tag {{ removeTarget?.name }} sera retiré de
-        {{ removeTarget?.entriesCount === 1 ? 'ton titre' : 'tes titres' }}. Les titres restent dans
-        ta liste.
+        {{ t('Le tag {0} sera retiré de {1}. Les titres restent dans ta liste.', [removeTarget?.name, removeTarget?.entriesCount === 1 ? t('ton titre') : t('tes titres')]) }}
       </p>
       <template #actions>
         <AppButton
@@ -196,10 +193,10 @@ function entriesLabel(count: number) {
           :aria-disabled="removing"
           @click="!removing && (removeOpen = false)"
         >
-          Annuler
+          {{ t('Annuler') }}
         </AppButton>
         <AppButton variant="secondary" size="sm" :aria-disabled="removing" @click="handleRemove">
-          {{ removing ? 'Suppression...' : 'Supprimer' }}
+          {{ removing ? t('Suppression...') : t('Supprimer') }}
         </AppButton>
       </template>
     </AppModal>

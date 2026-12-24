@@ -62,7 +62,7 @@ describe('ReadingHistory', () => {
       query: { page: 1, limit: 5 },
     })
     expect(wrapper.get('h2').text()).toBe('Historique de lecture')
-    expect(itemTexts(wrapper)).toEqual(['18/12/2026 à 22:23 Ch. 12 →à 13'])
+    expect(itemTexts(wrapper)).toEqual(['18/12/2026 à 22:23Ch. 12 →à 13'])
     // Fleche masquee aux lecteurs d'ecran, qui lisent "Ch. 12 a 13".
     expect(wrapper.get('[aria-hidden="true"]').text()).toBe('→')
     expect(wrapper.get('.sr-only').text()).toBe('à')

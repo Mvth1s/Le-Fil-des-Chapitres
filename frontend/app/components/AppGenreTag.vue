@@ -9,7 +9,7 @@ const colors = computed(() => genreColors(props.name))
 
 <template>
   <span class="app-genre-tag" :style="{ backgroundColor: colors.bg, color: colors.fg }">
-    {{ name }}
+    {{ t(name) }}
   </span>
 </template>
 

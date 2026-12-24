@@ -17,7 +17,7 @@ const loadingId = ref<string | null>(null)
 function readFailure(error: unknown) {
   const message = (error as { data?: { message?: string } } | undefined)?.data?.message
   const known = [429, 502].includes(httpStatus(error) ?? 0)
-  return message && known ? message : 'La recherche a échoué. Tu peux remplir la fiche à la main.'
+  return message && known ? translateMessage(message) : t('La recherche a échoué. Tu peux remplir la fiche à la main.')
 }
 
 async function search() {
@@ -26,14 +26,14 @@ async function search() {
   searching.value = true
   failure.value = ''
   results.value = null
-  status.value = 'Recherche...'
+  status.value = t('Recherche...')
   try {
     results.value = await $fetch<LookupResult[]>(`${apiBase}/catalogue-lookup`, {
       query: { title },
     })
     status.value =
       results.value.length === 0
-        ? 'Aucun résultat. Essaie le titre anglais, ou remplis la fiche à la main.'
+        ? t('Aucun résultat. Essaie le titre anglais, ou remplis la fiche à la main.')
         : `${countLabel(results.value.length, 'résultat', 'résultats')}.`
   } catch (error) {
     status.value = ''
@@ -53,7 +53,7 @@ async function pick(result: LookupResult) {
     )
     emit('pick', { ...details, author: author ?? '' })
     results.value = null
-    status.value = `« ${details.title} » est chargé. Relis la fiche, puis enregistre-la.`
+    status.value = t('« {0} » est chargé. Relis la fiche, puis enregistre-la.', [details.title])
   } catch (error) {
     failure.value = readFailure(error)
   } finally {
@@ -64,12 +64,12 @@ async function pick(result: LookupResult) {
 
 <template>
   <section class="lookup" aria-labelledby="lookup-title">
-    <h2 id="lookup-title">Remplir automatiquement</h2>
-    <p>Cherche un titre : la fiche se remplit toute seule, et ses chapitres seront suivis.</p>
+    <h2 id="lookup-title">{{ t('Remplir automatiquement') }}</h2>
+    <p>{{ t('Cherche un titre : la fiche se remplit toute seule, et ses chapitres seront suivis.') }}</p>
     <form class="lookup__form" role="search" @submit.prevent="search">
-      <AppInput v-model="query" label="Titre à chercher" type="search" autocomplete="off" />
+      <AppInput v-model="query" :label="t('Titre à chercher')" type="search" autocomplete="off" />
       <AppButton type="submit" variant="outline" size="sm" :disabled="searching">
-        {{ searching ? 'Recherche...' : 'Chercher' }}
+        {{ searching ? t('Recherche...') : t('Chercher') }}
       </AppButton>
     </form>
     <p class="lookup__status" role="status">{{ status }}</p>
@@ -83,24 +83,24 @@ async function pick(result: LookupResult) {
           </span>
         </span>
         <NuxtLink v-if="result.webtoonId" :to="`/catalogue/${result.webtoonId}`">
-          Déjà au catalogue
+          {{ t('Déjà au catalogue') }}
         </NuxtLink>
         <AppButton
           v-else
           variant="outline"
           size="sm"
           :disabled="loadingId !== null"
-          :aria-label="`Utiliser ${result.title}`"
+          :aria-label="t('Utiliser {0}', [result.title])"
           @click="pick(result)"
         >
-          {{ loadingId === result.sourceId ? 'Chargement...' : 'Utiliser' }}
+          {{ loadingId === result.sourceId ? t('Chargement...') : t('Utiliser') }}
         </AppButton>
       </li>
     </ul>
     <p class="lookup__credit">
-      Données de
+      {{ t('Données de') }}
       <a href="https://www.mangaupdates.com" target="_blank" rel="noopener noreferrer">MangaUpdates</a>
-      et
+      {{ t('et') }}
       <a href="https://mangadex.org" target="_blank" rel="noopener noreferrer">MangaDex</a>.
     </p>
   </section>

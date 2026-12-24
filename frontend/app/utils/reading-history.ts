@@ -19,7 +19,8 @@ export function formatReadingLogDate(iso: string): string {
   const parts = dateTimeFormat.formatToParts(new Date(iso))
   const get = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((part) => part.type === type)?.value ?? ''
-  return `${get('day')}/${get('month')}/${get('year')} à ${get('hour')}:${get('minute')}`
+  const day = `${get('day')}/${get('month')}/${get('year')}`
+  return t('{0} à {1}', [day, `${get('hour')}:${get('minute')}`])
 }
 
 /** Nombre de lignes chargees a chaque appel ("Voir plus" charge la page suivante). */

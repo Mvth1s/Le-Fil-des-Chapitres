@@ -23,7 +23,7 @@ export function isForbiddenError(error: unknown): boolean {
 
 /** Message d'erreur d'une action reservee : le refus (403), sinon le message donne. */
 export function adminActionErrorMessage(error: unknown, fallback: string): string {
-  return isForbiddenError(error) ? ADMIN_ONLY_MESSAGE : fallback
+  return isForbiddenError(error) ? t(ADMIN_ONLY_MESSAGE) : fallback
 }
 
 /**
@@ -119,12 +119,12 @@ export const PASSWORD_MAX_LENGTH = 128
 export function newPasswordErrors(password: string, confirmation: string) {
   const errors: Record<string, string> = {}
   if (password.length < PASSWORD_MIN_LENGTH) {
-    errors.password = `Ton mot de passe fait au moins ${String(PASSWORD_MIN_LENGTH)} caractères.`
+    errors.password = t('Ton mot de passe fait au moins {0} caractères.', [PASSWORD_MIN_LENGTH])
   } else if (password.length > PASSWORD_MAX_LENGTH) {
-    errors.password = `Ton mot de passe ne dépasse pas ${String(PASSWORD_MAX_LENGTH)} caractères.`
+    errors.password = t('Ton mot de passe ne dépasse pas {0} caractères.', [PASSWORD_MAX_LENGTH])
   }
   if (confirmation !== password) {
-    errors.confirmation = 'Les deux mots de passe ne correspondent pas.'
+    errors.confirmation = t('Les deux mots de passe ne correspondent pas.')
   }
   return errors
 }

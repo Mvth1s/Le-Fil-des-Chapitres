@@ -13,7 +13,7 @@ defineProps<{
       :style="{ backgroundColor: STATUS_COLORS[status] }"
       aria-hidden="true"
     />
-    {{ STATUS_LABELS[status] }}
+    {{ t(STATUS_LABELS[status]) }}
   </span>
 </template>
 

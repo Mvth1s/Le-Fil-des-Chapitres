@@ -37,12 +37,14 @@ export function releaseScheduleLabel(
   webtoon: Pick<Webtoon, 'releaseDay' | 'releaseFrequency'>
 ): string | null {
   const { releaseDay, releaseFrequency } = webtoon
-  const day = releaseDay === null ? null : RELEASE_DAY_LABELS[releaseDay]?.toLowerCase()
-  if (releaseFrequency === null) return day ? `Le ${day}` : null
-  const frequency = RELEASE_FREQUENCY_LABELS[releaseFrequency]
+  // Minuscule en francais seulement : "Monday" garde sa majuscule.
+  const label = releaseDay === null ? undefined : RELEASE_DAY_LABELS[releaseDay]
+  const day = label && (currentLocale() === 'fr' ? label.toLowerCase() : t(label))
+  if (releaseFrequency === null) return day ? t('Le {0}', [day]) : null
+  const frequency = t(RELEASE_FREQUENCY_LABELS[releaseFrequency])
   if (!day || releaseFrequency === 'irregular') return frequency
-  if (releaseFrequency === 'monthly') return `${frequency}, le premier ${day} du mois`
-  return `${frequency}, le ${day}`
+  if (releaseFrequency === 'monthly') return t('{0}, le premier {1} du mois', [frequency, day])
+  return t('{0}, le {1}', [frequency, day])
 }
 
 // Section "A lire cette semaine" de l'accueil : entrees avec un nouveau

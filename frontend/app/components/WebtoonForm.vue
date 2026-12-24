@@ -44,8 +44,8 @@ const author = ref(props.initialValue?.author ?? '')
 const descriptionFr = ref(props.initialValue?.descriptionFr ?? '')
 const descriptionEn = ref(props.initialValue?.descriptionEn ?? '')
 const summaries = [
-  { key: 'descriptionFr', label: 'Résumé en français', lang: 'fr', model: descriptionFr },
-  { key: 'descriptionEn', label: 'Résumé en anglais', lang: 'en', model: descriptionEn },
+  { key: 'descriptionFr', label: t('Résumé en français'), lang: 'fr', model: descriptionFr },
+  { key: 'descriptionEn', label: t('Résumé en anglais'), lang: 'en', model: descriptionEn },
 ] as const
 // Sources suivies : adresses affichees, identifiants enregistres.
 const mangaupdates = ref(sourceUrl('mangaupdates', props.initialValue?.mangaupdatesId) ?? '')
@@ -54,7 +54,7 @@ const sourceErrors = ref<Record<string, string>>({})
 function readSource(source: 'mangaupdates' | 'mangadex', value: string) {
   if (value.trim() === '') return null
   const id = sourceIdFrom(source, value)
-  if (!id) sourceErrors.value[source] = "Cette adresse n'est pas celle d'une fiche de ce site."
+  if (!id) sourceErrors.value[source] = t("Cette adresse n'est pas celle d'une fiche de ce site.")
   return id
 }
 // Couverture (roadmap etape 21) : URL externe OU fichier envoye. Une
@@ -138,8 +138,8 @@ const releaseEnd = ref(props.initialValue?.releaseEnd ?? '')
 const latestChapterFr = ref<string | number>(props.initialValue?.latestChapterFr ?? '')
 const latestChapterEn = ref<string | number>(props.initialValue?.latestChapterEn ?? '')
 const countryOptions = [
-  { value: '', label: 'Non renseigné' },
-  ...ORIGIN_COUNTRIES.map((value) => ({ value, label: COUNTRY_LABELS[value] })),
+  { value: '', label: t('Non renseigné') },
+  ...ORIGIN_COUNTRIES.map((value) => ({ value, label: t(COUNTRY_LABELS[value]) })),
 ]
 function toNumberOrNull(value: string | number) {
   return String(value).trim() === '' ? null : Number(value)
@@ -156,15 +156,15 @@ const releaseDay = ref(
 const releaseFrequency = ref<ReleaseFrequency | ''>(props.initialValue?.releaseFrequency ?? '')
 const publicationStatusOptions = PUBLICATION_STATUSES.map((value) => ({
   value,
-  label: PUBLICATION_STATUS_LABELS[value],
+  label: t(PUBLICATION_STATUS_LABELS[value]),
 }))
 const releaseDayOptions = [
-  { value: '', label: 'Non renseigné' },
-  ...RELEASE_DAY_LABELS.map((label, index) => ({ value: String(index), label })),
+  { value: '', label: t('Non renseigné') },
+  ...RELEASE_DAY_LABELS.map((label, index) => ({ value: String(index), label: t(label) })),
 ]
 const releaseFrequencyOptions = [
-  { value: '', label: 'Non renseignée' },
-  ...RELEASE_FREQUENCIES.map((value) => ({ value, label: RELEASE_FREQUENCY_LABELS[value] })),
+  { value: '', label: t('Non renseignée') },
+  ...RELEASE_FREQUENCIES.map((value) => ({ value, label: t(RELEASE_FREQUENCY_LABELS[value]) })),
 ]
 const selectedGenreIds = ref<string[]>(props.initialValue?.genres?.map((genre) => genre.id) ?? [])
 
@@ -188,7 +188,7 @@ const alternativeTitles = ref<AlternativeTitleRow[]>(
 )
 const languageOptions = TITLE_LANGUAGES.map((value) => ({
   value,
-  label: TITLE_LANGUAGE_LABELS[value],
+  label: t(TITLE_LANGUAGE_LABELS[value]),
 }))
 const alternativeList = ref<HTMLElement | null>(null)
 const addAlternativeButton = ref<{ $el: HTMLElement } | null>(null)
@@ -227,7 +227,7 @@ const links = ref<{ key: number; url: string; language: LinkLanguage }[]>(
 )
 const linkLanguageOptions = LINK_LANGUAGES.map((value) => ({
   value,
-  label: LINK_LANGUAGE_LABELS[value],
+  label: t(LINK_LANGUAGE_LABELS[value]),
 }))
 const linkList = ref<HTMLElement | null>(null)
 const addLinkButton = ref<{ $el: HTMLElement } | null>(null)
@@ -254,9 +254,9 @@ function linkError(key: number) {
 
 // Referentiel presente par famille : genres d'abord, themes ensuite.
 const GENRE_GROUPS: { kind: GenreKind; label: string }[] = [
-  { kind: 'genre', label: 'Genres' },
-  { kind: 'public', label: 'Public' },
-  { kind: 'theme', label: 'Thèmes' },
+  { kind: 'genre', label: t('Genres') },
+  { kind: 'public', label: t('Public') },
+  { kind: 'theme', label: t('Thèmes') },
 ]
 const genreGroups = computed(() =>
   GENRE_GROUPS.map((group) => ({
@@ -264,7 +264,7 @@ const genreGroups = computed(() =>
     // Tri ici : PostgreSQL range les accents apres les autres lettres.
     genres: props.genres
       .filter((genre) => genre.kind === group.kind)
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr')),
+      .sort((a, b) => t(a.name).localeCompare(t(b.name), 'fr')),
   })).filter((group) => group.genres.length > 0)
 )
 
@@ -355,11 +355,11 @@ function handleSubmit() {
   <div class="webtoon-form">
     <form class="webtoon-form__fields" @submit.prevent="handleSubmit">
       <div class="webtoon-form__field">
-        <AppInput v-model="title" label="Titre" :error="errors.title" />
+        <AppInput v-model="title" :label="t('Titre')" :error="errors.title" />
         <!-- Region live toujours presente : l'alerte est annoncee a son apparition. -->
         <div role="status">
           <div v-if="duplicates.length > 0" class="webtoon-form__warning webtoon-form__duplicates">
-            <p class="webtoon-form__duplicates-intro">Ce webtoon existe peut-être déjà :</p>
+            <p class="webtoon-form__duplicates-intro">{{ t('Ce webtoon existe peut-être déjà :') }}</p>
             <ul class="webtoon-form__duplicates-list">
               <li v-for="duplicate in duplicates" :key="duplicate.id">
                 <!-- Nouvel onglet : la saisie en cours n'est pas perdue. -->
@@ -367,16 +367,16 @@ function handleSubmit() {
                   :to="`/catalogue/${duplicate.id}`"
                   target="_blank"
                   rel="noopener"
-                >{{ duplicate.title }} (nouvel onglet)</NuxtLink>
+                >{{ t('{0} (nouvel onglet)', [duplicate.title]) }}</NuxtLink>
                 <template v-if="duplicate.matchedTitle !== duplicate.title">
-                  (aussi appelé {{ duplicate.matchedTitle }})
+                  {{ t('(aussi appelé {0})', [duplicate.matchedTitle]) }}
                 </template>
               </li>
             </ul>
           </div>
         </div>
       </div>
-      <AppInput v-model="author" label="Auteur" :error="errors.author" />
+      <AppInput v-model="author" :label="t('Auteur')" :error="errors.author" />
 
       <div v-for="summary in summaries" :key="summary.key" class="webtoon-form__field">
         <label :for="`webtoon-${summary.key}`" class="webtoon-form__label">{{ summary.label }}</label>
@@ -399,28 +399,28 @@ function handleSubmit() {
       </div>
 
       <fieldset class="webtoon-form__field webtoon-form__fieldset">
-        <legend class="webtoon-form__label">Couverture</legend>
+        <legend class="webtoon-form__label">{{ t('Couverture') }}</legend>
         <div class="webtoon-form__choices">
           <label class="webtoon-form__choice">
             <input v-model="coverMode" type="radio" :name="`${coverFieldId}-mode`" value="url">
-            Adresse web
+            {{ t('Adresse web') }}
           </label>
           <label class="webtoon-form__choice">
             <input v-model="coverMode" type="radio" :name="`${coverFieldId}-mode`" value="file">
-            Fichier
+            {{ t('Fichier') }}
           </label>
         </div>
         <AppInput
           v-if="coverMode === 'url'"
           v-model="coverUrl"
-          label="URL de la couverture"
+          :label="t('URL de la couverture')"
           type="url"
           placeholder="https://..."
-          hint="Adresse https d'une image (jpg, png, webp). Laisse vide pour une couverture générée."
+          :hint="t('Adresse https d\'une image (jpg, png, webp). Laisse vide pour une couverture générée.')"
           :error="errors.coverUrl"
         />
         <div v-else class="webtoon-form__field">
-          <label :for="`${coverFieldId}-file`" class="webtoon-form__label">Image de couverture</label>
+          <label :for="`${coverFieldId}-file`" class="webtoon-form__label">{{ t('Image de couverture') }}</label>
           <input
             :id="`${coverFieldId}-file`"
             ref="coverFileInput"
@@ -436,8 +436,7 @@ function handleSubmit() {
             @change="onCoverFileChange"
           >
           <p :id="`${coverFieldId}-hint`" class="webtoon-form__hint">
-            JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus. L'image est convertie en WebP
-            (600 px de large) à l'enregistrement.
+            {{ t("JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus. L'image est convertie en WebP (600 px de large) à l'enregistrement.") }}
           </p>
           <p
             v-if="coverFileErrorText"
@@ -449,41 +448,40 @@ function handleSubmit() {
           </p>
           <div v-if="coverFile">
             <AppButton variant="ghost" size="sm" @click="clearCoverFile">
-              Retirer le fichier choisi
+              {{ t('Retirer le fichier choisi') }}
             </AppButton>
           </div>
           <label v-else-if="hasLocalCover" class="webtoon-form__choice webtoon-form__remove-cover">
             <input v-model="removeLocalCover" type="checkbox">
-            Retirer la couverture envoyée
+            {{ t('Retirer la couverture envoyée') }}
           </label>
         </div>
       </fieldset>
       <AppInput
         v-model="chaptersTotal"
-        label="Nombre de chapitres"
+        :label="t('Nombre de chapitres')"
         type="number"
-        hint="Série en cours : chapitres parus à ce jour, à mettre à jour à chaque sortie."
+        :hint="t('Série en cours : chapitres parus à ce jour, à mettre à jour à chaque sortie.')"
         :error="errors.chaptersTotal"
       />
 
       <fieldset class="webtoon-form__field webtoon-form__fieldset">
-        <legend class="webtoon-form__label">Parution</legend>
+        <legend class="webtoon-form__label">{{ t('Parution') }}</legend>
         <p class="webtoon-form__hint">
-          Une série terminée passe en Terminé dans ta liste quand tu atteins le dernier
-          chapitre. Une série en cours reste En cours : être à jour n'est pas avoir fini.
+          {{ t("Une série terminée passe en Terminé dans ta liste quand tu atteins le dernier chapitre. Une série en cours reste En cours : être à jour n'est pas avoir fini.") }}
         </p>
         <div class="webtoon-form__release">
           <AppSelect
             v-model="publicationStatus"
-            label="Statut de publication"
+            :label="t('Statut de publication')"
             :options="publicationStatusOptions"
           />
           <AppSelect
             v-model="releaseFrequency"
-            label="Fréquence de parution"
+            :label="t('Fréquence de parution')"
             :options="releaseFrequencyOptions"
           />
-          <AppSelect v-model="releaseDay" label="Jour de parution" :options="releaseDayOptions" />
+          <AppSelect v-model="releaseDay" :label="t('Jour de parution')" :options="releaseDayOptions" />
         </div>
         <!-- Listes fermees : une erreur n'arrive qu'avec un appel API direct. -->
         <p v-if="errors.publicationStatus" class="webtoon-form__error">
@@ -496,35 +494,34 @@ function handleSubmit() {
       </fieldset>
 
       <fieldset class="webtoon-form__field webtoon-form__fieldset">
-        <legend class="webtoon-form__label">Origine et dates</legend>
+        <legend class="webtoon-form__label">{{ t('Origine et dates') }}</legend>
         <p class="webtoon-form__hint">
-          Dates : une année (2020), un mois (2020-05) ou un jour (2020-05-12). Les derniers
-          chapitres se mettent à jour seuls avec une source suivie ci-dessous.
+          {{ t('Dates : une année (2020), un mois (2020-05) ou un jour (2020-05-12). Les derniers chapitres se mettent à jour seuls avec une source suivie ci-dessous.') }}
         </p>
         <div class="webtoon-form__details">
-          <AppInput v-model="artist" label="Artiste" :error="errors.artist" />
-          <AppSelect v-model="originCountry" label="Pays d'origine" :options="countryOptions" />
+          <AppInput v-model="artist" :label="t('Artiste')" :error="errors.artist" />
+          <AppSelect v-model="originCountry" :label="t('Pays d\'origine')" :options="countryOptions" />
           <AppInput
             v-model="releaseStart"
-            label="Date du premier chapitre"
+            :label="t('Date du premier chapitre')"
             placeholder="2020-05"
             :error="errors.releaseStart"
           />
           <AppInput
             v-model="releaseEnd"
-            label="Date du dernier chapitre"
+            :label="t('Date du dernier chapitre')"
             placeholder="2023"
             :error="errors.releaseEnd"
           />
           <AppInput
             v-model="latestChapterFr"
-            label="Dernier chapitre en français"
+            :label="t('Dernier chapitre en français')"
             type="number"
             :error="errors.latestChapterFr"
           />
           <AppInput
             v-model="latestChapterEn"
-            label="Dernier chapitre en anglais"
+            :label="t('Dernier chapitre en anglais')"
             type="number"
             :error="errors.latestChapterEn"
           />
@@ -532,21 +529,20 @@ function handleSubmit() {
       </fieldset>
 
       <fieldset class="webtoon-form__field webtoon-form__fieldset">
-        <legend class="webtoon-form__label">Sources suivies</legend>
+        <legend class="webtoon-form__label">{{ t('Sources suivies') }}</legend>
         <p class="webtoon-form__hint">
-          Colle l'adresse de la fiche sur l'un de ces sites : les nouveaux chapitres sont relevés
-          chaque nuit.
+          {{ t("Colle l'adresse de la fiche sur l'un de ces sites : les nouveaux chapitres sont relevés chaque nuit.") }}
         </p>
         <div class="webtoon-form__details">
           <AppInput
             v-model="mangaupdates"
-            label="Fiche MangaUpdates"
+            :label="t('Fiche MangaUpdates')"
             placeholder="https://www.mangaupdates.com/series/..."
             :error="sourceErrors.mangaupdates || errors.mangaupdatesId"
           />
           <AppInput
             v-model="mangadex"
-            label="Fiche MangaDex"
+            :label="t('Fiche MangaDex')"
             placeholder="https://mangadex.org/title/..."
             :error="sourceErrors.mangadex || errors.mangadexId"
           />
@@ -557,31 +553,31 @@ function handleSubmit() {
         class="webtoon-form__field webtoon-form__fieldset"
         :aria-describedby="errors.links ? 'webtoon-links-hint webtoon-links-error' : 'webtoon-links-hint'"
       >
-        <legend class="webtoon-form__label">Liens de lecture</legend>
+        <legend class="webtoon-form__label">{{ t('Liens de lecture') }}</legend>
         <p id="webtoon-links-hint" class="webtoon-form__hint">
-          Le premier est le lien principal. Visibles seulement par les comptes connectés.
+          {{ t('Le premier est le lien principal. Visibles seulement par les comptes connectés.') }}
         </p>
         <ul v-if="links.length > 0" ref="linkList" class="webtoon-form__alt-list">
           <li v-for="(row, index) in links" :key="row.key" class="webtoon-form__alt-row">
             <AppInput
               v-model="row.url"
-              :label="`Lien ${index + 1}`"
+              :label="t('Lien {0}', [index + 1])"
               type="url"
               placeholder="https://..."
               :error="linkError(row.key)"
             />
             <AppSelect
               v-model="row.language"
-              :label="`Langue du lien ${index + 1}`"
+              :label="t('Langue du lien {0}', [index + 1])"
               :options="linkLanguageOptions"
             />
             <AppButton
               variant="ghost"
               size="sm"
-              :aria-label="`Retirer le lien ${index + 1}`"
+              :aria-label="t('Retirer le lien {0}', [index + 1])"
               @click="removeLink(index)"
             >
-              Retirer
+              {{ t('Retirer') }}
             </AppButton>
           </li>
         </ul>
@@ -593,7 +589,7 @@ function handleSubmit() {
             :disabled="links.length >= MAX_LINKS"
             @click="addLink"
           >
-            Ajouter un lien
+            {{ t('Ajouter un lien') }}
           </AppButton>
         </div>
         <p v-if="errors.links" id="webtoon-links-error" class="webtoon-form__error" role="alert">
@@ -607,21 +603,21 @@ function handleSubmit() {
           errors.alternativeTitles ? 'webtoon-alt-hint webtoon-alt-error' : 'webtoon-alt-hint'
         "
       >
-        <legend class="webtoon-form__label">Titres alternatifs</legend>
+        <legend class="webtoon-form__label">{{ t('Titres alternatifs') }}</legend>
         <p id="webtoon-alt-hint" class="webtoon-form__hint">
-          Titre original, traductions : la recherche du catalogue les utilise aussi.
+          {{ t('Titre original, traductions : la recherche du catalogue les utilise aussi.') }}
         </p>
         <ul v-if="alternativeTitles.length > 0" ref="alternativeList" class="webtoon-form__alt-list">
           <li v-for="(row, index) in alternativeTitles" :key="row.key" class="webtoon-form__alt-row">
             <AppInput
               v-model="row.title"
-              :label="`Titre alternatif ${index + 1}`"
+              :label="t('Titre alternatif {0}', [index + 1])"
               class="webtoon-form__alt-title"
               :error="alternativeTitleError(row.key)"
             />
             <AppSelect
               v-model="row.language"
-              :label="`Langue du titre ${index + 1}`"
+              :label="t('Langue du titre {0}', [index + 1])"
               :options="languageOptions"
               class="webtoon-form__alt-language"
             />
@@ -629,10 +625,10 @@ function handleSubmit() {
               variant="ghost"
               size="sm"
               class="webtoon-form__alt-remove"
-              :aria-label="`Retirer le titre alternatif ${index + 1}`"
+              :aria-label="t('Retirer le titre alternatif {0}', [index + 1])"
               @click="removeAlternativeTitle(index)"
             >
-              Retirer
+              {{ t('Retirer') }}
             </AppButton>
           </li>
         </ul>
@@ -644,7 +640,7 @@ function handleSubmit() {
             :disabled="alternativeTitles.length >= MAX_ALTERNATIVE_TITLES"
             @click="addAlternativeTitle"
           >
-            Ajouter un titre alternatif
+            {{ t('Ajouter un titre alternatif') }}
           </AppButton>
         </div>
         <p
@@ -671,7 +667,7 @@ function handleSubmit() {
               :checked="isGenreSelected(genre.id)"
               @change="toggleGenre(genre.id)"
             >
-            {{ genre.name }}
+            {{ t(genre.name) }}
           </label>
         </div>
         <p v-if="errors.genreIds && groupIndex === 0" id="webtoon-genres-error" class="webtoon-form__error">{{ errors.genreIds }}</p>
@@ -683,18 +679,18 @@ function handleSubmit() {
     </form>
 
     <aside class="webtoon-form__preview" aria-labelledby="webtoon-preview-title">
-      <h2 id="webtoon-preview-title" class="webtoon-form__preview-title">Aperçu</h2>
+      <h2 id="webtoon-preview-title" class="webtoon-form__preview-title">{{ t('Aperçu') }}</h2>
       <AppCover
         :src="previewSrc"
         :title="title"
         :webtoon-id="initialValue?.id ?? 'new-webtoon'"
       />
-      <p class="webtoon-form__preview-name">{{ title.trim() || 'Sans titre' }}</p>
+      <p class="webtoon-form__preview-name">{{ title.trim() || t('Sans titre') }}</p>
       <p v-if="author.trim()" class="webtoon-form__preview-author">{{ author }}</p>
       <!-- Region live toujours presente : l'avertissement est annonce a son apparition. -->
       <div role="status">
         <p v-if="isHttpCover" class="webtoon-form__warning">
-          Les images http ne s'afficheront pas, utilise https.
+          {{ t("Les images http ne s'afficheront pas, utilise https.") }}
         </p>
       </div>
     </aside>
