@@ -19,6 +19,7 @@ const TagsController = () => import('#controllers/tags_controller')
 const TrashController = () => import('#controllers/trash_controller')
 const UserDataController = () => import('#controllers/user_data_controller')
 const CoversController = () => import('#controllers/covers_controller')
+const AccountController = () => import('#controllers/account_controller')
 const AuthController = () => import('#controllers/auth_controller')
 
 // A non-UUID :id matches no route (404) instead of reaching PostgreSQL (500).
@@ -104,6 +105,11 @@ router
     // Corbeille (roadmap etape 19), reservee a l'admin (etape 25).
     router.get('/trash', [TrashController, 'index']).use(middleware.admin())
     router.delete('/trash/:id', [TrashController, 'destroy']).use(middleware.admin())
+
+    // Compte connecte (roadmap etape 26).
+    router.put('/user/password', [AccountController, 'updatePassword'])
+    router.delete('/user/sessions', [AccountController, 'closeOtherSessions'])
+    router.delete('/user/account', [AccountController, 'destroy'])
 
     router.get('/user/list', [UserListController, 'index'])
     router.post('/user/list', [UserListController, 'store'])

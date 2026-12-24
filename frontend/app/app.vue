@@ -16,6 +16,7 @@ useHead({
     <div id="contenu" tabindex="-1">
       <NuxtPage />
     </div>
+    <AppFooter />
     <AppToast />
   </div>
 </template>

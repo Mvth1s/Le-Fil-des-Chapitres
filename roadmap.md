@@ -54,8 +54,8 @@
 |---|---|---|---|
 | 24 | Authentification (inscription, connexion) | `feature/auth` | [x] |
 | 25 | Isolation des données par utilisateur | `feature/user-isolation` | [x] |
-| 26 | Page de profil et gestion du compte | `feature/user-profile` | [ ] |
-| 27 | Sessions et sécurité renforcée | `feature/security-hardening` | [ ] |
+| 26 | Page de profil et gestion du compte | `feature/compte-et-securite` | [x] |
+| 27 | Sessions et sécurité renforcée | `feature/compte-et-securite` | [x] |
 | 28 | Mise en production multi-utilisateurs (alwaysdata, Vercel) | `deploy/multi-user` | [ ] |
 
 ### Ordre et dépendances
@@ -792,12 +792,12 @@ Contenu :
 - [x] Limitation de débit sur la connexion, l'inscription et la réinitialisation, blocage
   temporaire après plusieurs échecs (fait en avance, 24/12/2026)
 - [x] Écritures venant d'un autre site refusées par le proxy (#121)
-- Expiration des sessions, invalidation à la déconnexion et au changement de mot de passe
+- [x] Expiration des sessions (14 jours sans activité, 90 jours au plus), invalidation à la déconnexion et au changement de mot de passe
   (la réinitialisation par lien supprime déjà les sessions du compte depuis l'étape 24)
-- Protection CSRF si sessions par cookie
-- Politique de mot de passe (longueur minimale, refus des mots de passe trop courants)
-- Journalisation des connexions et échecs, sans donnée sensible
-- Passage du sous-agent `auditeur-securite`, mise à jour de `docs/SECURITE.md`
+- [x] Protection CSRF : trois barrières sans jeton, décision dans `docs/SECURITE.md` 2.9
+- [x] Politique de mot de passe (longueur minimale, refus des mots de passe trop courants)
+- [x] Journalisation des connexions et échecs, sans donnée sensible
+- [x] Audit selon la grille d'`auditeur-securite` (`docs/audits/`), mise à jour de `docs/SECURITE.md`
 
 Terminé quand :
 - L'audit de sécurité ne relève aucun point bloquant.

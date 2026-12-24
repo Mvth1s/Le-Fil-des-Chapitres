@@ -2,6 +2,7 @@ import { isIP } from 'node:net'
 import type { HttpContext } from '@adonisjs/core/http'
 import limiter from '@adonisjs/limiter/services/main'
 import { errors } from '@adonisjs/limiter'
+import { logAuthEvent } from '#services/auth_log'
 
 /*
 | Limitation des essais sur les routes d'authentification (roadmap etape 27),
@@ -45,10 +46,12 @@ export function ipKey(ip: string): string {
  * du visiteur dans X-Client-IP. L'en-tete est fiable parce que X-Api-Key est
  * exige avant (seul le proxy connait la cle).
  */
-function clientKey({ request }: HttpContext): string {
+export function clientIp({ request }: HttpContext): string {
   const forwarded = request.header('x-client-ip') ?? ''
-  return ipKey(isIP(forwarded) ? forwarded : request.ip())
+  return isIP(forwarded) ? forwarded : request.ip()
 }
+
+const clientKey = (ctx: HttpContext) => ipKey(clientIp(ctx))
 
 /** Consomme un essai. Limite depassee : reponse 429 envoyee et false. */
 async function consume(ctx: HttpContext, key: string, requests: number): Promise<boolean> {
@@ -57,6 +60,7 @@ async function consume(ctx: HttpContext, key: string, requests: number): Promise
     return true
   } catch (error) {
     if (!(error instanceof errors.E_TOO_MANY_REQUESTS)) throw error
+    logAuthEvent(ctx, 'throttled')
     const seconds = error.response.availableIn
     const minutes = Math.max(1, Math.ceil(seconds / 60))
     ctx.response.header('Retry-After', String(seconds))

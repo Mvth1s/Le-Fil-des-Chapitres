@@ -177,6 +177,9 @@ POST   /api/auth/register          (public)
 POST   /api/auth/login             (public)
 POST   /api/auth/logout
 GET    /api/auth/me
+PUT    /api/user/password
+DELETE /api/user/sessions
+DELETE /api/user/account
 POST   /api/auth/reset-password    (public)
 
 GET    /api/webtoons               (public, sans link)

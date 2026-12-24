@@ -134,9 +134,9 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       <ThemeSwitcher class="nav__theme" />
 
       <div v-if="user" class="nav__account">
-        <span class="nav__user">
-          <span class="sr-only">Connecté en tant que </span>{{ user.username }}
-        </span>
+        <NuxtLink to="/compte" class="nav__user" @click="closeMenu()">
+          <span class="sr-only">Mon compte, connecté en tant que </span>{{ user.username }}
+        </NuxtLink>
         <AppButton variant="ghost" size="sm" :disabled="loggingOut" @click="handleLogout">
           Se déconnecter
         </AppButton>
@@ -288,6 +288,8 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   font-size: 14px;
   font-weight: 600;
   color: var(--color-text);
+  text-decoration-color: var(--color-accent);
+  text-underline-offset: var(--space-1);
   white-space: nowrap;
 }
 

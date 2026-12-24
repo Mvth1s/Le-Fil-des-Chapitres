@@ -1,5 +1,6 @@
 import vine, { SimpleMessagesProvider } from '@vinejs/vine'
 import { FRENCH_MESSAGES } from '#validators/french_messages'
+import { notGuessable } from '#validators/password_strength_rule'
 import { TOKEN_MAX_LENGTH } from '#services/auth_tokens'
 
 /*
@@ -17,8 +18,9 @@ import { TOKEN_MAX_LENGTH } from '#services/auth_tokens'
 |   permettrait d'enumerer les comptes. L'unicite est tranchee par les index
 |   users_lower_username_unique et users_lower_email_unique, une fois
 |   l'invitation validee (AuthController#register, accountTakenErrors).
-| - Mot de passe : 12 a 128 caracteres, aucun autre critere a cette etape
-|   (politique avancee : etape 27). Pas de trim : un espace compte.
+| - Mot de passe : 12 a 128 caracteres, ni courant ni devinable
+|   (password_strength_rule.ts). Pas de regle sur les majuscules, chiffres
+|   ou symboles. Pas de trim : un espace compte.
 */
 export const USERNAME_MIN_LENGTH = 3
 export const USERNAME_MAX_LENGTH = 30
@@ -44,7 +46,11 @@ export function emailSchema() {
 }
 
 export function newPasswordSchema() {
-  return vine.string().minLength(PASSWORD_MIN_LENGTH).maxLength(PASSWORD_MAX_LENGTH)
+  return vine
+    .string()
+    .minLength(PASSWORD_MIN_LENGTH)
+    .maxLength(PASSWORD_MAX_LENGTH)
+    .use(notGuessable())
 }
 
 // Messages en francais, affiches tels quels sous le champ par le frontend.
@@ -64,6 +70,9 @@ export const accountMessages = new SimpleMessagesProvider({
   'password.required': 'Indique un mot de passe.',
   'password.minLength': `Ton mot de passe fait au moins ${PASSWORD_MIN_LENGTH} caractères.`,
   'password.maxLength': `Ton mot de passe ne dépasse pas ${PASSWORD_MAX_LENGTH} caractères.`,
+  'password.notGuessable':
+    'Ce mot de passe est trop facile à deviner. Essaie plutôt trois ou quatre mots sans rapport.',
+  'currentPassword.required': 'Indique ton mot de passe actuel.',
   'identifier.required': 'Indique ton pseudo ou ton adresse e-mail.',
   'identifier.minLength': 'Indique ton pseudo ou ton adresse e-mail.',
   'identifier.maxLength': 'Identifiants invalides',
