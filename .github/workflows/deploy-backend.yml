@@ -18,6 +18,8 @@
 #                                           Le site la recoit par sa variable
 #                                           COVERS_DIR (interface alwaysdata,
 #                                           chemin absolu de ce dossier).
+#   shared/backups/                         dump de la base avant chaque
+#                                           migration, 3 derniers gardes.
 #
 # Noms figes (environnement GitHub "production", Settings > Environments) :
 #   Secrets :
@@ -319,6 +321,28 @@ jobs:
             # inscriptible par le site (meme utilisateur que ce script).
             mkdir -p -- "$COVERS_DIR"
             [ -w "$COVERS_DIR" ] || { echo "$COVERS_DIR non inscriptible" >&2; exit 1; }
+
+            # Sauvegarde de la base juste avant les migrations. Echec =
+            # arret ici (set -e), base intacte. Fichier relu par pg_restore
+            # puis renomme : un .dump present est toujours complet. Contient
+            # des hash de mots de passe : umask 077, jamais dans les logs ni
+            # en artefact GitHub (depot public).
+            backups="$app_dir/shared/backups"
+            dump="$backups/$(date +%Y%m%d-%H%M%S)-$release.dump"
+            (
+              umask 077
+              mkdir -p -- "$backups"
+              rm -f -- "$backups"/*.tmp
+              PGPASSWORD="$DB_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" \
+                -U "$DB_USER" -d "$DB_DATABASE" -Fc -f "$dump.tmp"
+              pg_restore -l "$dump.tmp" > /dev/null
+              mv -- "$dump.tmp" "$dump"
+            )
+            echo "sauvegarde : ${dump##*/} ($(du -h "$dump" | cut -f1))"
+            # Noms dates, donc l'ordre alphabetique est chronologique.
+            for old_dump in $(ls -1 -- "$backups" | grep '\.dump$' | head -n -3); do
+              rm -f -- "$backups/$old_dump"
+            done
 
             # 1. Schema, en _owner (seul compte autorise au DDL).
             node ace migration:run --force

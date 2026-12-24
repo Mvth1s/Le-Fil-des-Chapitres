@@ -728,6 +728,14 @@ relancer ensuite le workflow, qui rejoue `grants.sql`.
 
 ### 11.4 Sauvegardes
 
+Chaque déploiement sauvegarde la base dans `<APP_DIR>/shared/backups` juste avant les
+migrations, et garde les 3 derniers fichiers. Si la sauvegarde échoue, le déploiement
+s'arrête et la base n'est pas modifiée. Ces fichiers contiennent des hash de mots de passe
+et restent chez alwaysdata : ils protègent d'une migration ratée, pas de la perte du compte.
+
+Pour restaurer, vérifier d'abord le fichier (`pg_restore -l <fichier>`), puis le restaurer
+dans une **base vide**, jamais par-dessus la production.
+
 alwaysdata conserve les sauvegardes 3 jours seulement. Pour garder un historique,
 exporter régulièrement avec le compte lecture seule (depuis le serveur en SSH) :
 
