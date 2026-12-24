@@ -6,8 +6,6 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
-## [0.7.0] - 2026-12-24
-
 ### Ajouté
 
 - Page « Mon compte » : informations, changement de mot de passe, déconnexion des autres appareils, thème, export et suppression du compte.
@@ -18,6 +16,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 - Un nouveau mot de passe trop courant ou construit sur le pseudo, l'e-mail ou le nom du site est refusé.
 - Une session se ferme au plus tard 90 jours après la connexion. Changer de mot de passe ferme toutes les autres.
+
+## [0.7.0] - 2026-12-24
 
 ### Ajouté
 
