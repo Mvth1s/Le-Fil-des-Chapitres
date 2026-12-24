@@ -91,7 +91,7 @@ L'application est développée **pour un usage personnel**. L'utilisateur est le
 
 L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs avec leurs propres listes de lecture indépendantes, sans que cela nécessite une refonte complète.
 
-Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitation, connexion par session (cookie), réinitialisation du mot de passe par un lien que donne l'administrateur. Depuis l'étape 25, chaque compte ne voit que ses propres données (liste, historique, tags, statistiques, export) et le catalogue partagé a deux rôles : `user` (lit et ajoute) et `admin` (modifie, supprime, gère la corbeille), voir la section 6.8. L'instance reste destinée à un cercle restreint (offre alwaysdata Free, usage personnel et non lucratif).
+Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et validée par l'administrateur (ou sur invitation), connexion par session (cookie), réinitialisation du mot de passe par un lien que donne l'administrateur. Depuis l'étape 25, chaque compte ne voit que ses propres données (liste, historique, tags, statistiques, export) et le catalogue partagé a deux rôles : `user` (lit et ajoute) et `admin` (modifie, supprime, gère la corbeille), voir la section 6.8. L'instance reste destinée à un cercle restreint (offre alwaysdata Free, usage personnel et non lucratif).
 
 ---
 
@@ -219,6 +219,8 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitat
 **Fonctionnalités :**
 - Les dates de début et de fin, la note et le commentaire peuvent aussi être modifiés ou effacés
 - Note de 0 à 10 par pas de 0,5
+- Modification sur place dans le bloc « Ma liste » de la fiche, ou par le crayon d'une carte de la liste ; toucher la carte ouvre la fiche
+- Au retour d'une fiche, la liste garde son onglet, sa recherche, ses filtres, son tri et sa position
 
 ---
 
@@ -310,15 +312,16 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitat
 
 ### 6.7 Comptes (Phase 3)
 
-#### US-15 - M'inscrire sur invitation
+#### US-15 - M'inscrire
 
-> En tant que personne invitée, je veux créer mon compte à partir du lien reçu afin d'avoir ma propre liste de lecture.
+> En tant que visiteur, je veux créer mon compte afin d'avoir ma propre liste de lecture.
 
 **Fonctionnalités :**
+- Sans invitation : la demande, avec un mot de présentation facultatif, attend l'accord de l'administrateur sur la page `/demandes`. 20 demandes en attente au plus, effacées après 30 jours sans réponse ; la connexion est refusée d'ici là
 - L'administrateur crée une invitation avec `node ace user:invite` (option `--email` pour la réserver à une adresse) et transmet lui-même le lien `/inscription?token=...` : pas d'envoi d'e-mail en 1.0.0
 - Une invitation sert une seule fois et expire après 7 jours ; un lien inconnu, expiré ou déjà utilisé affiche le même message
 - Formulaire : pseudo (3 à 30 caractères : lettres sans accent, chiffres, point, tiret, tiret bas ; unique sans tenir compte de la casse), adresse e-mail (unique sans tenir compte de la casse), mot de passe (12 à 128 caractères) et sa confirmation
-- Le compte créé est connecté aussitôt
+- Le compte créé sur invitation est connecté aussitôt
 
 #### US-16 - Me connecter et me déconnecter
 
@@ -446,10 +449,12 @@ Le projet repose sur une séparation claire entre :
 | `email` | VARCHAR(254) | NULL ; unique sans casse (index `lower(email)`) | Adresse e-mail, en minuscules. NULL pour le compte créé avant l'étape 24 |
 | `password` | VARCHAR(255) | NOT NULL | Mot de passe haché (scrypt, hasher configuré dans `config/hash.ts`) |
 | `role` | VARCHAR(10) | NOT NULL, défaut `user`, CHECK (`user`, `admin`) | Rôle sur le catalogue partagé (étape 25), changé par `node ace user:role` |
+| `pending_since` | TIMESTAMP | NULL | Date de la demande d'inscription ; NULL une fois le compte accepté |
+| `signup_note` | VARCHAR(200) | NULL | Mot de présentation de la demande |
 | `created_at` | TIMESTAMP | NOT NULL | Date de création |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
 
-> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi le référentiel des genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent sur invitation (étape 24). Rôle (étape 25) : ce premier compte est créé `admin` ; sur une base existante, la migration donne `admin` au compte le plus ancien, et à lui seul, si aucun admin n'existe.
+> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi le référentiel des genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent avec l'accord de l'administrateur ou sur invitation. Rôle (étape 25) : ce premier compte est créé `admin` ; sur une base existante, la migration donne `admin` au compte le plus ancien, et à lui seul, si aucun admin n'existe.
 
 #### Tables de l'authentification (étape 24)
 
@@ -776,7 +781,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/` | Accueil / Dashboard | Vue d'ensemble : statistiques rapides, derniers webtoons ajoutés, en cours de lecture |
 | `/catalogue` | Catalogue global | Liste de tous les webtoons du catalogue avec recherche et filtres |
 | `/catalogue/ajouter` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
-| `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste", historique de lecture si le titre est dans la liste |
+| `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : bloc « Ma liste » (ajout, puis modification sur place), liens de lecture, infos, genres, historique de lecture si le titre est dans la liste, webtoons similaires |
 | `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant. Administrateur seulement (étape 25), sinon retour à la fiche |
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag). Onglet de statut lu et écrit dans `?statut=` (`reading`, `completed`, `on_hold`, `plan_to_read`, `dropped` ; absent ou inconnu = « Tous »), cible du raccourci « Reprendre ma lecture » |
 | `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue). Administrateur seulement (étape 25), sinon retour au catalogue |
@@ -784,7 +789,8 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
 | `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
-| `/inscription` | Inscription | Lit `?token=` (invitation). Publique |
+| `/inscription` | Inscription | Demande de compte, ou inscription directe avec `?token=` (invitation). Publique |
+| `/demandes` | Demandes d'inscription | Accepter ou refuser les comptes en attente. Administrateur seulement |
 | `/reinitialisation` | Nouveau mot de passe | Lit `?token=` (lien de réinitialisation). Publique |
 
 `/catalogue` et `/catalogue/:id` se lisent sans session ; `/` y renvoie alors. Toute autre page exige une session (middleware de route global) : sans session, redirection vers `/connexion?redirect=<page demandée>`. L'état du compte est résolu au rendu serveur par `GET /api/auth/me`, sans flash. Seule une `401` vaut « pas de session » ; si le serveur ne répond pas (502, 504, réseau), une alerte le dit sans rediriger. Une `401` reçue sur un autre appel `/api` ramène à la connexion.
@@ -800,7 +806,7 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/auth/register` | Inscription sur invitation (`token`, `username`, `email`, `password`), `201` avec le compte, session ouverte. Publique |
+| `POST` | `/api/auth/register` | Avec `token` (invitation) : `201` avec le compte, session ouverte. Sans `token` : compte en attente, `202`, aucune session. Champs `username`, `email`, `password`. Publique |
 | `POST` | `/api/auth/login` | Connexion (`identifier` : pseudo ou e-mail, `password`), `200` avec le compte, session ouverte. Publique |
 | `POST` | `/api/auth/logout` | Déconnexion, `204` (ligne de session supprimée) |
 | `GET` | `/api/auth/me` | Compte de la session, `200` `{ id, username, email, role, createdAt }` |
@@ -808,10 +814,13 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 | `DELETE` | `/api/user/sessions` | Fermer les sessions des autres appareils, `200` `{ closed }` |
 | `DELETE` | `/api/user/account` | Supprimer son compte (`currentPassword`), `204` ; `409` pour un administrateur |
 | `POST` | `/api/auth/reset-password` | Nouveau mot de passe (`token`, `password`), `204`. Publique |
+| `GET` | `/api/signup-requests` | Admin : demandes d'inscription en attente |
+| `POST` | `/api/signup-requests/:id/approve` | Admin : accepter une demande, `204` ; `404` si elle est déjà traitée ou expirée |
+| `DELETE` | `/api/signup-requests/:id` | Admin : refuser une demande (compte supprimé), `204` ; `404` de même |
 
 Règles de contrat de l'authentification :
 
-- Lecture publique, sans session : `GET /api/webtoons`, `/api/webtoons/:id`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
+- Lecture publique, sans session : `GET /api/webtoons`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
 - Essais limités par adresse IP : 5 échecs de connexion par identifiant et 20 au total, 30 requêtes d'inscription et 30 de réinitialisation. Au-delà, `429` `{ "message": "Trop de tentatives..." }` et `Retry-After` pendant 15 minutes.
 - Toute autre route `/api/**` renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
 - Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
@@ -834,6 +843,7 @@ Règles de contrat de l'authentification :
 | `GET` | `/api/reading-sites` | Admin : domaines des liens de lecture et nombre de liens |
 | `PUT` | `/api/reading-sites` | Admin : remplacer un domaine (`from`, `to`) dans tous les liens, `200` `{ updated }` |
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
+| `GET` | `/api/webtoons/:id/similar` | Les 4 fiches au plus qui partagent le plus de genres (2 au moins). Publique, sans `links` ; `[]` si la fiche est inconnue |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |
 | `PUT` | `/api/webtoons/:id` | Modifier un webtoon. Admin |
 | `DELETE` | `/api/webtoons/:id` | Mettre un webtoon en corbeille (suppression douce, `204`). Admin |
@@ -1056,7 +1066,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 > Détail étape par étape dans `roadmap.md` (étapes 24 à 28). L'hébergement reste sur
 > alwaysdata (backend, base) et Vercel (frontend) ; le passage sur VPS est repoussé après la 1.0.0.
 
-- [x] Système d'authentification complet (inscription sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
+- [x] Système d'authentification complet (inscription validée par l'administrateur ou sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
 - [x] Isolation des listes de lecture par utilisateur ; rôles `user` et `admin` sur le catalogue partagé
 - [x] Page de profil utilisateur et gestion du compte (export, suppression)
 - [x] Gestion des sessions et sécurité renforcée

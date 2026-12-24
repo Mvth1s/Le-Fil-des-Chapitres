@@ -32,10 +32,13 @@
 - 🔗 Plusieurs liens de lecture par titre, chacun avec sa langue, visibles des seuls comptes connectés
 - 🔎 Recherche par titre, auteur ou artiste, filtres par genre, thème, public et pays, alerte de doublon à l'ajout
 - 🔄 Dernier chapitre connu en français et en anglais, relevé chaque nuit sur MangaUpdates, MangaDex et WEBTOON
+- 🧭 Webtoons similaires, d'après les genres en commun
 - 🗑️ Corbeille de 30 jours
 
 **Ma lecture**
-- 📋 Statut, progression, note, commentaire et tags personnels
+- 📋 Statut, progression, note, commentaire et tags personnels, modifiables sur la fiche ou depuis la liste
+- 📖 Bouton « Lire » sur les cartes, le lien français d'abord
+- 🔔 Message Discord quand une série en cours de lecture de l'administrateur a de nouveaux chapitres
 - ➕ Bouton `+1 chapitre` en un clic, et chapitres restants par langue
 - 📊 Statistiques, calendrier d'activité et historique de lecture
 - 💾 Export JSON et CSV, import JSON
