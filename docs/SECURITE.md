@@ -59,7 +59,7 @@ plateformes elles-mêmes (Vercel, alwaysdata, GitHub).
 | Environnement GitHub `production` | Seul le job de déploiement lit les secrets de production ; job ignoré proprement si un secret manque (noms seulement dans le résumé) | `.github/workflows/deploy-backend.yml` (`environment: production`, step "Check deployment secrets") |
 | Secrets hors de `npm ci` et des lignes de commande | Secrets exposés uniquement aux steps qui en ont besoin, transmis au serveur par l'entrée standard de `bash -s`, à `curl` par `-K -` | `.github/workflows/deploy-backend.yml` |
 | Validation au démarrage, backend | Refus de démarrer si `APP_KEY` (16 car. min.), `DB_PASSWORD` manquent ; `API_KEY` obligatoire en production (32 car. min.) | `backend/start/env.ts` |
-| Validation au démarrage, frontend | En build de production, refus si `basicAuthUser`, `basicAuthPassword`, `apiKey` ou `apiUpstream` est vide ; seuls les noms des clés sont cités | `frontend/server/plugins/check-env.ts` |
+| Validation au démarrage, frontend | En build de production, refus si `apiKey` ou `apiUpstream` est vide ; seuls les noms des clés sont cités | `frontend/server/plugins/check-env.ts` |
 | Marqueurs refusés | Toute valeur commençant par `<` (marqueur de `.env.example`) est rejetée | `backend/start/env.ts` (fonction `secret`), `frontend/server/plugins/check-env.ts`, `docker/postgres/init/01-roles.sh` |
 | Mots de passe hachés | Utilisateur unique créé avec `hash.make` (driver scrypt), mot de passe en clair jamais logué | `backend/database/seeders/bootstrap_seeder.ts`, `backend/config/hash.ts` |
 
