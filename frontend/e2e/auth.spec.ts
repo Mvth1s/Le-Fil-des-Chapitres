@@ -160,7 +160,10 @@ test('visiteur : catalogue et fiche lisibles, sans lien de lecture ni action', a
   }
 })
 
-test('trop d essais de connexion : le delai est affiche', async ({ page }) => {
+test('trop d essais de connexion : le delai est affiche', async ({ page, browserName }) => {
+  // Le compteur est cote serveur, 20 echecs par adresse : le rejouer sur chaque
+  // navigateur depasserait cette limite et bloquerait les autres tests.
+  test.skip(browserName !== 'chromium', 'limite partagee par adresse IP')
   await gotoHydrated(page, '/connexion')
   const identifier = `bloque-${String(Date.now())}`
   for (let attempt = 1; attempt <= 6; attempt++) {
