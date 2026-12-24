@@ -107,7 +107,9 @@ export default class Webtoon extends BaseModel {
 
   @beforeSave()
   static normalize(webtoon: Webtoon) {
-    if (webtoon.$dirty.title !== undefined) {
+    // '' : fiche ajoutee par une version anterieure a l'etape 16 pendant un
+    // retour arriere (defaut de la colonne) ; reparee a l'enregistrement.
+    if (webtoon.$dirty.title !== undefined || webtoon.normalizedTitle === '') {
       webtoon.normalizedTitle = normalizeTitle(webtoon.title)
     }
   }

@@ -651,6 +651,7 @@ Symptômes courants :
 
 | Symptôme | Cause probable | Action |
 |---|---|---|
+| Échec à "Check alwaysdata API access" | Jeton expiré ou révoqué (401), ou API indisponible | Rien n'a été déployé ni migré. Renouveler `ALWAYSDATA_API_TOKEN` (section 6), relancer le workflow |
 | Workflow vert mais rien déployé | Secret ou variable manquant | Lire le résumé du run, compléter la section 6 |
 | `/health` en 503 | Variables `DB_*` erronées, tables non migrées ou `GRANT` de `_app` réinitialisés | Corriger `DB_*` dans Environment (le site redémarre), ou relancer `gh workflow run deploy-backend.yml --ref main` (rejoue migrations et grants) |
 | Écritures en erreur 500 après une action dans l'interface | Droits de `_app` réinitialisés | `gh workflow run deploy-backend.yml --ref main` |
@@ -686,6 +687,15 @@ bascule) et les 3 releases les plus récentes ; les autres sont supprimées à c
 déploiement. Le dossier `shared/covers` n'est jamais touché. Pour annuler une
 migration, écrire une nouvelle migration corrective (jamais de retour arrière
 manuel sur la production).
+
+**Ne pas revenir à une release antérieure à l'étape 25 une fois des membres invités.**
+Avant l'étape 24, le code utilise le premier compte de la base pour tout le monde : chacun
+verrait et modifierait la même liste. Corriger par une nouvelle release.
+
+Retour avant l'étape 16 : l'ajout de webtoons fonctionne (`normalized_title` vaut `''` par
+défaut). Les fiches ajoutées ou renommées pendant ce temps peuvent échapper à l'anti-doublon
+une fois revenu à la version récente. Pour une fiche ajoutée, l'ouvrir en modification et
+l'enregistrer suffit ; pour une fiche renommée, changer de nouveau son titre.
 
 Corbeille (étape 19) : le `down` de la migration `add_deleted_at_to_webtoons_table`
 **vide la corbeille** (suppression définitive des webtoons en corbeille, avec leurs
