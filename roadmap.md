@@ -868,5 +868,3 @@ français y est incomplet : le 24/12/2026, 92 séries sur les 270 suivies ont un
   - Le numéro dans l'adresse (`episode_no`) peut être décalé du numéro de chapitre (prologue).
   - À vérifier : flux des séries en français.
 - AniList est exclu : ses conditions interdisent l'usage par un site de suivi de lecture.
-- À décider : exécution par GitHub Actions ou tâche planifiée alwaysdata (256 Mo de RAM, mise en
-  veille), fréquence, et respect des limites de débit de chaque API.
