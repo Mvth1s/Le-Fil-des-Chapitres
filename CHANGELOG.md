@@ -6,6 +6,11 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Modifié
+
+- Catalogue et liste de lecture : lecture de la base allégée. Au test de charge avec 3 lecteurs, la mémoire passe de 325 à 214 Mo et le temps médian de 56 à 17 ms (nouveau réglage `NODE_OPTIONS` compris).
+- Tests de bout en bout sur Firefox et WebKit (moteur de Safari), en plus de Chromium.
+
 ### Ajouté
 
 - Résumés en français et en anglais, au choix sur la fiche. 239 résumés français rédigés pour les fiches qui n'en avaient qu'en anglais.

@@ -153,16 +153,15 @@ Recette en ligne, à cocher une par une :
 - [x] Le frontend demande le Basic Auth ; de mauvais identifiants renvoient 401.
 - [x] `curl` direct sur le backend `/api/webtoons` sans `X-Api-Key` renvoie 401.
 - [x] `GET /health` répond 200, sans aucune information sensible dans le corps.
-- [ ] Les genres et l'utilisateur unique existent en base (requête avec `_ro`).
+- [x] Les genres et l'utilisateur existent en base (70 genres par l'API, compte connecté, 24/12/2026).
 - [ ] Parcours complet en ligne : créer un webtoon, l'ajouter à la liste, +1 chapitre,
   voir la statistique bouger.
 - [ ] Le backend tourne bien avec `_app` (variables d'environnement du site alwaysdata).
 - [x] Un second déploiement par `deploy-backend.yml` réussit sans intervention manuelle.
-- [ ] CI de sécurité verte sur `main` (gitleaks, `npm audit`).
+- [x] CI de sécurité verte sur `main` (gitleaks, `npm audit`).
 - [ ] Réveil après mise en veille (30 min sans requête) : le premier chargement aboutit,
   temps noté dans `docs/DEPLOIEMENT.md`.
-- [ ] En-têtes de sécurité présents sur le frontend (vérification avec les outils du
-  navigateur ou un scanner d'en-têtes).
+- [x] En-têtes de sécurité présents sur le frontend (vérifiés le 24/12/2026).
 
 Terminé quand :
 - Toute la liste de recette ci-dessus est cochée.
@@ -814,11 +813,12 @@ Contenu :
 - [x] Retrait du Basic Auth global, maintien de `X-Api-Key` entre proxy et backend, et
   catalogue lisible sans compte, sans les liens de lecture (fait en avance, 24/12/2026)
 - Référencement : à activer seulement avec un hébergement et un domaine propres
-- Migrations de production rejouées par `deploy-backend.yml`, sauvegarde manuelle de la
+- [x] Migrations de production rejouées par `deploy-backend.yml`, sauvegarde manuelle de la
   base juste avant (export de l'étape 20 et dump SQL)
-- Variables d'environnement des nouveaux secrets (sessions, e-mail) sur chaque plateforme
-- Test de charge léger : quelques utilisateurs simultanés dans 256 Mo de RAM
-- Mise à jour de `docs/DEPLOIEMENT.md`
+- [x] Aucun nouveau secret : sessions signées par `APP_KEY`, pas d'envoi d'e-mail
+- [x] Test de charge léger (`docs/DEPLOIEMENT.md`). Reste à Mvth1s : nouvelle valeur de `NODE_OPTIONS`
+  sur le site alwaysdata
+- [x] Mise à jour de `docs/DEPLOIEMENT.md`
 
 Terminé quand :
 - Deux comptes réels utilisent l'instance en production sans fuite de données.
@@ -831,7 +831,6 @@ Terminé quand :
 Pistes non planifiées, à rediscuter le moment venu :
 - Migration vers un VPS ou un homelab avec reverse proxy (Caddy ou Nginx), cohérente avec
   le projet de VPS et Coolify.
-- Tests E2E sur Firefox et WebKit.
 
 ### Idées notées le 24/12/2026 (à planifier)
 

@@ -181,7 +181,7 @@ dans le formulaire), et celles qui ont un lien de lecture `webtoons.com`. En pro
 
 Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
 Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
-`npx playwright install chromium`. Variables facultatives :
+`npx playwright install chromium firefox webkit`. Variables facultatives :
 
 | Variable | Rôle | Par défaut |
 |---|---|---|

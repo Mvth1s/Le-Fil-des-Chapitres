@@ -286,7 +286,7 @@ jobs:
     runs-on: ubuntu-latest
     # Serveurs lances en arriere-plan : sans plafond, un blocage tiendrait le
     # job jusqu'a la limite de 6 h de GitHub.
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       DB_HOST: localhost
       DB_PORT: 5432
@@ -375,7 +375,7 @@ jobs:
           exit 1
       - name: Install Chromium
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium firefox webkit
       - name: Run Playwright
         # Le projet "setup" (e2e/auth.setup.ts) cree le compte E2E avec
         # `node ace user:invite --json` dans ../backend, puis le promeut admin
