@@ -3,8 +3,8 @@ import { filterAndSortWebtoons, type CatalogueCriteria } from '~/utils/catalogue
 import type { Webtoon } from '~/types/webtoon'
 import type { UserWebtoonStatus } from '~/types/user-webtoon'
 
-const fantasy = { id: 'g1', name: 'Fantasy', slug: 'fantasy' }
-const romance = { id: 'g2', name: 'Romance', slug: 'romance' }
+const fantasy = { id: 'g1', name: 'Fantasy', slug: 'fantasy', kind: 'genre' as const }
+const romance = { id: 'g2', name: 'Romance', slug: 'romance', kind: 'genre' as const }
 
 function webtoon(over: Partial<Webtoon> & Pick<Webtoon, 'id' | 'title'>): Webtoon {
   return {
@@ -12,7 +12,6 @@ function webtoon(over: Partial<Webtoon> & Pick<Webtoon, 'id' | 'title'>): Webtoo
     description: null,
     coverUrl: null,
     chaptersTotal: null,
-    link: null,
     publicationStatus: 'ongoing',
     releaseDay: null,
     releaseFrequency: null,
@@ -49,7 +48,7 @@ const c = webtoon({
 })
 const all = [a, b, c]
 
-const base: CatalogueCriteria = { search: '', genreId: '', status: '', author: '', sort: 'title' }
+const base: CatalogueCriteria = { search: '', genreId: '', themeId: '', audienceId: '', country: '', status: '', author: '', sort: 'title' }
 const statuses = new Map<string, UserWebtoonStatus>([
   ['a', 'reading'],
   ['c', 'completed'],
@@ -153,5 +152,24 @@ describe('filterAndSortWebtoons', () => {
     const input = [a, b, c]
     run({ sort: 'recent', genreId: 'g1' }, input)
     expect(input).toEqual([a, b, c])
+  })
+})
+
+describe('filterAndSortWebtoons : theme, public, pays et artiste', () => {
+  const murim = { id: 't1', name: 'Murim', slug: 'murim', kind: 'theme' as const }
+  const list = [
+    webtoon({ id: 'kr', title: 'A', originCountry: 'KR', genres: [fantasy, murim] }),
+    webtoon({ id: 'cn', title: 'B', originCountry: 'CN', genres: [fantasy], artist: 'Dong Li' }),
+  ]
+
+  it('genre et theme se cumulent', () => {
+    expect(run({ genreId: 'g1' }, list)).toEqual(['kr', 'cn'])
+    expect(run({ genreId: 'g1', themeId: 't1' }, list)).toEqual(['kr'])
+    expect(run({ genreId: 'g2', themeId: 't1' }, list)).toEqual([])
+  })
+
+  it('pays, et recherche par artiste', () => {
+    expect(run({ country: 'CN' }, list)).toEqual(['cn'])
+    expect(run({ search: 'dong' }, list)).toEqual(['cn'])
   })
 })

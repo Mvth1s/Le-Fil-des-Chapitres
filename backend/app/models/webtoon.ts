@@ -11,6 +11,7 @@ import {
 } from '@adonisjs/lucid/orm'
 import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import Genre from '#models/genre'
+import WebtoonLink from '#models/webtoon_link'
 import WebtoonTitle from '#models/webtoon_title'
 import { normalizeTitle } from '#services/title_normalizer'
 
@@ -21,6 +22,25 @@ export type PublicationStatus = (typeof PUBLICATION_STATUSES)[number]
 
 export const RELEASE_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'irregular'] as const
 export type ReleaseFrequency = (typeof RELEASE_FREQUENCIES)[number]
+
+// Liste dupliquee dans la migration 1798600000000 et dans le frontend.
+export const ORIGIN_COUNTRIES = [
+  'KR',
+  'CN',
+  'JP',
+  'TW',
+  'TH',
+  'ID',
+  'VN',
+  'FR',
+  'BE',
+  'ES',
+  'IT',
+  'GB',
+  'US',
+  'CA',
+] as const
+export type OriginCountry = (typeof ORIGIN_COUNTRIES)[number]
 
 export default class Webtoon extends BaseModel {
   @column({ isPrimary: true })
@@ -48,7 +68,28 @@ export default class Webtoon extends BaseModel {
   declare chaptersTotal: number | null
 
   @column()
-  declare link: string | null
+  declare artist: string | null
+
+  @column()
+  declare originCountry: OriginCountry | null
+
+  // "AAAA", "AAAA-MM" ou "AAAA-MM-JJ" (validators/webtoon_details_rules.ts).
+  @column()
+  declare releaseStart: string | null
+
+  @column()
+  declare releaseEnd: string | null
+
+  // Dernier chapitre connu par langue. La progression reste unique.
+  @column()
+  declare latestChapterFr: number | null
+
+  @column()
+  declare latestChapterEn: number | null
+
+  // Dernier passage de webtoons:sync, detail interne.
+  @column.dateTime({ serializeAs: null })
+  declare syncedAt: DateTime | null
 
   // Etat de la serie chez l'editeur. Seul "finished" autorise le passage
   // automatique d'une entree de liste en "completed" (models/user_webtoon.ts).
@@ -123,4 +164,8 @@ export default class Webtoon extends BaseModel {
   // webtoon (FK ON DELETE CASCADE).
   @hasMany(() => WebtoonTitle)
   declare alternativeTitles: HasMany<typeof WebtoonTitle>
+
+  // Liens de lecture : a precharger seulement pour un compte connecte.
+  @hasMany(() => WebtoonLink)
+  declare links: HasMany<typeof WebtoonLink>
 }

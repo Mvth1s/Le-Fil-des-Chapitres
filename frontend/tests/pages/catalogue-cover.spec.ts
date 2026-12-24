@@ -23,7 +23,6 @@ const WEBTOON: Webtoon = {
   description: null,
   coverUrl: null,
   chaptersTotal: null,
-  link: null,
   publicationStatus: 'ongoing',
   releaseDay: null,
   releaseFrequency: null,

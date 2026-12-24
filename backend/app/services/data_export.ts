@@ -1,7 +1,8 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import type { UserWebtoonStatus } from '#models/user_webtoon'
-import type { PublicationStatus, ReleaseFrequency } from '#models/webtoon'
+import type { PublicationStatus, ReleaseFrequency, OriginCountry } from '#models/webtoon'
+import type { LinkLanguage } from '#models/webtoon_link'
 import type { WebtoonTitleLanguage } from '#models/webtoon_title'
 import { EXPORT_FORMAT_VERSION } from '#validators/import_data'
 
@@ -30,7 +31,13 @@ export interface ExportedEntry {
     author: string
     description: string | null
     coverUrl: string | null
-    link: string | null
+    links: { url: string; language: LinkLanguage }[]
+    artist: string | null
+    originCountry: OriginCountry | null
+    releaseStart: string | null
+    releaseEnd: string | null
+    latestChapterFr: number | null
+    latestChapterEn: number | null
     chaptersTotal: number | null
     genres: string[]
     alternativeTitles: { title: string; language: WebtoonTitleLanguage }[]
@@ -87,7 +94,12 @@ interface EntryRow {
   author: string
   description: string | null
   cover_url: string | null
-  link: string | null
+  artist: string | null
+  origin_country: OriginCountry | null
+  release_start: string | null
+  release_end: string | null
+  latest_chapter_fr: number | null
+  latest_chapter_en: number | null
   chapters_total: number | null
   publication_status: PublicationStatus
   release_day: number | null
@@ -125,7 +137,12 @@ export async function buildExport(
       'webtoons.author',
       'webtoons.description',
       'webtoons.cover_url',
-      'webtoons.link',
+      'webtoons.artist',
+      'webtoons.origin_country',
+      'webtoons.release_start',
+      'webtoons.release_end',
+      'webtoons.latest_chapter_fr',
+      'webtoons.latest_chapter_en',
       'webtoons.chapters_total',
       'webtoons.publication_status',
       'webtoons.release_day',
@@ -144,6 +161,7 @@ export async function buildExport(
 
   const genresByWebtoon = new Map<string, string[]>()
   const titlesByWebtoon = new Map<string, { title: string; language: WebtoonTitleLanguage }[]>()
+  const linksByWebtoon = new Map<string, { url: string; language: LinkLanguage }[]>()
   const tagsByEntry = new Map<string, string[]>()
   const historyByEntry = new Map<string, ExportedHistoryLine[]>()
 
@@ -165,6 +183,15 @@ export async function buildExport(
         .select('webtoon_id', 'title', 'language')
     for (const row of titleRows) {
       push(titlesByWebtoon, row.webtoon_id, { title: row.title, language: row.language })
+    }
+
+    const linkRows: { webtoon_id: string; url: string; language: LinkLanguage }[] = await db
+      .from('webtoon_links')
+      .whereIn('webtoon_id', webtoonIds)
+      .orderBy('position', 'asc')
+      .select('webtoon_id', 'url', 'language')
+    for (const row of linkRows) {
+      push(linksByWebtoon, row.webtoon_id, { url: row.url, language: row.language })
     }
 
     const tagRows: { user_webtoon_id: string; name: string }[] = await db
@@ -201,7 +228,13 @@ export async function buildExport(
       author: entry.author,
       description: entry.description,
       coverUrl: entry.cover_url,
-      link: entry.link,
+      links: linksByWebtoon.get(entry.webtoon_id) ?? [],
+      artist: entry.artist,
+      originCountry: entry.origin_country,
+      releaseStart: entry.release_start,
+      releaseEnd: entry.release_end,
+      latestChapterFr: entry.latest_chapter_fr,
+      latestChapterEn: entry.latest_chapter_en,
       chaptersTotal: entry.chapters_total,
       genres: (genresByWebtoon.get(entry.webtoon_id) ?? []).sort(),
       alternativeTitles: (titlesByWebtoon.get(entry.webtoon_id) ?? []).sort((a, b) =>

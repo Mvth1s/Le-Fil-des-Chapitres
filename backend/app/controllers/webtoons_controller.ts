@@ -1,8 +1,11 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { DateTime } from 'luxon'
+import type { RelationQueryBuilderContract } from '@adonisjs/lucid/types/relations'
 import db from '@adonisjs/lucid/services/db'
 import Webtoon from '#models/webtoon'
-import Genre from '#models/genre'
+import Genre, { orderGenres } from '#models/genre'
+import type WebtoonLink from '#models/webtoon_link'
+import type { LinkLanguage } from '#models/webtoon_link'
 import type { WebtoonTitleLanguage } from '#models/webtoon_title'
 import GenreNotFoundException from '#exceptions/genre_not_found_exception'
 import RestoreTitleTakenException from '#exceptions/restore_title_taken_exception'
@@ -16,28 +19,34 @@ import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 import { getCurrentUser } from '#services/current_user'
-import { webtoonSerializer } from '#services/public_webtoon'
 
 export default class WebtoonsController {
-  // index et show sont publics : voir services/public_webtoon.ts.
-  async index(ctx: HttpContext) {
+  /**
+   * index et show sont publics. Sans session, les liens de lecture ne sont
+   * pas charges, donc jamais renvoyes : ils menent vers des sites tiers
+   * (choix de Mvth1s, 24/12/2026).
+   */
+  async index({ auth, response }: HttpContext) {
+    const signedIn = await auth.check()
     const webtoons = await Webtoon.query()
       .apply((scopes) => scopes.active())
-      .preload('genres')
+      .preload('genres', orderGenres)
       .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
+      .if(signedIn, (query) => query.preload('links', orderLinks))
       .orderBy('title', 'asc')
-    return ctx.response.ok(webtoons.map(await webtoonSerializer(ctx)))
+    return response.ok(webtoons)
   }
 
-  async show(ctx: HttpContext) {
+  async show({ auth, params, response }: HttpContext) {
+    const signedIn = await auth.check()
     const webtoon = await Webtoon.query()
       .apply((scopes) => scopes.active())
-      .where('id', ctx.params.id)
-      .preload('genres')
+      .where('id', params.id)
+      .preload('genres', orderGenres)
       .preload('alternativeTitles', (query) => query.orderBy('title', 'asc'))
+      .if(signedIn, (query) => query.preload('links', orderLinks))
       .firstOrFail()
-    const serialize = await webtoonSerializer(ctx)
-    return ctx.response.ok(serialize(webtoon))
+    return response.ok(webtoon)
   }
 
   /**
@@ -65,7 +74,7 @@ export default class WebtoonsController {
       await assertGenresExist(genreIds)
     }
 
-    const { alternativeTitles, ...webtoonFields } = fields
+    const { alternativeTitles, links, ...webtoonFields } = fields
 
     // Transaction : le webtoon, ses genres et ses titres alternatifs sont
     // crees ensemble ou pas du tout.
@@ -79,7 +88,12 @@ export default class WebtoonsController {
             description: webtoonFields.description ?? null,
             coverUrl: webtoonFields.coverUrl ?? null,
             chaptersTotal: webtoonFields.chaptersTotal ?? null,
-            link: webtoonFields.link ?? null,
+            artist: webtoonFields.artist ?? null,
+            originCountry: webtoonFields.originCountry ?? null,
+            releaseStart: webtoonFields.releaseStart ?? null,
+            releaseEnd: webtoonFields.releaseEnd ?? null,
+            latestChapterFr: webtoonFields.latestChapterFr ?? null,
+            latestChapterEn: webtoonFields.latestChapterEn ?? null,
             publicationStatus: webtoonFields.publicationStatus ?? 'ongoing',
             releaseDay: webtoonFields.releaseDay ?? null,
             releaseFrequency: webtoonFields.releaseFrequency ?? null,
@@ -95,6 +109,7 @@ export default class WebtoonsController {
         if (titles.length > 0) {
           await created.related('alternativeTitles').createMany(titles)
         }
+        await created.related('links').createMany(withPosition(links ?? []))
         return created
       })
     } catch (error) {
@@ -115,7 +130,7 @@ export default class WebtoonsController {
     const payload = await request.validateUsing(updateWebtoonValidator, {
       meta: { webtoonId: params.id },
     })
-    const { genreIds, alternativeTitles, ...fields } = payload
+    const { genreIds, alternativeTitles, links, ...fields } = payload
 
     if (genreIds && genreIds.length > 0) {
       await assertGenresExist(genreIds)
@@ -131,7 +146,12 @@ export default class WebtoonsController {
       ...(fields.description !== undefined && { description: fields.description }),
       ...(fields.coverUrl !== undefined && { coverUrl: fields.coverUrl }),
       ...(fields.chaptersTotal !== undefined && { chaptersTotal: fields.chaptersTotal }),
-      ...(fields.link !== undefined && { link: fields.link }),
+      ...(fields.artist !== undefined && { artist: fields.artist }),
+      ...(fields.originCountry !== undefined && { originCountry: fields.originCountry }),
+      ...(fields.releaseStart !== undefined && { releaseStart: fields.releaseStart }),
+      ...(fields.releaseEnd !== undefined && { releaseEnd: fields.releaseEnd }),
+      ...(fields.latestChapterFr !== undefined && { latestChapterFr: fields.latestChapterFr }),
+      ...(fields.latestChapterEn !== undefined && { latestChapterEn: fields.latestChapterEn }),
       ...(fields.publicationStatus !== undefined && {
         publicationStatus: fields.publicationStatus,
       }),
@@ -179,6 +199,11 @@ export default class WebtoonsController {
           if (titles.length > 0) {
             await locked.related('alternativeTitles').createMany(titles)
           }
+        }
+        // Meme convention pour links.
+        if (links !== undefined) {
+          await locked.related('links').query().delete()
+          await locked.related('links').createMany(withPosition(links))
         }
         return locked
       })
@@ -264,6 +289,15 @@ export default class WebtoonsController {
   }
 }
 
+function orderLinks(query: RelationQueryBuilderContract<typeof WebtoonLink, any>) {
+  query.orderBy('position', 'asc')
+}
+
+/** Ordre recu = ordre affiche, le premier est le lien principal. */
+function withPosition(links: { url: string; language: LinkLanguage }[]) {
+  return links.map((link, position) => ({ ...link, position }))
+}
+
 /** Webtoon actif (hors corbeille) ou 404. */
 function findActiveOrFail(id: string) {
   return Webtoon.query()
@@ -274,7 +308,10 @@ function findActiveOrFail(id: string) {
 
 async function loadRelations(webtoon: Webtoon) {
   await webtoon.load((loader) => {
-    loader.load('genres').load('alternativeTitles', (query) => query.orderBy('title', 'asc'))
+    loader
+      .load('genres', orderGenres)
+      .load('alternativeTitles', (query) => query.orderBy('title', 'asc'))
+      .load('links', orderLinks)
   })
 }
 

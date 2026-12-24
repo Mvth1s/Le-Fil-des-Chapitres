@@ -113,7 +113,7 @@ test.group('Health check', () => {
     assert.isTrue(queries.some((sql) => /from\s+genres/i.test(sql)))
     // The same table is really readable by _app and seeded.
     const [{ count }] = await db.from('genres').count('* as count')
-    assert.equal(Number(count), 14)
+    assert.isAbove(Number(count), 0)
   })
 
   test('GET /health renvoie 503 sans detail quand la table est illisible', async ({

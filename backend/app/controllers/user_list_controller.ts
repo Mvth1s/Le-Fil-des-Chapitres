@@ -3,6 +3,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import type { ModelAttributes, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
+import { orderGenres } from '#models/genre'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
@@ -27,7 +28,7 @@ export default class UserListController {
     const entries = await UserWebtoon.query()
       .apply((scopes) => scopes.visible())
       .where('userId', user.id)
-      .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
+      .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres', orderGenres))
       .preload('tags', orderTagsByName)
       .orderBy('updatedAt', 'desc')
     return response.ok(await withNewChapterLikely(entries))
@@ -48,7 +49,7 @@ export default class UserListController {
       .apply((scopes) => scopes.visible())
       .where('userId', user.id)
       .where('status', 'reading')
-      .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres'))
+      .preload('webtoon', (webtoonQuery) => webtoonQuery.preload('genres', orderGenres))
       .preload('tags', orderTagsByName)
     const serialized = await withNewChapterLikely(entries)
     const likely = serialized.filter((entry) => entry.newChapterLikely)

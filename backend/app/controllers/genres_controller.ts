@@ -3,7 +3,7 @@ import Genre from '#models/genre'
 
 export default class GenresController {
   async index({ response }: HttpContext) {
-    const genres = await Genre.query().orderBy('name', 'asc')
+    const genres = await Genre.query().orderBy('kind', 'asc').orderBy('name', 'asc')
     return response.ok(genres)
   }
 }

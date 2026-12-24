@@ -92,7 +92,7 @@ const genreFilterOptions = computed(() => {
     }
   }
   return [
-    { value: '', label: 'Tous les genres' },
+    { value: '', label: 'Tous' },
     ...[...seen.entries()]
       .sort((a, b) => a[1].localeCompare(b[1], 'fr'))
       .map(([value, label]) => ({ value, label })),
@@ -349,7 +349,7 @@ async function handleRemove() {
             placeholder="Titre ou auteur..."
           >
         </div>
-        <AppSelect v-model="genreFilter" label="Genre" :options="genreFilterOptions" />
+        <AppSelect v-model="genreFilter" label="Genre ou thème" :options="genreFilterOptions" />
         <AppSelect
           v-if="userTags?.length"
           v-model="tagFilter"

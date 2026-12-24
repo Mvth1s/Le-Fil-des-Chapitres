@@ -20,9 +20,22 @@ const {
   key: `webtoon-${webtoonId}`,
 })
 
+// Informations connues seulement : une ligne vide n'apprend rien.
+const facts = computed(() => {
+  const value = webtoon.value
+  if (!value) return []
+  return [
+    { label: 'Artiste', value: value.artist },
+    { label: 'Pays', value: value.originCountry ? COUNTRY_LABELS[value.originCountry] : null },
+    { label: 'Publication', value: releasePeriodLabel(value) },
+    { label: 'Dernier chapitre en français', value: value.latestChapterFr },
+    { label: 'Dernier chapitre en anglais', value: value.latestChapterEn },
+  ].filter((fact) => fact.value)
+})
+
 const { user, isAdmin } = useAuth()
 // Visiteur sans session : fiche en lecture seule. Le backend ne renvoie pas le
-// lien de lecture.
+// liens de lecture.
 const signedOut = computed(() => user.value === null)
 const deleting = ref(false)
 const confirmOpen = ref(false)
@@ -200,10 +213,25 @@ async function handleAddToList() {
             {{ webtoon.chaptersTotal }}
             {{ webtoon.publicationStatus === 'finished' ? 'chapitres au total' : 'chapitres parus' }}
           </p>
-          <AppButton v-if="webtoon.link" :href="webtoon.link" variant="outline" size="sm">
-            Lire ce webtoon
-          </AppButton>
         </div>
+
+        <dl v-if="facts.length > 0" class="detail__facts">
+          <div v-for="fact in facts" :key="fact.label">
+            <dt>{{ fact.label }}</dt>
+            <dd>{{ fact.value }}</dd>
+          </div>
+        </dl>
+
+        <section v-if="webtoon.links?.length" aria-labelledby="links-title">
+          <h2 id="links-title" class="detail__alt-titles-title">Lire ce webtoon</h2>
+          <ul class="detail__links">
+            <li v-for="link in webtoon.links" :key="link.url">
+              <AppButton :href="link.url" variant="outline" size="sm">
+                {{ linkSite(link.url) }} ({{ LINK_LANGUAGE_LABELS[link.language] }})
+              </AppButton>
+            </li>
+          </ul>
+        </section>
 
         <p v-if="webtoon.description" class="detail__description">{{ webtoon.description }}</p>
 
@@ -211,7 +239,7 @@ async function handleAddToList() {
           <h2 id="my-list-title" class="my-list__title">Ma liste</h2>
           <template v-if="signedOut">
             <p class="my-list__visitor">
-              Connecte-toi pour ouvrir le lien de lecture et suivre ta progression.
+              Connecte-toi pour ouvrir les liens de lecture et suivre ta progression.
             </p>
             <AppButton
               :to="loginLocation(route.fullPath)"
@@ -237,6 +265,9 @@ async function handleAddToList() {
                 Ch. {{ chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal) }}
               </span>
             </div>
+            <p v-if="remainingChaptersLabel(listEntry, webtoon)" class="my-list__rating">
+              {{ remainingChaptersLabel(listEntry, webtoon) }}
+            </p>
             <div v-if="progress !== null" class="my-list__progress" aria-hidden="true">
               <div class="my-list__progress-bar" :style="{ width: `${progress}%` }" />
             </div>
@@ -360,6 +391,33 @@ async function handleAddToList() {
 
 .detail__meta p {
   margin: 0;
+}
+
+.detail__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.detail__facts dt {
+  font-size: var(--fs-small);
+  color: var(--color-text-soft);
+}
+
+.detail__facts dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.detail__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Largeur de lecture confortable. */

@@ -13,7 +13,6 @@ function makeItem(id: string, title: string): TrashedWebtoon {
     description: null,
     coverUrl: null,
     chaptersTotal: null,
-    link: null,
     publicationStatus: 'ongoing',
     releaseDay: null,
     releaseFrequency: null,

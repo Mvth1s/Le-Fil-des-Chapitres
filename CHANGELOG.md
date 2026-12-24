@@ -6,6 +6,20 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Fiches : artiste, pays d'origine, dates du premier et du dernier chapitre (année, mois ou jour), dernier chapitre connu en français et en anglais.
+- Genres : 70 entrées au lieu de 14, classées en genres, public et thèmes. Filtres du catalogue par thème, public et pays.
+- Plusieurs liens de lecture par webtoon, chacun avec sa langue. Le lien existant est repris comme lien principal.
+- Chapitres restants par langue sur les cartes et la fiche (« 12 à lire en FR, 20 en EN »). La progression reste unique.
+- Commande `node ace webtoons:sync` et workflow `update-catalogue.yml` : complètent les fiches et relèvent les chapitres chaque nuit sur MangaUpdates et MangaDex.
+
+### Modifié
+
+- API : `links` (liste) remplace `link` (adresse seule). Les anciens exports restent importables.
+- Statistiques : le classement et le nombre de genres ignorent les thèmes et le public.
+- `README.md` remis à jour.
+
 ## [0.3.0] - 2026-12-24
 
 ### Ajouté

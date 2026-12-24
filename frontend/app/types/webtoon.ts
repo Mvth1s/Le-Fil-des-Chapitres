@@ -1,7 +1,52 @@
+// genre : famille (Action), theme : sujet (Murim), public : lectorat (Shonen).
+export type GenreKind = 'genre' | 'public' | 'theme'
+
 export interface Genre {
   id: string
   name: string
   slug: string
+  kind: GenreKind
+}
+
+// Dupliquent LINK_LANGUAGES et ORIGIN_COUNTRIES du backend.
+export const LINK_LANGUAGES = ['fr', 'en', 'ko', 'ja', 'zh', 'other'] as const
+export type LinkLanguage = (typeof LINK_LANGUAGES)[number]
+
+export interface WebtoonLink {
+  url: string
+  language: LinkLanguage
+}
+
+export const ORIGIN_COUNTRIES = [
+  'KR',
+  'CN',
+  'JP',
+  'TW',
+  'TH',
+  'ID',
+  'VN',
+  'FR',
+  'BE',
+  'ES',
+  'IT',
+  'GB',
+  'US',
+  'CA',
+] as const
+export type OriginCountry = (typeof ORIGIN_COUNTRIES)[number]
+
+// Informations facultatives d'une fiche. null = inconnu.
+export interface WebtoonDetails {
+  artist?: string | null
+  originCountry?: OriginCountry | null
+  // "AAAA", "AAAA-MM" ou "AAAA-MM-JJ".
+  releaseStart?: string | null
+  releaseEnd?: string | null
+  // Dernier chapitre connu par langue (releve chaque nuit par le backend).
+  latestChapterFr?: number | null
+  latestChapterEn?: number | null
+  // Premier = principal. Absent sans session et dans la liste de lecture.
+  links?: WebtoonLink[]
 }
 
 // Duplique WEBTOON_TITLE_LANGUAGES du backend (app/models/webtoon_title.ts).
@@ -34,14 +79,13 @@ export interface PossibleDuplicate {
   matchedTitle: string
 }
 
-export interface Webtoon {
+export interface Webtoon extends WebtoonDetails {
   id: string
   title: string
   author: string
   description: string | null
   coverUrl: string | null
   chaptersTotal: number | null
-  link: string | null
   publicationStatus: PublicationStatus
   // Jour de parution habituel : 0 = lundi ... 6 = dimanche. null = inconnu.
   releaseDay: number | null
@@ -61,14 +105,13 @@ export interface Webtoon {
 // optionnels absents (undefined) ne sont pas serialises dans le JSON envoye :
 // cote backend, un champ absent signifie "ne pas modifier" (voir
 // webtoons_controller.ts#update), pas "effacer".
-export interface WebtoonFormPayload {
+export interface WebtoonFormPayload extends WebtoonDetails {
   title: string
   author: string
   // null efface la valeur, absent la laisse inchangee.
   description?: string | null
   coverUrl?: string | null
   chaptersTotal?: number | null
-  link?: string | null
   // Toujours envoyes : null efface le jour ou la frequence.
   publicationStatus: PublicationStatus
   releaseDay: number | null

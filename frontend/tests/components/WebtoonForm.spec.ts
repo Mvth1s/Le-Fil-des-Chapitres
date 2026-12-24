@@ -11,8 +11,8 @@ const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }))
 mockNuxtImport('$fetch', () => fetchMock)
 
 const GENRES: Genre[] = [
-  { id: 'genre-action', name: 'Action', slug: 'action' },
-  { id: 'genre-romance', name: 'Romance', slug: 'romance' },
+  { id: 'genre-action', name: 'Action', slug: 'action', kind: 'genre' },
+  { id: 'genre-romance', name: 'Romance', slug: 'romance', kind: 'genre' },
 ]
 
 // Le type du SFC n'est pas resolu par typescript-eslint : on type le wrapper.
@@ -27,7 +27,8 @@ function mountForm(
   }) as VueWrapper
 }
 
-// Ordre des AppInput : titre, auteur, couverture, chapitres, lien.
+// Ordre des AppInput : titre, auteur, couverture, chapitres, artiste, debut,
+// fin, dernier chapitre FR puis EN.
 function inputs(wrapper: VueWrapper) {
   return wrapper.findAll('input.app-input__field')
 }
@@ -129,7 +130,13 @@ describe('WebtoonForm : soumission', () => {
           description: null,
           coverUrl: null,
           chaptersTotal: null,
-          link: null,
+          artist: null,
+          originCountry: null,
+          releaseStart: null,
+          releaseEnd: null,
+          latestChapterFr: null,
+          latestChapterEn: null,
+          links: [],
           publicationStatus: 'ongoing',
           releaseDay: null,
           releaseFrequency: null,
@@ -149,7 +156,9 @@ describe('WebtoonForm : soumission', () => {
     await wrapper.get('textarea').setValue('  Une histoire  ')
     await coverInput(wrapper).setValue(' https://exemple.test/c.jpg ')
     await inputs(wrapper)[3]!.setValue('120')
-    await inputs(wrapper)[4]!.setValue('https://exemple.test/lire')
+    await inputs(wrapper)[4]!.setValue(' Dessin ')
+    await inputs(wrapper)[5]!.setValue('2020-05')
+    await inputs(wrapper)[7]!.setValue('80')
     await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('submit')?.[0]?.[0]).toEqual({
@@ -158,7 +167,13 @@ describe('WebtoonForm : soumission', () => {
       description: 'Une histoire',
       coverUrl: 'https://exemple.test/c.jpg',
       chaptersTotal: 120,
-      link: 'https://exemple.test/lire',
+      artist: 'Dessin',
+      originCountry: null,
+      releaseStart: '2020-05',
+      releaseEnd: null,
+      latestChapterFr: 80,
+      latestChapterEn: null,
+      links: [],
       publicationStatus: 'ongoing',
       releaseDay: null,
       releaseFrequency: null,
@@ -270,7 +285,6 @@ const EXISTING: Webtoon = {
   description: null,
   coverUrl: null,
   chaptersTotal: null,
-  link: null,
   publicationStatus: 'ongoing',
   releaseDay: null,
   releaseFrequency: null,
@@ -628,5 +642,36 @@ describe('WebtoonForm : couverture par fichier', () => {
     await wrapper.get('form').trigger('submit')
     const [payload] = wrapper.emitted('submit')![0] as [{ coverUrl?: string }]
     expect(payload.coverUrl).toBe('https://exemple.test/c.jpg')
+  })
+})
+
+describe('WebtoonForm : liens de lecture et familles de genres', () => {
+  const button = (wrapper: VueWrapper, text: string) =>
+    wrapper.findAll('button').find((item) => item.text() === text)!
+
+  it('liens : ordre garde, lignes vides ignorees, erreur sur la bonne ligne', async () => {
+    const links = [
+      { url: 'https://a.test/vf', language: 'fr' as const },
+      { url: 'https://b.test/en', language: 'en' as const },
+    ]
+    const wrapper = mountForm({ initialValue: { ...EXISTING, alternativeTitles: [], links } })
+    await button(wrapper, 'Ajouter un lien').trigger('click')
+    // Premiere ligne videe : la deuxieme devient l'index 0 du payload.
+    await altRows(wrapper)[0]!.get('input').setValue('')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('submit')?.[0]?.[0]).toMatchObject({ links: [links[1]] })
+
+    await wrapper.setProps({ errors: { 'links.0.url': 'Adresse invalide' } })
+    expect(altRows(wrapper)[1]!.text()).toContain('Adresse invalide')
+    expect(altRows(wrapper)[0]!.text()).not.toContain('Adresse invalide')
+  })
+
+  it('genres groupes par famille', () => {
+    const murim: Genre = { id: 'theme-murim', name: 'Murim', slug: 'murim', kind: 'theme' }
+    const wrapper = mountForm({ genres: [...GENRES, murim] })
+    const legends = wrapper.findAll('legend').map((legend) => legend.text())
+    expect(legends).toContain('Genres')
+    expect(legends).toContain('Thèmes')
+    expect(legends).not.toContain('Public')
   })
 })

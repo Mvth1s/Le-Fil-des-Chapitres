@@ -1,7 +1,7 @@
 /**
  * Options communes aux champs URL : ces valeurs sont rendues telles quelles
  * dans des attributs href/src cote frontend (refus de javascript:, data:, ftp:...).
- * - HTTP_URL (link) : http et https.
+ * - HTTP_URL (links) : http et https.
  * - HTTPS_URL (coverUrl) : https seul, pour eviter le contenu mixte sur le
  *   site servi en https.
  */

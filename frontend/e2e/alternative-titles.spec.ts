@@ -35,7 +35,7 @@ test('titre alternatif : creation, recherche sans accents, alerte de doublon', a
 
   // 2. Recherche du titre alternatif, sans accents ni majuscules.
   await gotoHydrated(page, '/catalogue')
-  await page.getByLabel('Rechercher par titre, titre alternatif ou auteur').fill(`elegie coreenne ${suffix}`)
+  await page.getByLabel('Rechercher par titre, titre alternatif, auteur ou artiste').fill(`elegie coreenne ${suffix}`)
   await expect(page.locator('.wt-card', { hasText: title })).toBeVisible()
   await expect(page.locator('.wt-card')).toHaveCount(1)
 

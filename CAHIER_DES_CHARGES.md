@@ -509,7 +509,7 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 | `created_at` | TIMESTAMP | NOT NULL | Date de création |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
 
-> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi les 14 genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent sur invitation (étape 24). Rôle (étape 25) : ce premier compte est créé `admin` ; sur une base existante, la migration donne `admin` au compte le plus ancien, et à lui seul, si aucun admin n'existe.
+> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi le référentiel des genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent sur invitation (étape 24). Rôle (étape 25) : ce premier compte est créé `admin` ; sur une base existante, la migration donne `admin` au compte le plus ancien, et à lui seul, si aucun admin n'existe.
 
 #### Tables de l'authentification (étape 24)
 
@@ -531,7 +531,12 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 | `description` | TEXT | NULLABLE | Synopsis ou description |
 | `cover_url` | VARCHAR(500) | NULLABLE | URL `https` externe, ou chemin d'une couverture envoyée (`/api/covers/<uuid>.webp`) |
 | `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres ; pour une série non terminée, chapitres parus connus (mis à jour à la main, informatif, dépassable par la progression) ou NULL |
-| `link` | VARCHAR(500) | NULLABLE | Lien vers la plateforme de lecture |
+| `artist` | VARCHAR(255) | NULLABLE | Artiste, quand il est connu |
+| `origin_country` | ENUM | NULLABLE | Pays d'origine, code à deux lettres (`KR`, `CN`, `JP`...) |
+| `release_start`, `release_end` | VARCHAR(10) | NULLABLE | Premier et dernier chapitre : `AAAA`, `AAAA-MM` ou `AAAA-MM-JJ` selon la précision connue |
+| `latest_chapter_fr`, `latest_chapter_en` | INTEGER | NULLABLE | Dernier chapitre connu par langue. La progression du lecteur reste unique |
+| `synced_at` | TIMESTAMP | NULLABLE | Dernier passage de `webtoons:sync`, jamais renvoyé |
+| `link` | VARCHAR(500) | NULLABLE | Ancien lien unique, repris dans `webtoon_links`, inutilisé depuis la 0.4.0 |
 | `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre (anti-doublon), remplie par le modèle |
 | `publication_status` | ENUM | NOT NULL, défaut `ongoing` | `ongoing` / `hiatus` / `finished` / `cancelled` : état de la série chez l'éditeur |
 | `release_day` | SMALLINT | NULLABLE, CHECK 0 à 6 | Jour de parution habituel, 0 = lundi ... 6 = dimanche |
@@ -548,6 +553,20 @@ user_webtoons n ──── n tags (via user_webtoon_tags)
 > Rythme de parution (étape 17) : données du titre, partagées, sur `webtoons` et non sur `user_webtoons`. La migration a mis `finished` aux webtoons existants dont `chapters_total` était renseigné (comportement inchangé pour eux) et `ongoing` aux autres ; les nouveaux webtoons sont `ongoing` par défaut. Seul `finished` déclenche le passage automatique en `completed`.
 
 > Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée en usage mono-utilisateur : deux requêtes simultanées pourraient passer la vérification ; seules `title` (unicité exacte parmi les webtoons actifs, index unique partiel depuis l'étape 19) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
+
+---
+
+#### Table `webtoon_links` (liens de lecture)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `id` | UUID | PK, NOT NULL | Identifiant unique |
+| `webtoon_id` | UUID | FK → webtoons.id, NOT NULL, ON DELETE CASCADE | Webtoon concerné |
+| `url` | VARCHAR(500) | NOT NULL, UNIQUE avec `webtoon_id` | Adresse `http` ou `https` |
+| `language` | ENUM | NOT NULL | `fr` / `en` / `ko` / `ja` / `zh` / `other` |
+| `position` | INTEGER | NOT NULL | Ordre d'affichage, 0 = lien principal |
+
+> Renvoyés aux seuls comptes connectés (`links`, dans l'ordre). 10 liens au plus par webtoon. Une modification qui envoie `links` remplace la liste entière.
 
 ---
 
@@ -774,15 +793,15 @@ Pastille décorative, le libellé reste en `--color-text`.
 
 ### Couleurs de genre
 
-Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à plus de 4,5:1 dans les deux thèmes (teinte `--color-*-tint` et encre `--color-*-ink`). Les 14 genres du référentiel y sont rattachés ; tout genre inconnu prend le ton neutre.
+Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à plus de 4,5:1 dans les deux thèmes (teinte `--color-*-tint` et encre `--color-*-ink`). Les genres du référentiel y sont rattachés ; les thèmes, le public et tout genre inconnu prennent le ton neutre.
 
 | Ton | Genres |
 |---|---|
-| Sauge | Action, Comédie, Sports, Historique |
-| Bleu | Thriller, Mystère, Surnaturel, Science-Fiction |
-| Rose | Romance, Horreur, Isekai |
-| Beige | Fantasy, Drame, Tranche de vie |
-| Neutre | Repli pour tout autre genre |
+| Sauge | Action, Arts martiaux, Aventure, Comédie, Historique, Sports, Super-héros |
+| Bleu | Thriller, Mystère, Surnaturel, Science-Fiction, Crime, Mecha, Psychologique |
+| Rose | Romance, Boys' Love, Girls' Love, Horreur, Isekai |
+| Beige | Fantasy, Drame, Tragédie, Tranche de vie |
+| Neutre | Thèmes, public et repli |
 
 ### Couvertures générées
 
@@ -848,7 +867,7 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 
 Règles de contrat de l'authentification :
 
-- Lecture publique, sans session : `GET /api/webtoons`, `/api/webtoons/:id`, `/api/genres`, `/api/covers/:file`. Le champ `link` est alors absent de la réponse.
+- Lecture publique, sans session : `GET /api/webtoons`, `/api/webtoons/:id`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
 - Essais limités par adresse IP : 5 échecs de connexion par identifiant et 20 au total, 30 requêtes d'inscription et 30 de réinitialisation. Au-delà, `429` `{ "message": "Trop de tentatives..." }` et `Retry-After` pendant 15 minutes.
 - Toute autre route `/api/**` renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
 - Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
@@ -1044,7 +1063,8 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - Les migrations de base de données doivent s'exécuter **automatiquement** au démarrage
 - L'environnement de développement et de production sont séparés via des fichiers `.env` distincts
 - En production, le backend est déployé par un workflow GitHub (`deploy-backend.yml`, SSH/rsync, releases et lien `current`) et le frontend par l'intégration Git de Vercel
-- Les seeders de bootstrap (utilisateur unique, créé `admin`, 14 genres) s'exécutent à chaque déploiement
+- Les seeders de bootstrap (utilisateur unique, créé `admin`, genres) s'exécutent à chaque déploiement
+- Chaque nuit, `update-catalogue.yml` lance `node ace webtoons:sync` en production (règles : `backend/app/services/catalogue_sync.ts`)
 
 ---
 
