@@ -1,3 +1,4 @@
+import type { Tag } from '~/types/tag'
 import type { Webtoon } from '~/types/webtoon'
 
 // Duplique USER_WEBTOON_STATUSES du backend (app/models/user_webtoon.ts) :
@@ -24,5 +25,10 @@ export interface UserWebtoon {
   finishedAt: string | null
   createdAt: string
   updatedAt: string
+  // Calcule par le backend (roadmap etape 17) : lecteur a jour d'une serie en
+  // cours dont un jour de parution est passe depuis sa derniere progression.
+  newChapterLikely: boolean
   webtoon: Webtoon
+  // Tags personnels (etape 18), tries par nom. Toujours present, [] si aucun.
+  tags: Tag[]
 }

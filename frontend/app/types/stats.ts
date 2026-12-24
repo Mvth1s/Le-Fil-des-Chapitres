@@ -30,3 +30,22 @@ export interface Stats {
   distinctGenres: number
   topRated: StatsTopRatedEntry[]
 }
+
+// GET /api/stats/activity (roadmap etape 15). Dates au format YYYY-MM-DD,
+// jours civils a Paris (fuseau fixe cote backend).
+export interface ActivityDay {
+  date: string
+  chapters: number
+}
+
+export interface ActivityStats {
+  from: string
+  to: string
+  timezone: string
+  // Uniquement les jours avec au moins un chapitre, tries.
+  days: ActivityDay[]
+  totalChapters: number
+  currentStreak: number
+  longestStreak: number
+  chaptersThisMonth: number
+}

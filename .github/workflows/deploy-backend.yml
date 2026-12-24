@@ -12,6 +12,14 @@
 #   releases/<sha court>-<numero de run>/   build complet + node_modules
 #   current -> releases/<...>               cible de la commande du site :
 #                                           node <APP_DIR>/current/bin/server.js
+#   shared/covers/                          couvertures envoyees (roadmap
+#                                           etape 21), HORS des releases :
+#                                           un deploiement ne les efface pas.
+#                                           Le site la recoit par sa variable
+#                                           COVERS_DIR (interface alwaysdata,
+#                                           chemin absolu de ce dossier).
+#   shared/backups/                         dump de la base avant chaque
+#                                           migration, 3 derniers gardes.
 #
 # Noms figes (environnement GitHub "production", Settings > Environments) :
 #   Secrets :
@@ -138,6 +146,23 @@ jobs:
             || { echo "::error::ALWAYSDATA_API_TOKEN contient des caracteres inattendus"; exit 1; }
           echo "ready=true" >> "$GITHUB_OUTPUT"
 
+      - name: Check alwaysdata API access
+        # Simple lecture du site, avant tout envoi et toute migration : un
+        # jeton expire ou revoque arrete le deploiement ici, au lieu
+        # d'echouer au redemarrage une fois la base migree (#114). Ne prouve
+        # pas le droit de redemarrer. Meme authentification que "Restart
+        # site" ; la reponse (configuration du site) n'est pas affichee.
+        if: steps.check.outputs.ready == 'true'
+        env:
+          API_TOKEN: ${{ secrets.ALWAYSDATA_API_TOKEN }}
+          ACCOUNT: ${{ secrets.ALWAYSDATA_ACCOUNT }}
+          SITE_ID: ${{ secrets.ALWAYSDATA_SITE_ID }}
+        run: |
+          printf 'user = "%s account=%s:"\n' "$API_TOKEN" "$ACCOUNT" \
+            | curl -fsS --max-time 30 --retry 2 -o /dev/null --basic -K - \
+              "https://api.alwaysdata.com/v1/site/${SITE_ID}/" \
+            || { echo "::error::API alwaysdata inaccessible (voir l'erreur curl) : rien n'a ete deploye. En cas de 401, renouveler ALWAYSDATA_API_TOKEN."; exit 1; }
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.check.outputs.ready == 'true'
         with:
@@ -152,8 +177,11 @@ jobs:
 
       - name: Build backend
         # Aucun secret ici. Les dependances de production sont installees sur
-        # le runner (aucun module natif : pg, scrypt de Node) pour ne pas
-        # dependre de npm ni de la RAM (256 Mo) du serveur.
+        # le runner pour ne pas dependre de npm ni de la RAM (256 Mo) du
+        # serveur. Seul module natif : sharp (roadmap etape 21), dont npm
+        # installe le binaire precompile de la plateforme du runner
+        # (@img/sharp-linux-x64, glibc 2.28 ou plus), la meme que le serveur
+        # alwaysdata (Debian x64) : rien n'est compile.
         # grants.sql n'est pas copie par "node ace build" : on l'ajoute.
         if: steps.check.outputs.ready == 'true'
         working-directory: backend
@@ -263,7 +291,8 @@ jobs:
               DB_PORT 5432 \
               DB_DATABASE "$DB_NAME" \
               DB_USER "$DB_OWNER_USER" \
-              DB_PASSWORD "$DB_OWNER_PASSWORD"
+              DB_PASSWORD "$DB_OWNER_PASSWORD" \
+              COVERS_DIR "$APP_DIR/shared/covers"
             # Non exportees : passees uniquement a la commande qui les utilise.
             printf '%s=%q\n' \
               app_dir "$APP_DIR" \
@@ -287,6 +316,34 @@ jobs:
               *) echo "Node.js 24 requis sur le serveur, trouve $node_version" >&2; exit 1 ;;
             esac
 
+            # 0. Dossier partage des couvertures (roadmap etape 21), cree au
+            # premier deploiement, jamais vide ni deplace ensuite. Doit etre
+            # inscriptible par le site (meme utilisateur que ce script).
+            mkdir -p -- "$COVERS_DIR"
+            [ -w "$COVERS_DIR" ] || { echo "$COVERS_DIR non inscriptible" >&2; exit 1; }
+
+            # Sauvegarde de la base juste avant les migrations. Echec =
+            # arret ici (set -e), base intacte. Fichier relu par pg_restore
+            # puis renomme : un .dump present est toujours complet. Contient
+            # des hash de mots de passe : umask 077, jamais dans les logs ni
+            # en artefact GitHub (depot public).
+            backups="$app_dir/shared/backups"
+            dump="$backups/$(date +%Y%m%d-%H%M%S)-$release.dump"
+            (
+              umask 077
+              mkdir -p -- "$backups"
+              rm -f -- "$backups"/*.tmp
+              PGPASSWORD="$DB_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" \
+                -U "$DB_USER" -d "$DB_DATABASE" -Fc -f "$dump.tmp"
+              pg_restore -l "$dump.tmp" > /dev/null
+              mv -- "$dump.tmp" "$dump"
+            )
+            echo "sauvegarde : ${dump##*/} ($(du -h "$dump" | cut -f1))"
+            # Noms dates, donc l'ordre alphabetique est chronologique.
+            for old_dump in $(ls -1 -- "$backups" | grep '\.dump$' | head -n -3); do
+              rm -f -- "$backups/$old_dump"
+            done
+
             # 1. Schema, en _owner (seul compte autorise au DDL).
             node ace migration:run --force
 
@@ -308,14 +365,29 @@ jobs:
             mv -T "$app_dir/current.tmp" "$app_dir/current"
             touch "$release_dir"
 
-            # 5. Quota disque de 1 Go (base comprise) : on ne garde que la
-            # release en service et la cible precedente de current (rollback).
-            # Pas de tri par date : une release recente mais echouee (jamais
-            # basculee) serait gardee a la place de la release de repli.
+            # 5. Nettoyage des anciennes releases (quota disque de 1 Go, base
+            # et couvertures comprises). Sont TOUJOURS gardees : la cible
+            # actuelle de current (relue ici, jamais supprimee) et la cible
+            # precedente (rollback), meme si une release recente mais
+            # echouee (jamais basculee) est plus recente qu'elle. En plus, les
+            # 3 releases les plus recentes (date du dossier, mise a jour par
+            # le touch ci-dessus a chaque bascule). Tout le reste est supprime.
+            # Les couvertures sont dans shared/, jamais dans une release.
+            current_target=$(readlink "$app_dir/current")
+            # Noms des releases (sha court et numero de run, sans espace) du
+            # plus recent au plus ancien ; seules les 3 premieres sont gardees.
+            mapfile -t by_date < <(ls -1t -- "$app_dir/releases")
+            recent=("${by_date[@]:0:3}")
             for old_dir in "${app_dir:?}"/releases/*/; do
               old=$(basename "$old_dir")
-              [ "$old" = "$release" ] && continue
+              [ "$old" = "${current_target##*/}" ] && continue
               [ -n "$previous" ] && [ "$old" = "${previous##*/}" ] && continue
+              keep=false
+              for kept in "${recent[@]}"; do
+                [ "$kept" = "$old" ] && keep=true
+              done
+              [ "$keep" = true ] && continue
+              echo "release supprimee : $old"
               rm -rf -- "${app_dir:?}/releases/$old"
             done
           }

@@ -60,6 +60,10 @@ export default defineConfig({
     () => import('@adonisjs/core/providers/vinejs_provider'),
     () => import('@adonisjs/cors/cors_provider'),
     () => import('@adonisjs/lucid/database_provider'),
+    // Sessions et authentification (roadmap etape 24) : config/session.ts
+    // et config/auth.ts.
+    () => import('@adonisjs/session/session_provider'),
+    () => import('@adonisjs/auth/auth_provider'),
   ],
 
   /*
@@ -70,7 +74,14 @@ export default defineConfig({
   | List of modules to import before starting the application.
   |
   */
-  preloads: [() => import('#start/routes'), () => import('#start/kernel')],
+  preloads: [
+    () => import('#start/routes'),
+    () => import('#start/kernel'),
+    // Purge de la corbeille au demarrage du serveur HTTP (roadmap etape 19).
+    { file: () => import('#start/trash_purge'), environment: ['web'] },
+    // Fichiers temporaires abandonnes des couvertures (roadmap etape 21).
+    { file: () => import('#start/cover_tmp_cleanup'), environment: ['web'] },
+  ],
 
   /*
   |--------------------------------------------------------------------------

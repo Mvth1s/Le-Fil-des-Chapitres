@@ -12,7 +12,8 @@ et une liste de lecture individuelle avec progression, statuts et statistiques.
 
 Double objectif : outil réellement utilisé au quotidien, et support d'apprentissage de la stack.
 
-**Auteur unique et utilisateur unique :** Mvth1s (développeur junior).
+**Auteur unique :** Mvth1s (développeur junior). Utilisateurs : Mvth1s et, depuis la Phase 3,
+un cercle restreint inscrit sur invitation.
 Licence MIT. Version courante : 0.1.3.
 
 ---
@@ -55,41 +56,92 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 1. **Séparation catalogue / progression.** La table `webtoons` contient les données du titre
    (partagées, indépendantes de tout utilisateur). La progression de lecture vit exclusivement
    dans la table de jonction `user_webtoons`. Ne jamais ajouter de colonne `user_id`,
-   `chapters_read`, `status` ou `rating` directement sur `webtoons`.
+   `chapters_read`, `status` ou `rating` directement sur `webtoons`. Seule exception admise :
+   `created_by` (étape 25), auteur de la fiche pour la traçabilité, jamais renvoyé par l'API
+   et jamais utilisé pour filtrer une lecture du catalogue.
 2. **Backend avant frontend.** Aucune page Nuxt n'est écrite tant que les endpoints de l'étape
    correspondante ne répondent pas correctement en test manuel (Postman / Insomnia / Thunder Client).
-3. **Multi-utilisateurs anticipé, pas implémenté.** Le schéma est prêt (table `users`,
-   contrainte unique sur `user_webtoons(user_id, webtoon_id)`), mais l'authentification est
-   hors périmètre de la phase 1. Ne pas ajouter de JWT, de middleware d'auth ou de page de login.
-   **Exception (protection de l'instance publique, ce n'est pas une auth utilisateur) :**
-   le navigateur ne parle qu'au frontend ; les requêtes `/api/**` passent par un proxy
-   Nitro qui ajoute un en-tête `X-Api-Key` exigé par le backend en production ; le frontend
-   entier est derrière une HTTP Basic Auth (identifiants en variables d'environnement).
-   `GET /health` reste public. Pas de session, pas de JWT, pas de page de login.
-   (Mis en place à l'étape 11 de la roadmap.)
+3. **Authentification par session, multi-utilisateurs en cours.** Depuis l'étape 24 :
+   session par cookie `HttpOnly` (`@adonisjs/session`, store base de données, table
+   `sessions` ; `@adonisjs/auth`, guard `web`), pas de JWT. Toute route `/api/**` exige une
+   session (middleware nommé `auth`, `401` JSON), sauf `POST /api/auth/login`, `/register`
+   et `/reset-password` ; `GET /health` reste public. L'utilisateur de la requête se lit
+   uniquement par `getCurrentUser(ctx)` (`backend/app/services/current_user.ts`).
+   Inscription sur invitation (`node ace user:invite`), réinitialisation par lien
+   (`node ace user:reset-password`), pas d'envoi d'e-mail.
+   **Isolation et rôles (étape 25).** Toute donnée d'utilisateur (liste, historique, tags,
+   import / export, statistiques) est filtrée par `getCurrentUser(ctx)` ; l'id d'une donnée
+   d'autrui répond 404, jamais 403. `users.role` vaut `user` (défaut) ou `admin`, changé
+   uniquement par `node ace user:role`. Tout compte lit le catalogue et crée des fiches
+   (`POST /api/webtoons`, import). Modifier une fiche (titres alternatifs compris), la mettre
+   en corbeille, la restaurer, retirer sa couverture et toute la corbeille : admin seulement,
+   par le middleware nommé `admin` (403 JSON, posé après `auth`). Envoyer une couverture :
+   admin, ou créateur de la fiche dans les 15 minutes après sa création
+   (`backend/app/services/catalogue_permissions.ts`). Import d'un non-admin : un webtoon en
+   corbeille est une erreur du rapport, jamais restauré. Le frontend masque les actions
+   réservées (`useAuth().isAdmin`, middleware de route `admin`) par confort seulement.
+   **Protection de l'instance publique, en plus de la session :** le navigateur ne parle
+   qu'au frontend ; les requêtes `/api/**` passent par un proxy Nitro qui ajoute un en-tête
+   `X-Api-Key` exigé par le backend en production, transmet le seul cookie de session et
+   relaie les `Set-Cookie` sans `Domain` ; le frontend entier est derrière une HTTP Basic
+   Auth (identifiants en variables d'environnement, retrait prévu à l'étape 28).
 4. **TypeScript partout.** Pas de fichier `.js` dans `frontend/` ni `backend/`.
+   **Exception unique :** `frontend/public/sw.js`, le service worker (étape 23). Le
+   navigateur le télécharge et l'exécute tel quel à l'URL fixe `/sw.js`, hors du bundle
+   Vite ; le produire depuis TypeScript exigerait une étape de build et un tsconfig
+   `webworker` dédiés. JavaScript sans dépendance ni import, testé par Vitest
+   (`frontend/tests/pwa/sw.spec.ts`). Il ne met jamais en cache `/api/**`, les pages ni
+   une requête autre que GET ; changer son `CACHE_VERSION` à chaque modification.
 5. **Validation systématique côté serveur** avant tout accès à la base (validators AdonisJS).
 
 ---
 
 ## 5. Schéma de base de données
 
-Cinq tables, clés primaires en UUID, colonnes en `snake_case`.
+Douze tables, clés primaires en UUID (PK composite pour les jonctions, identifiant aléatoire
+texte pour `sessions`), colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
-| `users` | Comptes | Un seul enregistrement en phase 1. Mot de passe hashé bcrypt. |
-| `webtoons` | Catalogue global | `title` UNIQUE NOT NULL, `author` NOT NULL, `chapters_total` nullable. |
+| `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). `role` (`user` ou `admin`, NOT NULL, défaut `user`, CHECK `users_role_check`, étape 25). |
+| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. |
+| `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | 14 genres prédéfinis insérés par seeder. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
 | `user_webtoons` | Liste de lecture | UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
+| `tags` | Tags personnels | `user_id` FK vers `users` en cascade, `name` (40 car. max), `color` (`primary`, `blue`, `rose`, `beige`, `accent` : clés de la charte, jamais d'hex). Index unique (`user_id`, `lower(name)`). 50 tags max par utilisateur. Donnée de l'utilisateur, pas du catalogue. |
+| `user_webtoon_tags` | Jonction tags / liste | PK composite (`user_webtoon_id`, `tag_id`), cascade des deux côtés. Rattachée à `user_webtoons`, jamais à `webtoons`. |
+| `reading_logs` | Historique de progression | Une ligne par changement de `chapters_read` (`chapters_before`, `chapters_after`, `created_at`). FK vers `user_webtoons` en cascade, jamais vers `webtoons`. |
+| `sessions` | Sessions (étape 24) | Store `database` de `@adonisjs/session` : `id`, `data` (signé), `user_id` (FK `users` en cascade, posé par `session.tag()`), `expires_at` (14 jours glissants). |
+| `invitations` | Invitations (étape 24) | `token_hash` (SHA-256, UNIQUE, jamais le jeton), `email` facultatif, `expires_at` (7 jours), `used_at` (usage unique). |
+| `password_resets` | Liens de réinitialisation (étape 24) | `token_hash` (SHA-256, UNIQUE), `user_id` (FK en cascade), `expires_at` (1 heure), `used_at` (usage unique). |
 
 Statuts autorisés (`user_webtoons.status`) :
 `reading`, `completed`, `on_hold`, `dropped`, `plan_to_read`.
 
-Règle métier : si `chapters_read` atteint `chapters_total`, le statut passe automatiquement
-à `completed`. `chapters_read` ne doit jamais dépasser `chapters_total` quand ce dernier
-n'est pas NULL.
+Règle métier : si `chapters_read` atteint `chapters_total` **et** que le webtoon est
+`finished`, le statut passe automatiquement à `completed`. Pour une série `ongoing`, `hiatus`
+ou `cancelled`, être à jour ne change pas le statut. La règle ne joue que quand
+`chapters_read` change (pas de complétion rétroactive quand un webtoon passe à `finished`).
+Pour une série non terminée, `chapters_total` = chapitres parus connus (mis à jour à la
+main, purement informatif) ou NULL. Seule une série `finished` borne la progression :
+`chapters_read` ne dépasse jamais `chapters_total` (422 au-delà). Une série `ongoing`,
+`hiatus` ou `cancelled` peut être dépassée. La progression (+1 compris) n'écrit jamais dans
+le catalogue.
+
+"Nouveau chapitre probable" (`newChapterLikely`, calculé par
+`backend/app/services/new_chapter_likely.ts`) : entrée `reading`, série `ongoing`, lecteur à
+jour, jour et fréquence connus, et un jour de parution (heure de Paris) passé depuis la
+dernière progression (dernier `reading_logs`, sinon `updated_at` de l'entrée).
+
+Anti-doublon : `normalized_title` = titre sans casse, accents, apostrophes ni ponctuation
+(`backend/app/services/title_normalizer.ts`, seule implémentation). Un titre principal ou
+alternatif ne peut pas avoir la même forme normalisée qu'un titre d'un autre webtoon actif (422).
+
+Corbeille : `DELETE /api/webtoons/:id` remplit `deleted_at` (suppression douce). Toute lecture
+de webtoons passe par le scope Lucid `Webtoon.active` (ou `trashed`), toute lecture d'entrées
+de liste par `UserWebtoon.visible` ; le SQL brut répète `deleted_at IS NULL`. Purge
+(`backend/app/services/trash.ts`) au démarrage et à chaque `GET /api/trash`.
 
 ---
 
@@ -118,22 +170,52 @@ suppression, 422 sur erreur de validation, 404 sur ressource absente).
 ## 7. Endpoints de référence
 
 ```
+POST   /api/auth/register          (public)
+POST   /api/auth/login             (public)
+POST   /api/auth/logout
+GET    /api/auth/me
+POST   /api/auth/reset-password    (public)
+
 GET    /api/webtoons
+GET    /api/webtoons/check-duplicate
 GET    /api/webtoons/:id
 POST   /api/webtoons
 PUT    /api/webtoons/:id
 DELETE /api/webtoons/:id
+POST   /api/webtoons/:id/restore
+POST   /api/webtoons/:id/cover
+DELETE /api/webtoons/:id/cover
+GET    /api/covers/:file
+
+GET    /api/trash
+DELETE /api/trash/:id
 
 GET    /api/genres
 
 GET    /api/user/list
+GET    /api/user/list/to-read-this-week
 POST   /api/user/list
 PUT    /api/user/list/:id
 PATCH  /api/user/list/:id/progress
 DELETE /api/user/list/:id
+GET    /api/user/list/:id/history
+
+GET    /api/user/tags
+POST   /api/user/tags
+PUT    /api/user/tags/:id
+DELETE /api/user/tags/:id
+
+GET    /api/user/export
+POST   /api/user/import
 
 GET    /api/stats
+GET    /api/stats/activity
 ```
+
+Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
+`POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
+`DELETE /api/trash/:id`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.
 
@@ -160,7 +242,32 @@ Style : minimaliste, doux, éditorial, chaleureux.
 | `--color-text-muted` | `#8B8B7A` | Texte secondaire |
 | `--color-bg` | `#FAF8F4` | Fond principal |
 
-Taille de texte minimum : 14px. Contrastes conformes WCAG AA.
+**Thème sombre** (étape 22, couleurs autorisées pour ce thème seulement) : mêmes noms de
+variables, redéfinis sous `:root[data-theme='dark']` dans `frontend/app/assets/css/main.css`.
+
+| Variable CSS | Hex sombre | Usage |
+|---|---|---|
+| `--color-primary` | `#A7B783` | Olive éclairci |
+| `--color-blue` | `#A3BFD3` | Bleu poudré éclairci |
+| `--color-rose` | `#D6AAB4` | Rose poudré éclairci |
+| `--color-beige` | `#D8C9A6` | Beige éclairci |
+| `--color-accent` | `#D6B77A` | Fil doré éclairci |
+| `--color-text` | `#F1EAD8` | Texte crème |
+| `--color-text-muted` | `#9A927C` | Texte secondaire |
+| `--color-bg` | `#1E1B15` | Fond brun chaud |
+
+Nuances, teintes, neutres, encres de genre, couvertures et ombres sombres : tableau complet dans
+`CAHIER_DES_CHARGES.md` section 9 ("Thème sombre"). Choix "Clair / Sombre / Système" dans la
+navbar, Clair par défaut, mémorisé dans `localStorage` (`lfdc-theme`, suivi entre onglets) ; attribut `data-theme`
+posé avant le rendu par un script inline du head (`app/utils/theme.ts`). Composants : jamais de
+hex, rgba, `white` ni `black` en dur, uniquement des `var(--...)`. Ratios AA des deux thèmes
+vérifiés dans `frontend/tests/utils/design-tokens.spec.ts`.
+
+`--color-text-muted` n'est jamais utilisé pour du texte, dans aucun des deux thèmes (icônes et
+pastilles décoratives seulement). Texte sur le bouton principal : `--color-on-primary`
+(`#25231B` en clair, plus profond que `--color-text`, 5,24:1 sur l'olive).
+
+Taille de texte minimum : 14px. Contrastes conformes WCAG AA, dans les deux thèmes.
 
 Ne jamais introduire une couleur ou une police hors de cette liste sans validation explicite.
 
@@ -206,7 +313,10 @@ docker compose up
 node ace serve --hmr
 node ace migration:run --connection=migration      # compte _owner, seul autorisé au DDL
 node ace migration:rollback --connection=migration
-node ace db:seed
+node ace db:seed                                   # dev : affiche le mot de passe du compte mvth1s
+node ace user:invite [--email=...] [--base-url=...] [--json]     # lien /inscription?token=...
+node ace user:reset-password <email|pseudo> [--base-url=...]      # lien /reinitialisation?token=...
+node ace user:role <pseudo> <admin|user>                          # refuse de retrograder le dernier admin
 node ace make:controller Webtoons
 node ace make:validator webtoon
 node ace make:model Webtoon -m
@@ -231,10 +341,16 @@ Offres gratuites, usage personnel. Cible de l'étape 11 de la roadmap ; guide pa
 
 Contraintes à ne jamais oublier :
 - **Déploiement backend** par le workflow `deploy-backend.yml` (SSH + rsync, releases et
-  lien `current`, migrations et `grants.sql` exécutés en `_owner`, puis redémarrage).
+  lien `current`, migrations et `grants.sql` exécutés en `_owner`, puis redémarrage ;
+  garde la release courante, la précédente et les 3 plus récentes).
 - **Droits de `_app`.** Ne jamais revalider les droits de l'utilisateur `_app` dans
   l'interface alwaysdata (cela réinitialise les GRANT) ; si c'est fait, relancer le workflow.
-- **Pas de stockage d'images.** `cover_url` accepte uniquement des URL externes.
+- **Couvertures envoyées** (étape 21). Converties en WebP (600 px de large, budget
+  ~100 Ko) sous un nom `<uuid>.webp`, dans `COVERS_DIR` : en production le dossier partagé
+  `<APP_DIR>/shared/covers`, hors des releases (variable du site alwaysdata). `cover_url`
+  vaut alors `/api/covers/<uuid>.webp` ; une URL `https` externe reste acceptée. Images
+  non couvertes par l'export JSON (sauvegarde à part). Seule route multipart :
+  `POST /api/webtoons/:id/cover` (4 Mo, sous le plafond de 4,5 Mo de Vercel).
 - **Variables d'environnement.** Gérées séparément sur chaque plateforme, jamais versionnées.
 
 ---
@@ -268,6 +384,13 @@ Socle "PME", détaillé dans `docs/SECURITE.md` :
 - Trois comptes PostgreSQL : `_owner` (migrations, GRANT, bootstrap), `_app` (DML seul,
   utilisé par le backend), `_ro` (lecture seule). Le même modèle tourne en local et en CI.
 - Seul le pseudo `Mvth1s` apparaît dans le dépôt.
+- Comptes (étape 24) : session cookie `lfdc_session` (`HttpOnly`, `SameSite=Lax`, `Secure` en
+  production), aucun secret en plus d'`APP_KEY`. Jetons d'invitation et de réinitialisation
+  stockés en SHA-256 seulement. Échec de connexion : un seul message, hash factice si le
+  compte n'existe pas. Aucun endpoint de test dans l'API : les E2E créent leur compte par
+  `node ace user:invite` (promu admin par `node ace user:role`).
+- Rôles (étape 25) : autorisation au backend (middleware `admin`), jamais par l'API pour
+  changer un rôle ; données d'autrui en 404, écritures réservées du catalogue en 403.
 - CI bloquante : gitleaks, `npm audit --omit=dev --audit-level=high`, actions épinglées par
   SHA, `permissions:` minimales. Dependabot mensuel vers `dev` (voir section 9).
 
@@ -277,6 +400,9 @@ Socle "PME", détaillé dans `docs/SECURITE.md` :
 
 - Committer un fichier `.env` ou une chaîne de connexion en clair.
 - Lancer `migration:fresh`, `migration:reset` ou `db:wipe` sur la base de production alwaysdata.
+- Écrire un mot de passe en dur (code, seeder, workflow) ou en argument de commande :
+  passer par `node ace user:reset-password` et la page du lien.
+- Ajouter un endpoint de test ou de création de compte sans invitation dans l'API.
 - Pousser directement sur `main`.
 - Ajouter une dépendance sans l'annoncer et la justifier.
 - Refactoriser du code hors du périmètre de la demande.

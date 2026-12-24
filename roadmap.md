@@ -37,23 +37,23 @@
 |---|---|---|---|
 | 12 | Tests de bout en bout (Playwright) | `chore/e2e-playwright` | [x] |
 | 13 | +1 chapitre depuis le catalogue (issue #76) | `feature/catalogue-quick-progress` | [x] |
-| 14 | Historique de lecture | `feature/reading-history` | [ ] |
-| 15 | Statistiques d'activité (calendrier, série) | `feature/activity-stats` | [ ] |
-| 16 | Titres alternatifs et anti-doublon | `feature/alternative-titles` | [ ] |
-| 17 | Rythme de parution et "à jour" | `feature/release-schedule` | [ ] |
-| 18 | Tags personnalisés | `feature/custom-tags` | [ ] |
-| 19 | Corbeille (suppression douce) | `feature/soft-delete` | [ ] |
-| 20 | Import / export JSON et CSV | `feature/import-export` | [ ] |
-| 21 | Upload des couvertures | `feature/cover-upload` | [ ] |
-| 22 | Mode clair / sombre | `style/theme-switch` | [ ] |
-| 23 | Application installable (PWA) | `feature/pwa` | [ ] |
+| 14 | Historique de lecture | `feature/reading-history` | [x] |
+| 15 | Statistiques d'activité (calendrier, série) | `feature/activity-stats` | [x] |
+| 16 | Titres alternatifs et anti-doublon | `feature/alternative-titles` | [x] |
+| 17 | Rythme de parution et "à jour" | `feature/release-schedule` | [x] |
+| 18 | Tags personnalisés | `feature/custom-tags` | [x] |
+| 19 | Corbeille (suppression douce) | `feature/soft-delete` | [x] |
+| 20 | Import / export JSON et CSV | `feature/import-export` | [x] |
+| 21 | Upload des couvertures | `feature/cover-upload` | [x] |
+| 22 | Mode clair / sombre | `style/theme-switch` | [x] |
+| 23 | Application installable (PWA) | `feature/pwa` | [x] |
 
 ### Phase 3 - Multi-utilisateurs (version 1.0.0)
 
 | # | Étape | Branche | Fait |
 |---|---|---|---|
-| 24 | Authentification (inscription, connexion) | `feature/auth` | [ ] |
-| 25 | Isolation des données par utilisateur | `feature/user-isolation` | [ ] |
+| 24 | Authentification (inscription, connexion) | `feature/auth` | [x] |
+| 25 | Isolation des données par utilisateur | `feature/user-isolation` | [x] |
 | 26 | Page de profil et gestion du compte | `feature/user-profile` | [ ] |
 | 27 | Sessions et sécurité renforcée | `feature/security-hardening` | [ ] |
 | 28 | Mise en production multi-utilisateurs (alwaysdata, Vercel) | `deploy/multi-user` | [ ] |
@@ -139,7 +139,7 @@ Objectif : rendre l'application accessible en ligne, protégée, conformément �
 `CLAUDE.md` section 11 et à `CAHIER_DES_CHARGES.md` sections 7 et 11. Le détail
 opérationnel vit dans `docs/DEPLOIEMENT.md`, la politique de sécurité dans `docs/SECURITE.md`.
 
-État au 18/12/2026 :
+État au 24/12/2026 :
 - [x] Tout le code et la configuration dans le dépôt (proxy Nitro, Basic Auth, `X-Api-Key`,
   rôles PostgreSQL, `deploy-backend.yml`, `docs/DEPLOIEMENT.md`)
 - [x] Comptes alwaysdata et Vercel créés
@@ -148,14 +148,14 @@ opérationnel vit dans `docs/DEPLOIEMENT.md`, la politique de sécurité dans `d
 - [ ] Recette en ligne (étape 10 de `docs/DEPLOIEMENT.md`), voir la liste ci-dessous
 
 Recette en ligne, à cocher une par une :
-- [ ] Le frontend demande le Basic Auth ; de mauvais identifiants renvoient 401.
-- [ ] `curl` direct sur le backend `/api/webtoons` sans `X-Api-Key` renvoie 401.
-- [ ] `GET /health` répond 200, sans aucune information sensible dans le corps.
+- [x] Le frontend demande le Basic Auth ; de mauvais identifiants renvoient 401.
+- [x] `curl` direct sur le backend `/api/webtoons` sans `X-Api-Key` renvoie 401.
+- [x] `GET /health` répond 200, sans aucune information sensible dans le corps.
 - [ ] Les 14 genres et l'utilisateur unique existent en base (requête avec `_ro`).
 - [ ] Parcours complet en ligne : créer un webtoon, l'ajouter à la liste, +1 chapitre,
   voir la statistique bouger.
 - [ ] Le backend tourne bien avec `_app` (variables d'environnement du site alwaysdata).
-- [ ] Un second déploiement par `deploy-backend.yml` réussit sans intervention manuelle.
+- [x] Un second déploiement par `deploy-backend.yml` réussit sans intervention manuelle.
 - [ ] CI de sécurité verte sur `main` (gitleaks, `npm audit`).
 - [ ] Réveil après mise en veille (30 min sans requête) : le premier chargement aboutit,
   temps noté dans `docs/DEPLOIEMENT.md`.
@@ -481,6 +481,21 @@ Terminé quand :
 - Un fichier non image renommé en `.jpg` est refusé (422).
 - L'espace disque utilisé est vérifié dans l'interface alwaysdata après les tests.
 
+Décisions prises (validées par Mvth1s) :
+- Règle de `CLAUDE.md` section 11 remplacée : couvertures en WebP dans le dossier
+  partagé, budget ~100 Ko, non couvertes par l'export.
+- `sharp` 0.35.6 (version exacte, binaire précompilé linux-x64 glibc). Stockage dans
+  `<APP_DIR>/shared/covers`, pointé par la variable `COVERS_DIR` du site (pas de lien
+  symbolique). Nettoyage : release en service, précédente et 3 plus récentes gardées.
+- Import d'un chemin local exporté : accepté puis ignoré (`coverUrl` à null,
+  avertissement), voir `docs/FORMAT_EXPORT.md`.
+
+> **Statut.** Code, tests (Japa, Vitest, Playwright) et documentation faits ; le
+> refus du faux `.jpg` (422) est couvert par les tests. **Restent à faire par
+> Mvth1s** : ajouter `COVERS_DIR` sur le site alwaysdata avant la mise en production,
+> puis vérifier sur alwaysdata qu'une couverture envoyée survit à un nouveau
+> déploiement et contrôler l'espace disque utilisé (`docs/DEPLOIEMENT.md`, section 4.4).
+
 ---
 
 ### Étape 22 - Mode clair / sombre
@@ -502,6 +517,17 @@ Décisions à prendre :
 Terminé quand :
 - Toutes les pages sont lisibles dans les deux thèmes, contraste AA vérifié.
 - Le choix persiste après rechargement.
+
+Décisions prises (validées par Mvth1s) :
+- Valeur par défaut : "Clair". Choix "Clair / Sombre / Système".
+- Palette sombre sous `:root[data-theme='dark']`, documentée dans `CLAUDE.md` section 8 et
+  `CAHIER_DES_CHARGES.md` section 9 ; aucune police ajoutée, aucune dépendance.
+- Script anti-flash inline dans le head, couvert par le `'unsafe-inline'` déjà présent dans
+  la CSP (un hash sha256 désactiverait `'unsafe-inline'` et bloquerait les scripts inline
+  de Nuxt).
+
+> **Statut.** Code, tests (Vitest : contrastes des deux thèmes, script anti-flash ;
+> Playwright : persistance, absence de flash, mode Système) et documentation faits.
 
 ---
 
@@ -530,6 +556,36 @@ Terminé quand :
 - L'app s'installe sur Android depuis la production, s'ouvre sans barre de navigateur,
   et le +1 fonctionne.
 - Le score PWA de l'audit Lighthouse ne signale pas d'erreur bloquante.
+
+Décisions prises :
+- Pas de module : manifeste et service worker écrits à la main, aucune dépendance.
+  `@vite-pwa/nuxt` 2.0.5 (28/11/2026) dépend de `@nuxt/kit` ^4.7.0 et supporte donc
+  Nuxt 4, mais il apporte Workbox et sa chaîne de build pour un besoin limité à
+  quelques dizaines de lignes.
+- `start_url` `/liste` ; raccourci "Reprendre ma lecture" vers `/liste?statut=reading`
+  (la page liste lit et écrit désormais l'onglet de statut dans `?statut=`).
+- Cache limité à l'interface : `/_nuxt/`, `/fonts/`, `/icons/` en cache-first, page
+  `offline.html` précachée. Jamais `/api/**` (couvertures comprises), ni les pages HTML
+  (le rendu serveur y embarque les données), ni les requêtes autres que GET. Pas de
+  `skipWaiting` : une nouvelle version s'active une fois l'app fermée.
+- Navigations : le service worker ne répond que si `navigator.onLine` est faux (page hors
+  ligne) ; sinon le navigateur les traite seul, ce qui garde l'invite native de la Basic
+  Auth fiable. Cas perdu : réseau coupé avec `onLine` vrai (page d'erreur du navigateur).
+- Exception à la règle "TypeScript partout" pour `frontend/public/sw.js`, documentée dans
+  `CLAUDE.md` section 4.
+- CSP : `worker-src 'self'` et `manifest-src 'self'` ajoutées.
+- Basic Auth : les fichiers de `public/` (manifeste, `sw.js`, icônes, page hors ligne)
+  sont servis avant le middleware, en local comme sur le CDN de Vercel, comme le reste
+  des fichiers statiques (risque déjà accepté, `docs/SECURITE.md`). Les pages, dont
+  `start_url`, et `/api` restent protégées. `crossorigin="use-credentials"` est posé
+  sur la balise du manifeste quand même.
+- Lighthouse n'a plus de catégorie PWA depuis sa version 12 : critères d'installabilité
+  contrôlés à la main et par l'E2E (manifeste analysé par Chromium sans erreur, icônes
+  en 200, service worker actif avec gestionnaire `fetch`, HTTPS en production).
+
+> **Statut.** Code, tests (Vitest et Playwright) et documentation faits. **Reste à faire
+> par Mvth1s :** le test d'installation sur Android depuis la production
+> (`docs/DEPLOIEMENT.md`, section 10.1), qui conditionne le "Terminé quand".
 
 ---
 
@@ -583,6 +639,51 @@ Terminé quand :
 - On s'inscrit (ou on accepte une invitation), on se connecte, on se déconnecte.
 - Toute route `/api/**` renvoie 401 sans session valide.
 
+Décisions prises (options recommandées, demande de Mvth1s de dérouler la roadmap) :
+- **Session par cookie `HttpOnly`, pas de JWT.** Paquets officiels `@adonisjs/session`
+  8.4.0 (publié le 19/11/2026, compatible AdonisJS 7, épinglé en exact) et
+  `@adonisjs/auth` déjà présent, guard `web` par session, sans jeton « se souvenir de moi ».
+- **Store en base de données** (table `sessions`) plutôt que le cookie chiffré : la
+  session se révoque en supprimant sa ligne, et chaque ligne est rattachée au compte
+  (`user_id`, `session.tag()`), ce que l'étape 27 utilisera pour l'invalidation. Aucun
+  secret de plus : le cookie est signé avec `APP_KEY`.
+- Cookie `lfdc_session` : `HttpOnly`, `SameSite=Lax`, `Secure` en production, sans `Domain`,
+  expiration glissante de 14 jours (persistant, utile pour la PWA).
+- CSRF complète (`@adonisjs/shield`) reportée à l'étape 27 : `SameSite=Lax`, API JSON et
+  même origine suffisent d'ici là (écart noté dans `docs/SECURITE.md`).
+- **Inscription sur invitation** : `node ace user:invite` (7 jours, usage unique, jeton
+  stocké en SHA-256, adresse facultative). **Pas d'envoi d'e-mail en 1.0.0** :
+  réinitialisation par `node ace user:reset-password <e-mail ou pseudo>` (1 heure, usage
+  unique, table `password_resets` dédiée), l'administrateur transmet les liens.
+- `X-Api-Key` conservé entre le proxy et le backend, vérifié avant la session. Basic Auth
+  globale conservée (retrait à l'étape 28).
+- Hachage : le hasher déjà configuré (scrypt), le cahier des charges qui parlait de bcrypt
+  est aligné. Connexion par pseudo ou e-mail, message unique « Identifiants invalides »
+  (`400`), hash factice si le compte n'existe pas.
+- `users.email` nullable : le compte créé avant l'étape 24 n'en a pas et se connecte par
+  son pseudo ; mot de passe du propriétaire en production par `user:reset-password` sur
+  son pseudo (`docs/DEPLOIEMENT.md`, section 8.3), jamais en dur.
+- Toute route `/api/**` protégée, couvertures comprises (le cookie part avec les balises
+  `img` de même origine).
+- `getCurrentUser(ctx)` lit la session : les données de liste, tags, historique,
+  import / export et statistiques suivent déjà le compte connecté. Rôle admin, droits sur
+  le catalogue, rattachement des données existantes et tests d'isolation complets restent
+  à l'étape 25.
+- E2E : projet Playwright `setup` qui crée un compte par `node ace user:invite` et la vraie
+  page d'inscription, `storageState` partagé ; aucun endpoint de test dans l'API.
+- Corrections de relecture : `safeRedirect` refuse tout chemin normalisé en `//hote` ;
+  unicité du pseudo et de l'e-mail tranchée par les index après l'invitation (pas
+  d'énumération) ; jeton vérifié avant tout hachage ; la réinitialisation supprime les
+  sessions du compte ; seule une 401 de `/me` vaut « pas de session » (sinon alerte sans
+  redirection) ; `Cache-Control: no-store` par défaut au proxy ; jeton retiré de l'URL.
+- **La limitation de débit (étape 27) est un prérequis avant d'ouvrir l'instance à
+  d'autres personnes** : pas d'invitation envoyée avant.
+
+> **Statut.** Code, tests (Japa, Vitest, Playwright) et documentation faits. **Reste à faire
+> par Mvth1s :** définir le mot de passe du compte propriétaire en production (ou utiliser
+> `APP_OWNER_PASSWORD`) au premier déploiement de l'étape, voir `docs/DEPLOIEMENT.md`
+> section 8.3.
+
 ---
 
 ### Étape 25 - Isolation des données par utilisateur
@@ -613,6 +714,53 @@ Terminé quand :
 - Un utilisateur non autorisé reçoit 403 sur chaque écriture du catalogue réservée, tests
   backend à l'appui.
 
+Décisions prises (options recommandées, demande de Mvth1s de dérouler la roadmap) :
+- **Rôle** : colonne `users.role` (`user` par défaut, `admin`), contrainte `CHECK`. La
+  migration donne `admin` au compte le plus ancien (celui de Mvth1s), et à lui seul, s'il
+  n'existe aucun admin : sûre en production, idempotente, rien d'autre n'est touché. Table
+  vide (CI, nouvelle installation) : les seeders créent le compte propriétaire directement
+  en admin. Changement de rôle uniquement par `node ace user:role <pseudo> <admin|user>`,
+  qui refuse de rétrograder le dernier admin (verrou sur les admins).
+- **Droits sur le catalogue partagé** : tout compte lit et ajoute (`POST /api/webtoons`,
+  import) ; modifier (titres alternatifs compris), mettre en corbeille, restaurer, retirer
+  une couverture et toute la corbeille sont réservés à l'admin. `@adonisjs/bouncer` n'est
+  pas installé : middleware nommé `admin` (`403` JSON, posé après `auth`) et un service de
+  décision unique (`services/catalogue_permissions.ts`), sans nouvelle dépendance.
+- **Couverture à la création** : `POST .../cover` permis au créateur de la fiche pendant
+  15 minutes après sa création, grâce à `webtoons.created_by` (FK `users`, nullable,
+  `ON DELETE SET NULL`). Compatible avec la règle 1 de `CLAUDE.md` : ce n'est ni une
+  progression ni une appartenance (aucune lecture n'est filtrée par cette colonne, jamais
+  renvoyée par l'API), seulement la provenance de la fiche. Fiches existantes : NULL
+  (auteur inconnu) plutôt qu'attribuées à l'admin, qui a déjà tous les droits.
+- **Import** : crée des fiches pour tout compte (`created_by` renseigné). Un webtoon présent
+  seulement dans la corbeille n'est restauré que pour un admin ; pour un autre compte,
+  l'entrée est une erreur claire du rapport et `apply` est refusé en entier. Le recréer
+  aurait fait un doublon de la fiche en corbeille, ensuite impossible à restaurer (`409`),
+  et masqué l'entrée existante du compte.
+- **Isolation** : toutes les requêtes de liste, historique, « À lire cette semaine », tags,
+  export, import et statistiques étaient déjà filtrées par `getCurrentUser(ctx)` depuis
+  l'étape 24 ; vérifiées une à une (SQL brut compris). L'id d'une donnée d'autrui répond
+  `404`, même corps qu'un id inconnu ; l'admin n'a pas accès aux listes des autres.
+  `GET /api/webtoons/:id` ne renvoie aucune donnée de liste. `newChapterLikely` et
+  `duplicate_finder` portent sur le catalogue partagé ou sur des entrées déjà filtrées.
+- **Données existantes** : aucune migration de rattachement. `user_webtoons.user_id` et
+  `tags.user_id` sont NOT NULL avec clé étrangère depuis leur création, `reading_logs` et
+  `user_webtoon_tags` en dépendent : aucune donnée ne peut être orpheline. Requêtes de
+  contrôle dans `docs/DEPLOIEMENT.md`, section 8.4.
+- **Frontend** : rôle dans `/api/auth/me` et `useAuth().isAdmin` ; boutons Modifier,
+  Supprimer et Corbeille masqués pour un compte `user` (la couverture ne se change que
+  depuis la page de modification, réservée) ; middleware de route `admin` sur la corbeille
+  et la modification (retour au catalogue ou à la fiche, avec un toast) ; « Action réservée
+  à l'administrateur. » sur toute `403`.
+- **Tests** : Japa (deux comptes `user` et l'admin, chaque endpoint utilisateur ; `403` et
+  `2xx` sur chaque écriture réservée ; fenêtre du créateur ; migration ; commande), Vitest
+  (affichage conditionnel, middleware) et E2E (second compte invité ; le compte E2E
+  principal est promu admin par `node ace user:role`).
+
+> **Statut.** Code, tests (Japa, Vitest, Playwright) et documentation faits. **Reste à faire
+> par Mvth1s :** après le premier déploiement de l'étape, vérifier que son compte est admin
+> (`docs/DEPLOIEMENT.md`, section 8.4).
+
 ---
 
 ### Étape 26 - Page de profil et gestion du compte
@@ -639,9 +787,11 @@ Terminé quand :
 **Dépend de :** Étape 26
 
 Contenu :
-- Limitation de débit sur la connexion, l'inscription et la réinitialisation
+- Limitation de débit sur la connexion, l'inscription et la réinitialisation (prérequis
+  avant d'ouvrir l'instance à d'autres personnes, voir l'étape 24)
 - Blocage temporaire après plusieurs échecs de connexion
 - Expiration des sessions, invalidation à la déconnexion et au changement de mot de passe
+  (la réinitialisation par lien supprime déjà les sessions du compte depuis l'étape 24)
 - Protection CSRF si sessions par cookie
 - Politique de mot de passe (longueur minimale, refus des mots de passe trop courants)
 - Journalisation des connexions et échecs, sans donnée sensible
@@ -678,3 +828,45 @@ Pistes non planifiées, à rediscuter le moment venu :
 - Migration vers un VPS ou un homelab avec reverse proxy (Caddy ou Nginx), cohérente avec
   le projet de VPS et Coolify.
 - Tests E2E sur Firefox et WebKit.
+
+### Idées notées le 24/12/2026 (à planifier)
+
+**Fiches en français et en anglais.** Titre et description dans les deux langues, avec un choix
+de langue à l'affichage. Aujourd'hui, une seule description par webtoon : 41 en français
+(MangaDex), 230 en anglais (MangaUpdates).
+- À décider : table de traductions ou colonnes par langue ; source des textes français
+  manquants (manga-scantrad, site de lecture principal de Mvth1s, ou rédaction à la main).
+
+**Plusieurs liens de lecture par webtoon.** Une table `webtoon_links` (webtoon, adresse, langue,
+nom du site, lien principal) à la place du seul champ `link`, qui serait repris comme premier
+lien.
+
+**Sources multiples pour le catalogue.** Souhait de Mvth1s : lire surtout en français
+(manga-scantrad), parfois en anglais, et ne dépendre d'aucun site en particulier. Demande
+d'origine : importer tous les webtoons français de manga-scantrad.
+- manga-scantrad : le 24/12/2026, l'outil de lecture de Claude a été refusé par le site
+  (`robots_disallowed`). Pas de lecture automatique ; liens ajoutés à la main.
+- Piste proposée, à valider : recherche à la demande dans MangaDex et MangaUpdates au moment
+  d'ajouter un titre, plutôt qu'un import en masse.
+- Piste proposée, à valider : une table des sites (nom, langue, domaine) reliée à
+  `webtoon_links`, pour corriger un changement de domaine en un seul endroit.
+
+**Mise à jour automatique du nombre de chapitres parus.** Tâche planifiée qui relève le dernier
+chapitre de chaque série en cours.
+- Stocker cette valeur à part (par exemple `latest_chapter`) : `chapters_total` sert à marquer
+  une série terminée.
+- Commencer par les API de MangaDex et MangaUpdates, plus stables qu'une lecture de pages. Le
+  dernier chapitre de MangaUpdates est incomplet : le 24/12/2026, il était inférieur au
+  chapitre déjà lu pour des dizaines de séries.
+- Lecture des pages de manga-scantrad : à étudier seulement si les API ne suffisent pas, après
+  lecture de ses conditions et de son `robots.txt`, sans contourner de protection anti-robot.
+- WEBTOON officiel (vérifié le 24/12/2026) : possible par le flux RSS que le site propose sur
+  la page de chaque série (`.../rss?title_no=<id>`). Le flux testé, en anglais, donne les 20
+  derniers épisodes avec leur date. Son `robots.txt` ne l'interdit pas ; ses conditions
+  interdisent en revanche le scraping des pages et ne parlent pas du RSS dans les parties lues.
+  - Ne couvre que les séries publiées sur WEBTOON.
+  - Le numéro dans l'adresse (`episode_no`) peut être décalé du numéro de chapitre (prologue).
+  - À vérifier : flux des séries en français.
+- AniList est exclu : ses conditions interdisent l'usage par un site de suivi de lecture.
+- À décider : exécution par GitHub Actions ou tâche planifiée alwaysdata (256 Mo de RAM, mise en
+  veille), fréquence, et respect des limites de débit de chaque API.

@@ -1,6 +1,7 @@
 import vine from '@vinejs/vine'
 import { USER_WEBTOON_STATUSES } from '#models/user_webtoon'
 import { ratingSchema } from '#validators/rating_rule'
+import { tagIdsSchema } from '#validators/tag_ids_rule'
 
 /**
  * Regles CAHIER_DES_CHARGES.md US-05 : statut obligatoire, chapitres lus
@@ -16,5 +17,6 @@ export const createUserWebtoonValidator = vine.compile(
     comment: vine.string().trim().optional(),
     startedAt: vine.date().optional(),
     finishedAt: vine.date().optional(),
+    tagIds: tagIdsSchema(),
   })
 )

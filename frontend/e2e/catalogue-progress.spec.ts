@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, deleteWebtoonForever } from './helpers'
 
 // Issue #76 : +1 chapitre directement depuis le catalogue, sur un titre
 // "a lire", en vue grille puis en vue liste.
@@ -7,7 +7,7 @@ const title = `E2E catalogue ${String(Date.now())}`
 let createdId: string | null = null
 
 test.afterEach(async ({ page }) => {
-  if (createdId) await page.request.delete(`/api/webtoons/${createdId}`)
+  if (createdId) await deleteWebtoonForever(page, createdId)
   createdId = null
 })
 
@@ -15,7 +15,8 @@ test('+1 depuis le catalogue, vue grille et vue liste', async ({ page }) => {
   // Mise en place par l'API (meme origine, Basic Auth du contexte) : seul le
   // catalogue est teste ici, pas les formulaires.
   const created = await page.request.post('/api/webtoons', {
-    data: { title, author: 'Auteur E2E', chaptersTotal: 3 },
+    // Serie terminee : seule une serie terminee borne le +1 au total (etape 17).
+    data: { title, author: 'Auteur E2E', chaptersTotal: 3, publicationStatus: 'finished' },
   })
   expect(created.status()).toBe(201)
   createdId = ((await created.json()) as { id: string }).id

@@ -5,6 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import DetailPage from '~/pages/catalogue/[id]/index.vue'
 import type { Webtoon } from '~/types/webtoon'
 import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
+import { TEST_USER } from '../setup'
 
 const WEBTOON: Webtoon = {
   id: 'webtoon-1',
@@ -14,6 +15,9 @@ const WEBTOON: Webtoon = {
   coverUrl: null,
   chaptersTotal: 10,
   link: null,
+  publicationStatus: 'ongoing',
+  releaseDay: null,
+  releaseFrequency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   genres: [],
@@ -32,19 +36,22 @@ function makeEntry(status: UserWebtoonStatus, chaptersRead: number, rating: numb
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
+    tags: [],
     webtoon: WEBTOON,
   }
 }
 
 // Donnees servies par le faux useFetch et faux $fetch (vi.hoisted : la
 // fabrique de mockNuxtImport est remontee en tete de fichier).
-const { state, fetchMock } = vi.hoisted(() => ({
+const { state, fetchMock, refreshNuxtDataMock } = vi.hoisted(() => ({
   state: {
     webtoon: null as Webtoon | null,
     webtoonError: null as { statusCode: number } | null,
     list: [] as UserWebtoon[],
   },
   fetchMock: vi.fn(),
+  refreshNuxtDataMock: vi.fn(),
 }))
 
 mockNuxtImport('useFetch', () => (url: string) =>
@@ -60,20 +67,30 @@ mockNuxtImport('useFetch', () => (url: string) =>
   )
 )
 mockNuxtImport('$fetch', () => fetchMock)
+mockNuxtImport('refreshNuxtData', () => refreshNuxtDataMock)
 
 beforeEach(() => {
   state.webtoon = WEBTOON
   state.webtoonError = null
   state.list = []
   fetchMock.mockReset()
+  refreshNuxtDataMock.mockReset()
+  useToast().toasts.value = []
 })
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
+// ReadingHistory fait son propre $fetch au montage : il est remplace par un
+// stub ici (teste a part dans tests/components/ReadingHistory.spec.ts) pour
+// que fetchMock ne voie que les appels de la page.
 function mountPage() {
-  return mountSuspended(DetailPage, { route: '/catalogue/webtoon-1', attachTo: document.body })
+  return mountSuspended(DetailPage, {
+    route: '/catalogue/webtoon-1',
+    attachTo: document.body,
+    global: { stubs: { ReadingHistory: true } },
+  })
 }
 
 function plusButton(wrapper: VueWrapper) {
@@ -92,7 +109,6 @@ describe('page detail : bouton +1 chapitre', () => {
   })
 
   it.each([
-    ['reading au total', makeEntry('reading', 10)],
     ['completed', makeEntry('completed', 5)],
     ['on_hold', makeEntry('on_hold', 5)],
     ['plan_to_read', makeEntry('plan_to_read', 0)],
@@ -100,6 +116,20 @@ describe('page detail : bouton +1 chapitre', () => {
     state.list = [entry]
     const wrapper = await mountPage()
     expect(plusButton(wrapper).exists()).toBe(false)
+  })
+
+  it('serie terminee au total : absent', async () => {
+    state.webtoon = { ...WEBTOON, publicationStatus: 'finished' }
+    state.list = [makeEntry('reading', 10)]
+    const wrapper = await mountPage()
+    expect(plusButton(wrapper).exists()).toBe(false)
+  })
+
+  it('serie en cours au-dela des chapitres parus : +1 et "(10 parus)"', async () => {
+    state.list = [makeEntry('reading', 12)]
+    const wrapper = await mountPage()
+    expect(plusButton(wrapper).exists()).toBe(true)
+    expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 12 (10 parus)')
   })
 
   it('clic : PATCH /api/user/list/:id/progress avec chaptersRead + 1', async () => {
@@ -111,7 +141,7 @@ describe('page detail : bouton +1 chapitre', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-1/progress', {
       method: 'PATCH',
-      body: { chaptersRead: 6 },
+      body: { increment: true },
     })
     expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 6 / 10')
   })
@@ -156,5 +186,172 @@ describe('page detail : etats d erreur', () => {
     const box = wrapper.get('.error-box')
     expect(box.text()).toContain('Impossible de charger cette fiche pour le moment.')
     expect(box.get('button').text()).toBe('Réessayer')
+  })
+})
+
+describe('page detail : historique de lecture', () => {
+  it('affiche l historique de l entree quand le titre est dans la liste', async () => {
+    state.list = [makeEntry('reading', 5)]
+    const wrapper = await mountPage()
+    const history = wrapper.findComponent({ name: 'ReadingHistory' })
+    expect(history.exists()).toBe(true)
+    expect(history.props()).toEqual({ entryId: 'entry-1', chaptersRead: 5 })
+  })
+
+  it('absent quand le titre n est pas dans la liste', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.findComponent({ name: 'ReadingHistory' }).exists()).toBe(false)
+  })
+})
+
+describe('page detail : titres alternatifs', () => {
+  it('affiche les titres alternatifs avec leur langue', async () => {
+    state.webtoon = {
+      ...WEBTOON,
+      alternativeTitles: [
+        {
+          id: 'alt-1',
+          webtoonId: WEBTOON.id,
+          title: '나 혼자만 레벨업',
+          language: 'ko',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'alt-2',
+          webtoonId: WEBTOON.id,
+          title: 'Only I Level Up',
+          language: 'other',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    }
+    const wrapper = await mountPage()
+    const section = wrapper.get('section[aria-labelledby="alt-titles-title"]')
+    expect(section.get('h2').text()).toBe('Autres titres')
+    const items = section.findAll('li')
+    expect(items.map((item) => item.text())).toEqual([
+      '나 혼자만 레벨업 (Coréen)',
+      'Only I Level Up (Autre)',
+    ])
+    expect(items[0]!.get('span').attributes('lang')).toBe('ko')
+    expect(items[1]!.get('span').attributes('lang')).toBeUndefined()
+  })
+
+  it('pas de section sans titre alternatif', async () => {
+    const wrapper = await mountPage()
+    expect(wrapper.find('section[aria-labelledby="alt-titles-title"]').exists()).toBe(false)
+  })
+})
+
+// Roadmap etape 17 : statut de publication et rythme sur la fiche.
+describe('page detail : parution', () => {
+  it('serie en cours hebdomadaire : statut, rythme et chapitres parus', async () => {
+    state.webtoon = { ...WEBTOON, releaseDay: 1, releaseFrequency: 'weekly' }
+    const wrapper = await mountPage()
+    const meta = wrapper.get('.detail__meta').text()
+    expect(meta).toContain('En cours de parution')
+    expect(meta).toContain('Hebdomadaire, le mardi')
+    expect(meta).toContain('10 chapitres parus')
+  })
+
+  it('serie terminee sans rythme : chapitres au total, pas de ligne de rythme', async () => {
+    state.webtoon = { ...WEBTOON, publicationStatus: 'finished' }
+    const wrapper = await mountPage()
+    const meta = wrapper.get('.detail__publication').text()
+    expect(meta).toBe('Terminée')
+    expect(wrapper.get('.detail__meta').text()).toContain('10 chapitres au total')
+  })
+})
+
+describe('page detail : suppression (corbeille)', () => {
+  function confirmButton() {
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')
+    const button = Array.from(dialog?.querySelectorAll<HTMLElement>('button') ?? []).find(
+      (b) => b.textContent.trim() === 'Supprimer'
+    )
+    if (!button) throw new Error('bouton de confirmation introuvable')
+    return button
+  }
+
+  it('la confirmation annonce la corbeille et la duree de conservation', async () => {
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('déplacé dans la corbeille')
+    expect(dialog?.textContent).toContain('date de suppression définitive')
+  })
+
+  it('DELETE puis toast "Déplacé dans la corbeille." avec Annuler qui restaure', async () => {
+    fetchMock.mockResolvedValue(undefined)
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    confirmButton().click()
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/webtoon-1', { method: 'DELETE' })
+    const { toasts, runAction } = useToast()
+    const toast = toasts.value.find((t) => t.message === 'Déplacé dans la corbeille.')
+    expect(toast?.actionLabel).toBe('Annuler')
+
+    await runAction(toast!.id)
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/webtoon-1/restore', { method: 'POST' })
+    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['webtoons-list', 'user-list'])
+    expect(toasts.value.map((t) => t.message)).toContain('Solo Leveling a été restauré.')
+  })
+
+  it('echec du DELETE : toast d erreur, pas de toast de corbeille', async () => {
+    fetchMock.mockRejectedValueOnce(new Error('reseau'))
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    confirmButton().click()
+    await flushPromises()
+
+    const messages = useToast().toasts.value.map((t) => t.message)
+    expect(messages).not.toContain('Déplacé dans la corbeille.')
+    expect(useToast().toasts.value.some((t) => t.type === 'error')).toBe(true)
+  })
+})
+
+describe('page detail : actions reservees a l administrateur (roadmap etape 25)', () => {
+  function actionLabels(wrapper: VueWrapper) {
+    return wrapper
+      .findAll('a, button')
+      .map((element) => element.text())
+      .filter((label) => label === 'Modifier' || label === 'Supprimer')
+  }
+
+  it('admin : Modifier et Supprimer visibles', async () => {
+    const wrapper = await mountPage()
+    expect(actionLabels(wrapper)).toEqual(['Modifier', 'Supprimer'])
+  })
+
+  it('compte non admin : ni Modifier ni Supprimer, la liste reste utilisable', async () => {
+    useState('auth-user').value = { ...TEST_USER, role: 'user' }
+    const wrapper = await mountPage()
+    expect(actionLabels(wrapper)).toEqual([])
+    expect(wrapper.find('a[href="/catalogue/webtoon-1/edit"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Ajouter à ma liste')
+  })
+
+  it('suppression refusee par le backend (403) : toast dedie', async () => {
+    fetchMock.mockRejectedValueOnce({ statusCode: 403 })
+    const wrapper = await mountPage()
+    await wrapper.findAll('button').find((b) => b.text() === 'Supprimer')!.trigger('click')
+    await flushPromises()
+    const confirm = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="dialog"] button')
+    ).find((b) => b.textContent.trim() === 'Supprimer')!
+    confirm.click()
+    await flushPromises()
+
+    expect(useToast().toasts.value).toEqual([
+      expect.objectContaining({ type: 'error', message: "Action réservée à l'administrateur." }),
+    ])
   })
 })

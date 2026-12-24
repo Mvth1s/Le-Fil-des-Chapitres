@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { testUser } from '#tests/helpers/auth'
 import Webtoon from '#models/webtoon'
 
 const UNSAFE_URLS = [
@@ -9,20 +10,22 @@ const UNSAFE_URLS = [
 
 test.group('Webtoons API', () => {
   test('GET /api/webtoons renvoie 200 et un tableau', async ({ client, assert }) => {
-    const response = await client.get('/api/webtoons')
+    const response = await client.get('/api/webtoons').loginAs(await testUser())
 
     response.assertStatus(200)
     assert.isArray(response.body())
   })
 
   test('GET /api/webtoons/:id renvoie 404 pour un id inconnu', async ({ client }) => {
-    const response = await client.get('/api/webtoons/00000000-0000-0000-0000-000000000000')
+    const response = await client
+      .get('/api/webtoons/00000000-0000-0000-0000-000000000000')
+      .loginAs(await testUser())
 
     response.assertStatus(404)
   })
 
   test('GET /api/webtoons/:id renvoie 404 pour un id non UUID', async ({ client }) => {
-    const response = await client.get('/api/webtoons/abc')
+    const response = await client.get('/api/webtoons/abc').loginAs(await testUser())
 
     response.assertStatus(404)
   })
@@ -34,6 +37,7 @@ test.group('Webtoons API - protocoles des URL', () => {
       test(`POST /api/webtoons refuse ${field} = ${url}`, async ({ client }) => {
         const response = await client
           .post('/api/webtoons')
+          .loginAs(await testUser())
           .json({ title: `Test protocole ${field} ${url}`, author: 'Test', [field]: url })
 
         response.assertStatus(422)
@@ -45,6 +49,7 @@ test.group('Webtoons API - protocoles des URL', () => {
       try {
         const response = await client
           .put(`/api/webtoons/${webtoon.id}`)
+          .loginAs(await testUser())
           .json({ title: webtoon.title, author: 'Test', [field]: 'javascript:alert(1)' })
 
         response.assertStatus(422)
@@ -55,12 +60,15 @@ test.group('Webtoons API - protocoles des URL', () => {
   }
 
   test('POST /api/webtoons accepte des URL https', async ({ client }) => {
-    const response = await client.post('/api/webtoons').json({
-      title: 'Test protocole https',
-      author: 'Test',
-      link: 'https://example.com/webtoon',
-      coverUrl: 'https://example.com/cover.jpg',
-    })
+    const response = await client
+      .post('/api/webtoons')
+      .loginAs(await testUser())
+      .json({
+        title: 'Test protocole https',
+        author: 'Test',
+        link: 'https://example.com/webtoon',
+        coverUrl: 'https://example.com/cover.jpg',
+      })
     try {
       response.assertStatus(201)
     } finally {
@@ -71,6 +79,7 @@ test.group('Webtoons API - protocoles des URL', () => {
   test('POST /api/webtoons refuse un coverUrl en http', async ({ client, assert }) => {
     const response = await client
       .post('/api/webtoons')
+      .loginAs(await testUser())
       .json({ title: 'Test cover http POST', author: 'Test', coverUrl: 'http://example.com/c.jpg' })
 
     response.assertStatus(422)
@@ -82,6 +91,7 @@ test.group('Webtoons API - protocoles des URL', () => {
     try {
       const response = await client
         .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
         .json({ title: webtoon.title, author: 'Test', coverUrl: 'http://example.com/c.jpg' })
 
       response.assertStatus(422)
@@ -95,9 +105,35 @@ test.group('Webtoons API - protocoles des URL', () => {
     try {
       const response = await client
         .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
         .json({ title: webtoon.title, author: 'Test', coverUrl: 'https://example.com/c.jpg' })
 
       response.assertStatus(200)
+    } finally {
+      await webtoon.delete()
+    }
+  })
+
+  test('PUT /api/webtoons/:id efface les champs envoyes a null', async ({ client, assert }) => {
+    const webtoon = await Webtoon.create({
+      title: 'Test champs effaces PUT',
+      author: 'Test',
+      description: 'Texte',
+      coverUrl: 'https://example.com/c.jpg',
+      chaptersTotal: 12,
+      link: 'https://example.com',
+    })
+    const cleared = { description: null, coverUrl: null, chaptersTotal: null, link: null }
+    try {
+      const response = await client
+        .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
+        .json({ title: webtoon.title, author: 'Test', ...cleared })
+
+      response.assertStatus(200)
+      const fresh = await Webtoon.findOrFail(webtoon.id)
+      const { description, coverUrl, chaptersTotal, link } = fresh
+      assert.deepEqual({ description, coverUrl, chaptersTotal, link }, cleared)
     } finally {
       await webtoon.delete()
     }
@@ -108,6 +144,7 @@ test.group('Webtoons API - protocoles des URL', () => {
     try {
       const response = await client
         .post('/api/webtoons')
+        .loginAs(await testUser())
         .json({ title, author: 'Test', link: 'http://example.com/w' })
 
       response.assertStatus(201)
@@ -121,6 +158,7 @@ test.group('Webtoons API - protocoles des URL', () => {
     try {
       const response = await client
         .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
         .json({ title: webtoon.title, author: 'Test', link: 'http://example.com/w' })
 
       response.assertStatus(200)
@@ -142,6 +180,7 @@ test.group('Webtoons API - protocoles des URL', () => {
     try {
       const response = await client
         .put(`/api/webtoons/${webtoon.id}`)
+        .loginAs(await testUser())
         .json({ title: webtoon.title, author: 'Autre' })
 
       response.assertStatus(200)

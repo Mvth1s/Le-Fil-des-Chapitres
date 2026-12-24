@@ -32,7 +32,15 @@ server.use([
  * The router middleware stack runs middleware on all the HTTP
  * requests with a registered route.
  */
-router.use([() => import('@adonisjs/core/bodyparser_middleware')])
+// Bodyparser du framework, enveloppe pour une limite JSON propre a l'import
+// de donnees (roadmap etape 20, voir app/middleware/body_parser_middleware.ts).
+router.use([
+  () => import('#middleware/body_parser_middleware'),
+  // Session par cookie puis initialisation de ctx.auth (roadmap etape 24).
+  // Aucune route n'est protegee ici : voir le middleware nomme "auth".
+  () => import('@adonisjs/session/session_middleware'),
+  () => import('@adonisjs/auth/initialize_auth_middleware'),
+])
 
 /**
  * Named middleware collection must be explicitly assigned to
@@ -40,4 +48,7 @@ router.use([() => import('@adonisjs/core/bodyparser_middleware')])
  */
 export const middleware = router.named({
   apiKey: () => import('#middleware/api_key_middleware'),
+  auth: () => import('#middleware/auth_middleware'),
+  // Ecritures reservees du catalogue partage et corbeille (roadmap etape 25).
+  admin: () => import('#middleware/admin_middleware'),
 })

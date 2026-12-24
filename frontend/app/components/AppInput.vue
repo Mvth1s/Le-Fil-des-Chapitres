@@ -13,6 +13,11 @@ withDefaults(
     min?: number | string
     max?: number | string
     step?: number | string
+    // Formulaires de compte (roadmap etape 24) : remplissage automatique et
+    // gestionnaires de mots de passe (username, current-password,
+    // new-password, email).
+    autocomplete?: string
+    name?: string
   }>(),
   {
     label: '',
@@ -24,6 +29,8 @@ withDefaults(
     min: undefined,
     max: undefined,
     step: undefined,
+    autocomplete: undefined,
+    name: undefined,
   }
 )
 
@@ -51,6 +58,8 @@ const inputId = useId()
       :min="min"
       :max="max"
       :step="step"
+      :autocomplete="autocomplete"
+      :name="name"
       class="app-input__field"
       :aria-invalid="!!error"
       :aria-describedby="

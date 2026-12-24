@@ -25,10 +25,12 @@ export function filterAndSortWebtoons(
   const query = normalizeSearch(criteria.search)
 
   const filtered = webtoons.filter((webtoon) => {
+    // Titre principal, auteur et titres alternatifs (roadmap etape 16).
     if (
       query &&
-      !normalizeSearch(webtoon.title).includes(query) &&
-      !normalizeSearch(webtoon.author).includes(query)
+      ![webtoon.title, webtoon.author, ...(webtoon.alternativeTitles ?? []).map((t) => t.title)].some(
+        (text) => normalizeSearch(text).includes(query)
+      )
     ) {
       return false
     }

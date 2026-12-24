@@ -17,6 +17,7 @@ function formValues(overrides: Partial<ReadingEntryFormValues> = {}): ReadingEnt
     comment: '',
     startedAt: '',
     finishedAt: '',
+    tagIds: [],
     ...overrides,
   }
 }
@@ -101,6 +102,7 @@ describe('toReadingEntryPayload', () => {
       comment: null,
       startedAt: null,
       finishedAt: null,
+      tagIds: [],
     })
   })
 
@@ -122,7 +124,15 @@ describe('toReadingEntryPayload', () => {
       comment: 'Super',
       startedAt: '2026-01-02',
       finishedAt: '2026-03-04',
+      tagIds: [],
     })
+  })
+
+  it('copie les tags coches', () => {
+    const tagIds = ['tag-1', 'tag-2']
+    const payload = toReadingEntryPayload(formValues({ tagIds }))
+    expect(payload.tagIds).toEqual(['tag-1', 'tag-2'])
+    expect(payload.tagIds).not.toBe(tagIds)
   })
 })
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Tag } from '~/types/tag'
 import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 
 // Formulaire d'edition d'une entree de la liste de lecture (US-07), affiche
@@ -7,11 +8,14 @@ import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 const props = withDefaults(
   defineProps<{
     entry: UserWebtoon
+    // Tags de l'utilisateur proposes a l'assignation (etape 18).
+    tags?: Tag[]
     errors?: Record<string, string>
     globalError?: string
     submitting?: boolean
   }>(),
   {
+    tags: () => [],
     errors: () => ({}),
     globalError: '',
     submitting: false,
@@ -35,13 +39,29 @@ const values = reactive<ReadingEntryFormValues>({
   comment: props.entry.comment ?? '',
   startedAt: toDateInputValue(props.entry.startedAt),
   finishedAt: toDateInputValue(props.entry.finishedAt),
+  tagIds: props.entry.tags.map((tag) => tag.id),
 })
 
 const clientErrors = ref<Record<string, string>>({})
 const shownErrors = computed(() => ({ ...props.errors, ...clientErrors.value }))
 
 const commentId = useId()
+const tagsLegendId = useId()
 const chaptersTotal = props.entry.webtoon.chaptersTotal
+// Borne seulement pour une serie terminee (etape 17) : sinon le total est
+// le nombre de chapitres parus connus, que le lecteur peut depasser.
+const chaptersMax = chaptersLimit(props.entry.webtoon)
+// Une entree deja au-dela de la borne (serie passee a "finished" apres
+// coup) reste modifiable : la borne ne s'applique qu'a une valeur changee,
+// comme cote backend. Pas d'attribut max dans ce cas.
+const alreadyOverMax = chaptersMax !== null && props.entry.chaptersRead > chaptersMax
+const inputMax = alreadyOverMax ? undefined : (chaptersMax ?? undefined)
+const chaptersLabel =
+  chaptersTotal === null
+    ? 'Chapitres lus'
+    : chaptersMax === null
+      ? `Chapitres lus (${String(chaptersTotal)} parus)`
+      : `Chapitres lus (sur ${String(chaptersTotal)})`
 
 const formRef = ref<HTMLFormElement | null>(null)
 
@@ -49,7 +69,8 @@ async function handleSubmit() {
   // Garde contre le double envoi : les boutons utilisent aria-disabled
   // (et non disabled) pour garder le focus pendant la requete.
   if (props.submitting) return
-  clientErrors.value = validateReadingEntry(values, chaptersTotal)
+  const unchanged = String(values.chaptersRead).trim() === String(props.entry.chaptersRead)
+  clientErrors.value = validateReadingEntry(values, unchanged ? null : chaptersMax)
   if (Object.keys(clientErrors.value).length > 0) {
     // Premier champ en erreur dans l'ordre du formulaire (aria-invalid est
     // pose par AppInput et la textarea).
@@ -71,10 +92,10 @@ async function handleSubmit() {
 
     <AppInput
       v-model="values.chaptersRead"
-      :label="chaptersTotal === null ? 'Chapitres lus' : `Chapitres lus (sur ${chaptersTotal})`"
+      :label="chaptersLabel"
       type="number"
       :min="0"
-      :max="chaptersTotal ?? undefined"
+      :max="inputMax"
       :step="1"
       :error="shownErrors.chaptersRead"
     />
@@ -118,6 +139,31 @@ async function handleSubmit() {
         :error="shownErrors.finishedAt"
       />
     </div>
+
+    <!-- Cases a cocher natives dans un fieldset : selection multiple
+         accessible au clavier, chaque tag annonce par son nom. -->
+    <fieldset
+      class="reading-entry-form__tags"
+      :aria-describedby="shownErrors.tagIds ? `${tagsLegendId}-error` : undefined"
+    >
+      <legend :id="tagsLegendId" class="reading-entry-form__label">Tags</legend>
+      <p v-if="tags.length === 0" class="reading-entry-form__hint">
+        Aucun tag pour le moment.
+        <NuxtLink to="/liste/tags" class="reading-entry-form__link">Créer un tag</NuxtLink>
+      </p>
+      <label v-for="tag in tags" :key="tag.id" class="reading-entry-form__tag">
+        <input
+          v-model="values.tagIds"
+          type="checkbox"
+          :value="tag.id"
+          class="reading-entry-form__checkbox"
+        >
+        <TagPill :name="tag.name" :color="tag.color" />
+      </label>
+      <p v-if="shownErrors.tagIds" :id="`${tagsLegendId}-error`" class="reading-entry-form__error">
+        {{ shownErrors.tagIds }}
+      </p>
+    </fieldset>
 
     <div class="reading-entry-form__actions">
       <AppButton
@@ -201,6 +247,53 @@ async function handleSubmit() {
 .reading-entry-form__dates > * {
   flex: 1;
   min-width: 160px;
+}
+
+.reading-entry-form__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reading-entry-form__tags > legend {
+  width: 100%;
+  margin-bottom: var(--spacing-xs);
+  padding: 0;
+}
+
+.reading-entry-form__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  cursor: pointer;
+}
+
+.reading-entry-form__checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--color-focus);
+}
+
+.reading-entry-form__checkbox:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.reading-entry-form__hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-soft);
+}
+
+.reading-entry-form__link {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-underline-offset: var(--spacing-xs);
 }
 
 .reading-entry-form__actions {

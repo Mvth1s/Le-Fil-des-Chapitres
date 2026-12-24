@@ -103,6 +103,22 @@ const env = await Env.create(new URL('../', import.meta.url), {
   | Single user created by database/seeders/bootstrap_seeder.ts on the
   | first deployment. Only passed to that `node ace db:seed` command.
   */
+  /*
+  | Dossier des couvertures envoyees (roadmap etape 21, services/
+  | cover_storage.ts). En production : obligatoire et absolu, hors du
+  | dossier des releases (<APP_DIR>/shared/covers), sinon chaque
+  | deploiement effacerait les images. Ailleurs : defaut storage/covers,
+  | relatif a la racine du backend (ignore par git).
+  */
+  COVERS_DIR: (key: string, value?: string): string => {
+    if (process.env.NODE_ENV !== 'production' && !value) return 'storage/covers'
+    const dir = Env.schema.string()(key, value)
+    if (process.env.NODE_ENV === 'production' && !dir.startsWith('/')) {
+      throw new Error(`Environment variable "${key}" must be an absolute path in production`)
+    }
+    return dir
+  },
+
   APP_OWNER_USERNAME: Env.schema.string.optional(),
   APP_OWNER_PASSWORD: (key: string, value?: string): string | undefined =>
     Env.schema.string.optional()(key, value) === undefined ? undefined : secret(key, value),

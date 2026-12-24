@@ -3,6 +3,7 @@ import { DateTime } from 'luxon'
 import { BaseModel, beforeCreate, column, manyToMany } from '@adonisjs/lucid/orm'
 import type { ManyToMany } from '@adonisjs/lucid/types/relations'
 import Webtoon from '#models/webtoon'
+import type { UserRole } from '#services/user_roles'
 
 export default class User extends BaseModel {
   @column({ isPrimary: true })
@@ -11,10 +12,25 @@ export default class User extends BaseModel {
   @column()
   declare username: string
 
+  // Nullable : le compte cree avant l'etape 24 n'en a pas (voir la
+  // migration 1798300000000). Stocke en minuscules par l'inscription.
+  @column()
+  declare email: string | null
+
   // Jamais serialise en JSON : evite qu'un hash bcrypt/scrypt ne finisse
   // dans une reponse API par erreur.
   @column({ serializeAs: null })
   declare password: string
+
+  // Role (roadmap etape 25) : 'user' par defaut, 'admin' pour modifier et
+  // supprimer les fiches du catalogue partage et gerer la corbeille. Change
+  // par `node ace user:role`, jamais par l'API.
+  @column()
+  declare role: UserRole
+
+  get isAdmin() {
+    return this.role === 'admin'
+  }
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -23,13 +39,14 @@ export default class User extends BaseModel {
   declare updatedAt: DateTime
 
   /**
-   * Genere l'UUID de la ligne avant l'insertion. Phase 1 : un seul
-   * utilisateur en base, mais le mecanisme reste valable si l'auth
-   * multi-utilisateurs est activee plus tard.
+   * Genere l'UUID de la ligne avant l'insertion, comme les autres modeles.
    */
   @beforeCreate()
   static assignUuid(user: User) {
     user.id = randomUUID()
+    // Meme defaut que la base : l'instance creee le porte aussi (reponse
+    // de l'inscription).
+    user.role ??= 'user'
   }
 
   /**

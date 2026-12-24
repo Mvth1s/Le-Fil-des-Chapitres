@@ -21,6 +21,14 @@ const paletteGroups = [
     tokens: ['primary-tint', 'blue-tint', 'rose-tint', 'beige-tint', 'accent-tint'],
   },
   {
+    title: 'Encres teintées (texte des tags de genre)',
+    tokens: ['primary-ink', 'blue-ink', 'rose-ink', 'beige-ink'],
+  },
+  {
+    title: 'Texte sur teinte pleine, focus, bordure de champ',
+    tokens: ['on-accent', 'on-primary', 'on-beige', 'focus', 'field-border'],
+  },
+  {
     title: 'Neutres',
     tokens: [
       'text',
@@ -57,6 +65,9 @@ function demoWebtoonOf(id: string, title: string, author: string, chaptersTotal:
     description: null,
     coverUrl: null,
     link: null,
+    publicationStatus: 'ongoing',
+    releaseDay: null,
+    releaseFrequency: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     genres: genres.map((name) => ({ id: name, name, slug: name })),
@@ -76,6 +87,8 @@ function demoEntryOf(webtoon: Webtoon, status: UserWebtoonStatus, chaptersRead: 
     finishedAt: null,
     createdAt: webtoon.createdAt,
     updatedAt: webtoon.updatedAt,
+    newChapterLikely: false,
+    tags: [],
     webtoon,
   }
 }
@@ -111,6 +124,16 @@ const statusOptions = [
     </p>
 
     <section>
+      <h2>Thème</h2>
+      <p>
+        Clair par défaut, Sombre, ou Système (suit <code>prefers-color-scheme</code> en direct).
+        Le choix est mémorisé dans le navigateur et posé sur <code>&lt;html data-theme&gt;</code>
+        avant le premier rendu. Toute la page ci-dessous suit le thème choisi.
+      </p>
+      <ThemeSwitcher />
+    </section>
+
+    <section>
       <h2>Palette</h2>
       <div v-for="group in paletteGroups" :key="group.title" class="palette-group">
         <h3>{{ group.title }}</h3>
@@ -128,15 +151,15 @@ const statusOptions = [
       <ul class="a11y">
         <li>
           <span class="a11y__gold">Texte sur doré</span>
-          <code>--color-on-accent</code> sur <code>--color-accent</code> : 5,03:1
+          <code>--color-on-accent</code> sur <code>--color-accent</code> : 5,03:1 (clair), 8,93:1 (sombre)
         </li>
         <li>
           <span class="a11y__focus">Contour de focus</span>
-          <code>--color-focus</code> sur <code>--color-bg</code> : 4,5:1
+          <code>--color-focus</code> sur <code>--color-bg</code> : 4,5:1 (clair), 10,17:1 (sombre)
         </li>
         <li>
           <span class="a11y__field">Bordure de champ</span>
-          <code>--color-field-border</code> sur <code>--color-bg</code> : 3,26:1
+          <code>--color-field-border</code> sur <code>--color-bg</code> : 3,26:1 (clair), 4,79:1 (sombre)
         </li>
       </ul>
     </section>

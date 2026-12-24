@@ -91,6 +91,8 @@ L'application est développée **pour un usage personnel**. L'utilisateur est le
 
 L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs avec leurs propres listes de lecture indépendantes, sans que cela nécessite une refonte complète.
 
+Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription sur invitation, connexion par session (cookie), réinitialisation du mot de passe par un lien que donne l'administrateur. Depuis l'étape 25, chaque compte ne voit que ses propres données (liste, historique, tags, statistiques, export) et le catalogue partagé a deux rôles : `user` (lit et ajoute) et `admin` (modifie, supprime, gère la corbeille), voir la section 6.8. L'instance reste destinée à un cercle restreint (offre alwaysdata Free, usage personnel et non lucratif).
+
 ---
 
 ## 5. Périmètre du projet
@@ -134,30 +136,39 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Genres (optionnel, sélection multiple parmi une liste prédéfinie + possibilité d'en créer)
 - Nombre total de chapitres (optionnel, modifiable ultérieurement)
 - Lien de lecture (optionnel)
-- Image de couverture (optionnel, URL ou upload)
+- Image de couverture (optionnel) : URL `https` externe, ou fichier envoyé depuis l'appareil (JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus), converti en WebP
 - Description / Synopsis (optionnel)
+- Statut de publication (par défaut `En cours de parution`), jour et fréquence de parution (optionnels)
 
 **Règles métier :**
 - Le titre doit être unique dans le catalogue
 - Au moins un champ (titre) doit être renseigné pour créer l'entrée
+- Couverture envoyée (étape 21) : le type est contrôlé sur le contenu du fichier, pas sur son extension (un fichier texte renommé en `.jpg` est refusé). L'image est convertie en WebP, 600 px de large au plus (1 200 px de haut), sans agrandissement ni métadonnées, pour environ 100 Ko. À la création, le fichier part après l'enregistrement du webtoon ; si son envoi échoue, le webtoon est gardé et la couverture se renvoie depuis la page de modification. Une nouvelle couverture remplace et supprime l'ancienne.
 
 ---
 
 #### US-02 — Modifier un webtoon du catalogue
 
-> En tant qu'utilisateur, je veux modifier les informations d'un webtoon existant afin de les maintenir à jour (ex : nouveau nombre de chapitres total).
+> En tant qu'administrateur, je veux modifier les informations d'un webtoon existant afin de les maintenir à jour (ex : nouveau nombre de chapitres total).
 
 **Champs modifiables :** tous les champs définis lors de la création.
+
+**Droits (étape 25) :** réservé à l'administrateur, titres alternatifs et couverture compris. Exception : le créateur d'une fiche peut envoyer sa couverture dans les 15 minutes qui suivent la création (formulaire d'ajout). Voir la section 6.8.
 
 ---
 
 #### US-03 — Supprimer un webtoon du catalogue
 
-> En tant qu'utilisateur, je veux supprimer un webtoon du catalogue afin de le retirer définitivement.
+> En tant qu'administrateur, je veux supprimer un webtoon du catalogue afin de le retirer, tout en pouvant annuler une erreur pendant 30 jours.
 
 **Règles métier :**
-- La suppression d'un webtoon du catalogue supprime également toutes les entrées de lecture associées (suppression en cascade)
+- Réservé à l'administrateur, comme la page Corbeille, la restauration et la suppression définitive (étape 25)
 - Une confirmation explicite est demandée avant suppression
+- La suppression déplace le webtoon dans la corbeille (suppression douce, étape 19) : il disparaît du catalogue, de la liste de lecture et des statistiques, mais ses entrées de lecture, leur historique, leurs tags et ses titres alternatifs sont conservés
+- Un message « Déplacé dans la corbeille » propose « Annuler », qui restaure immédiatement le webtoon
+- Depuis la page Corbeille, le webtoon peut être restauré à l'identique (progression, note, historique, tags) ou supprimé définitivement (confirmation, suppression en cascade des entrées de lecture associées)
+- Les webtoons en corbeille depuis 30 jours sont supprimés définitivement et automatiquement
+- La restauration est refusée si l'un de ses titres (principal ou alternatif, forme normalisée) est entre-temps utilisé par un autre webtoon du catalogue
 
 ---
 
@@ -196,7 +207,8 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 **Fonctionnalités :**
 - Bouton `+1 chapitre` directement sur la carte (sans ouvrir un formulaire)
 - Champ de saisie directe du numéro de chapitre actuel
-- Mise à jour automatique du statut si `chapitres lus = chapitres totaux` → passe à `Terminé`
+- Mise à jour automatique du statut si `chapitres lus = chapitres totaux` et que la série est terminée (statut de publication `finished`) → passe à `Terminé`. Une série en cours, en pause ou annulée reste `En cours` : être à jour n'est pas avoir fini.
+- Série non terminée : le nombre de chapitres du catalogue = chapitres parus connus, informatif. Le `+1 chapitre` reste proposé une fois ce nombre atteint et peut le dépasser (affiché `Ch. 12 (10 parus)`, barre de progression plafonnée à 100 %), sans modifier le catalogue. Série terminée : pas de `+1` au-delà du total.
 
 ---
 
@@ -225,6 +237,7 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 **Fonctionnalités :**
 - Recherche en temps réel (au fur et à mesure de la saisie)
 - Recherche insensible à la casse et aux accents
+- Recherche du catalogue étendue aux titres alternatifs (étape 16 de la roadmap)
 
 ---
 
@@ -257,6 +270,109 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 - Total de chapitres lus
 - Genres les plus lus (top 3)
 - Webtoons les mieux notés (top 5)
+
+### 6.5 Mes données (Phase 2)
+
+#### US-12 - Exporter et importer mes données
+
+> En tant qu'utilisateur, je veux exporter ma liste de lecture et pouvoir la réimporter afin de ne jamais perdre mes données et de les consulter dans un tableur.
+
+**Fonctionnalités :**
+- Export JSON complet (titres lus, progression, notes, commentaires, dates, tags, historique), réimportable
+- Export CSV d'une ligne par titre, lisible dans Excel ou LibreOffice Calc (UTF-8, séparateur point-virgule)
+- Import d'un export JSON en deux temps : aperçu des ajouts, mises à jour, titres inchangés, conflits et erreurs, puis confirmation
+- En cas de titre déjà présent dans la liste, la progression la plus avancée est gardée
+- Rien n'est modifié si une seule entrée est en erreur ; un second import du même fichier ne change rien
+- Les couvertures envoyées (fichiers) ne sont pas dans l'export : seul leur chemin y figure, ignoré à l'import (avertissement). Les URL externes sont exportées et réimportées
+
+### 6.6 Confort de lecture (Phase 2)
+
+#### US-13 - Choisir le thème clair ou sombre
+
+> En tant qu'utilisateur, je veux choisir un thème sombre afin de lire confortablement le soir, sans perdre l'identité douce et chaleureuse de l'application.
+
+**Fonctionnalités :**
+- Choix « Clair », « Sombre » ou « Système » dans l'en-tête (groupe de boutons radio, utilisable au clavier) ; « Clair » par défaut
+- « Système » suit la préférence du système d'exploitation en direct
+- Le choix est mémorisé dans le navigateur et réappliqué au rechargement, sans flash du thème clair ; les autres onglets ouverts suivent le changement
+- Toutes les pages restent lisibles dans les deux thèmes (contraste AA vérifié par calcul)
+
+#### US-14 - Installer l'application sur mon téléphone
+
+> En tant qu'utilisateur, je veux ouvrir Le Fil des Chapitres depuis l'écran d'accueil de mon téléphone, sans barre de navigateur, afin de noter un chapitre lu en deux gestes.
+
+**Fonctionnalités :**
+- Application installable (manifeste, icônes dont une icône adaptative « maskable », couleurs du thème clair, affichage `standalone`) ; elle s'ouvre sur « Ma liste »
+- Raccourci d'application « Reprendre ma lecture » (appui long sur l'icône) vers la liste filtrée sur les lectures en cours (`/liste?statut=reading`)
+- Service worker limité à l'interface (fichiers de l'application, polices, icônes, page hors ligne) : les données (`/api/**`, couvertures comprises) et les pages ne sont jamais mises en cache
+- Hors ligne : une navigation affiche une page « Pas de connexion » quand l'appareil se sait hors ligne (sinon, page d'erreur du navigateur) ; une progression (+1) est refusée avec le message « Pas de connexion : la progression n'a pas été enregistrée. » et la valeur affichée ne change pas. Aucune écriture n'est mise en attente
+- Sans session (étape 24), l'application installée s'ouvre sur la page de connexion, puis revient sur « Ma liste » (ou la liste filtrée du raccourci) une fois connecté
+
+### 6.7 Comptes (Phase 3)
+
+#### US-15 - M'inscrire sur invitation
+
+> En tant que personne invitée, je veux créer mon compte à partir du lien reçu afin d'avoir ma propre liste de lecture.
+
+**Fonctionnalités :**
+- L'administrateur crée une invitation avec `node ace user:invite` (option `--email` pour la réserver à une adresse) et transmet lui-même le lien `/inscription?token=...` : pas d'envoi d'e-mail en 1.0.0
+- Une invitation sert une seule fois et expire après 7 jours ; un lien inconnu, expiré ou déjà utilisé affiche le même message
+- Formulaire : pseudo (3 à 30 caractères : lettres sans accent, chiffres, point, tiret, tiret bas ; unique sans tenir compte de la casse), adresse e-mail (unique sans tenir compte de la casse), mot de passe (12 à 128 caractères) et sa confirmation
+- Le compte créé est connecté aussitôt
+
+#### US-16 - Me connecter et me déconnecter
+
+> En tant qu'utilisateur, je veux me connecter avec mon pseudo ou mon adresse e-mail afin de retrouver ma liste, et me déconnecter sur un appareil partagé.
+
+**Fonctionnalités :**
+- Connexion par pseudo ou adresse e-mail (sans tenir compte de la casse) et mot de passe ; en cas d'échec, toujours le même message « Identifiants invalides », que le compte existe ou non
+- La session dure 14 jours sans activité (expiration glissante), y compris dans l'application installée
+- Toute page demande une session : sans session, redirection vers la connexion puis retour sur la page demandée (chemin interne uniquement)
+- Pseudo et bouton « Se déconnecter » dans l'en-tête ; après déconnexion, plus aucune donnée n'est accessible
+
+#### US-17 - Réinitialiser mon mot de passe
+
+> En tant qu'utilisateur qui a oublié son mot de passe, je veux en choisir un nouveau à partir d'un lien afin de retrouver l'accès à mon compte.
+
+**Fonctionnalités :**
+- L'administrateur crée le lien avec `node ace user:reset-password <e-mail ou pseudo>` et le transmet lui-même (pas d'envoi d'e-mail en 1.0.0)
+- Le lien `/reinitialisation?token=...` sert une seule fois et expire après 1 heure ; l'utiliser consomme aussi les autres liens encore valides du compte et ferme toutes les sessions ouvertes du compte
+- Le jeton est retiré de la barre d'adresse dès l'ouverture de la page (comme pour l'invitation)
+- Après le changement, retour à la page de connexion avec un message de confirmation
+
+### 6.8 Isolation et droits (Phase 3, étape 25)
+
+#### US-18 - Garder mes données pour moi
+
+> En tant qu'utilisateur, je veux que ma liste, ma progression, mon historique, mes tags et mes statistiques ne soient visibles que par moi afin de partager l'instance sans rien exposer.
+
+**Règles :**
+- Toutes les données de lecture sont filtrées par le compte connecté : liste, « À lire cette semaine », progression, historique, tags (et leurs associations), export, import, statistiques et activité
+- L'identifiant d'une donnée d'un autre compte répond 404, exactement comme un identifiant inconnu (jamais 403) : rien n'est révélé de son existence
+- Le catalogue reste partagé : une fiche de webtoon (`GET /api/webtoons/:id`) ne contient aucune donnée de liste
+- L'administrateur n'a pas accès aux listes des autres comptes
+- L'import n'écrit que dans les données du compte connecté ; deux comptes peuvent avoir un tag du même nom
+
+#### US-19 - Contribuer au catalogue partagé
+
+> En tant qu'utilisateur, je veux ajouter un webtoon absent du catalogue, avec sa couverture, afin de le suivre ; en tant qu'administrateur, je veux être seul à pouvoir modifier ou supprimer une fiche que d'autres lisent.
+
+**Rôles :** `user` (défaut de toute inscription) et `admin`. Le rôle se change uniquement en ligne de commande : `node ace user:role <pseudo> <admin|user>`. Le dernier administrateur ne peut pas être rétrogradé.
+
+| Action | `user` | `admin` |
+|---|---|---|
+| Lire le catalogue, vérifier un doublon, lire les genres | Oui | Oui |
+| Ajouter un webtoon (formulaire ou import) | Oui | Oui |
+| Envoyer la couverture d'une fiche | Seulement le créateur, dans les 15 minutes après la création | Oui |
+| Modifier une fiche (titres alternatifs compris) | Non (403) | Oui |
+| Retirer une couverture | Non (403) | Oui |
+| Mettre en corbeille, restaurer, voir la corbeille, supprimer définitivement | Non (403) | Oui |
+| Import : webtoon trouvé seulement dans la corbeille | Erreur dans le rapport, rien n'est restauré ni recréé | Restauré |
+
+**Règles :**
+- Les droits sont appliqués par le backend ; l'interface masque en plus les boutons Modifier, Supprimer, Corbeille et le changement de couverture pour un compte `user`, et affiche « Action réservée à l'administrateur » si le backend refuse
+- Accès direct à `/catalogue/corbeille` ou `/catalogue/:id/edit` par un compte `user` : retour au catalogue ou à la fiche, avec le même message
+- Le créateur d'une fiche est enregistré (`created_by`) pour cette seule règle ; il n'est jamais affiché ni renvoyé par l'API
 
 ---
 
@@ -319,9 +435,9 @@ L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs
 | Backend | alwaysdata, offre Free | Site Node.js (1 Go disque, 256 Mo RAM, usage personnel non lucratif) |
 | Base de données | PostgreSQL alwaysdata | Même compte que le backend |
 
-**Protection de l'instance publique.** Le navigateur ne parle qu'au frontend. Toutes les requêtes `/api/**` passent par une route serveur Nitro (proxy) qui les relaie au backend en ajoutant un en-tête `X-Api-Key`. Le frontend entier est protégé par HTTP Basic Auth. Le backend exige `X-Api-Key` en production. `GET /health` est public et n'expose aucune information sensible.
+**Protection de l'instance publique.** Le navigateur ne parle qu'au frontend. Toutes les requêtes `/api/**` passent par une route serveur Nitro (proxy) qui les relaie au backend en ajoutant un en-tête `X-Api-Key`. Le frontend entier est protégé par HTTP Basic Auth (retrait prévu à l'étape 28). Le backend exige `X-Api-Key` en production. `GET /health` est public et n'expose aucune information sensible.
 
-> Ce n'est pas une authentification utilisateur : pas de JWT, de session ni de page de login. L'authentification réelle reste en Phase 3.
+**Authentification des utilisateurs (étape 24).** Session par cookie, pas de JWT : le navigateur ne parle qu'au frontend (même origine), aucun jeton n'est stocké côté navigateur. Paquets officiels `@adonisjs/session` (store base de données, table `sessions`) et `@adonisjs/auth` (guard session). Cookie `lfdc_session` : `HttpOnly`, `SameSite=Lax`, `Secure` en production, sans `Domain`, identifiant signé avec `APP_KEY`, expiration glissante de 14 jours. Le proxy Nitro transmet au backend le seul cookie de session et relaie chaque `Set-Cookie` au navigateur sans attribut `Domain`. Toute route `/api/**` exige une session (`401` JSON sinon), sauf la connexion, l'inscription et la réinitialisation du mot de passe ; `X-Api-Key` reste exigé en plus en production.
 
 Détails opérationnels : `docs/DEPLOIEMENT.md` et `docs/SECURITE.md`.
 
@@ -349,22 +465,33 @@ Le projet repose sur une séparation claire entre :
                       │ finished_at      │       │ created_at  │
                       │ created_at       │       │ updated_at  │
                       │ updated_at       │       └──────┬──────┘
-                      └──────────────────┘              │
-                                                        │ many-to-many
-                                              ┌─────────▼──────────┐
-                                              │  webtoon_genres    │
-                                              │────────────────────│
-                                              │ webtoon_id (FK)    │
-                                              │ genre_id (FK)      │
-                                              └─────────┬──────────┘
-                                                        │
-                                              ┌─────────▼──────────┐
-                                              │      genres        │
+                      └────────┬─────────┘              │
+                               │                        │ many-to-many
+                ┌──────────────▼───────────┐  ┌─────────▼──────────┐
+                │       reading_logs       │  │  webtoon_genres    │
+                │──────────────────────────│  │────────────────────│
+                │ id                       │  │ webtoon_id (FK)    │
+                │ user_webtoon_id (FK)     │  │ genre_id (FK)      │
+                │ chapters_before          │  └─────────┬──────────┘
+                │ chapters_after           │            │
+                │ created_at               │  ┌─────────▼──────────┐
+                └──────────────────────────┘  │      genres        │
                                               │────────────────────│
                                               │ id                 │
                                               │ name               │
                                               │ slug               │
                                               └────────────────────┘
+
+webtoons : aussi publication_status, release_day, release_frequency (rythme de parution)
+
+webtoons 1 ──── n webtoon_titles (titres alternatifs)
+  webtoon_titles : id, webtoon_id (FK), title, language, normalized_title,
+                   created_at, updated_at
+
+users 1 ──── n tags (tags personnels)
+user_webtoons n ──── n tags (via user_webtoon_tags)
+  tags : id, user_id (FK), name, color, created_at, updated_at
+  user_webtoon_tags : user_webtoon_id (FK), tag_id (FK)
 ```
 
 ### Détail des tables
@@ -374,12 +501,22 @@ Le projet repose sur une séparation claire entre :
 | Colonne | Type | Contraintes | Description |
 |---|---|---|---|
 | `id` | UUID | PK, NOT NULL | Identifiant unique |
-| `username` | VARCHAR(50) | NOT NULL, UNIQUE | Nom d'utilisateur |
-| `password` | VARCHAR(255) | NOT NULL | Mot de passe hashé (bcrypt) |
+| `username` | VARCHAR(50) | NOT NULL, UNIQUE ; unique sans casse (index `lower(username)`) | Pseudo, 3 à 30 caractères à l'inscription |
+| `email` | VARCHAR(254) | NULL ; unique sans casse (index `lower(email)`) | Adresse e-mail, en minuscules. NULL pour le compte créé avant l'étape 24 |
+| `password` | VARCHAR(255) | NOT NULL | Mot de passe haché (scrypt, hasher configuré dans `config/hash.ts`) |
+| `role` | VARCHAR(10) | NOT NULL, défaut `user`, CHECK (`user`, `admin`) | Rôle sur le catalogue partagé (étape 25), changé par `node ace user:role` |
 | `created_at` | TIMESTAMP | NOT NULL | Date de création |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
 
-> **Note Phase 1 :** En mono-utilisateur, un seul enregistrement existera dans cette table. La structure est prête pour le multi-utilisateurs. En production, cet utilisateur unique est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`), qui garantit aussi les 14 genres et s'exécute à chaque déploiement.
+> **Note :** En production, le premier compte est créé par un seeder de bootstrap idempotent (`APP_OWNER_USERNAME`, `APP_OWNER_PASSWORD`, seulement si la table est vide), qui garantit aussi les 14 genres et s'exécute à chaque déploiement. Les comptes suivants s'inscrivent sur invitation (étape 24). Rôle (étape 25) : ce premier compte est créé `admin` ; sur une base existante, la migration donne `admin` au compte le plus ancien, et à lui seul, si aucun admin n'existe.
+
+#### Tables de l'authentification (étape 24)
+
+| Table | Colonnes | Rôle |
+|---|---|---|
+| `sessions` | `id` (PK, identifiant porté par le cookie), `data` (TEXT, signé), `user_id` (UUID, FK `users` en cascade, indexé), `expires_at` (indexé) | Sessions du store base de données de `@adonisjs/session`. `user_id` rattache la session au compte (invalidation à l'étape 27) |
+| `invitations` | `id` (UUID), `token_hash` (SHA-256 hex, UNIQUE), `email` (NULL), `expires_at`, `used_at` (NULL), `created_at` | Invitations à l'inscription, 7 jours, usage unique ; jamais le jeton en clair |
+| `password_resets` | `id` (UUID), `token_hash` (SHA-256 hex, UNIQUE), `user_id` (FK `users` en cascade, indexé), `expires_at`, `used_at` (NULL), `created_at` | Liens de réinitialisation, 1 heure, usage unique ; jamais le jeton en clair |
 
 ---
 
@@ -391,11 +528,41 @@ Le projet repose sur une séparation claire entre :
 | `title` | VARCHAR(255) | NOT NULL, UNIQUE | Titre du webtoon |
 | `author` | VARCHAR(255) | NOT NULL | Nom de l'auteur |
 | `description` | TEXT | NULLABLE | Synopsis ou description |
-| `cover_url` | VARCHAR(500) | NULLABLE | URL de l'image de couverture |
-| `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres (NULL si en cours de publication) |
+| `cover_url` | VARCHAR(500) | NULLABLE | URL `https` externe, ou chemin d'une couverture envoyée (`/api/covers/<uuid>.webp`) |
+| `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres ; pour une série non terminée, chapitres parus connus (mis à jour à la main, informatif, dépassable par la progression) ou NULL |
 | `link` | VARCHAR(500) | NULLABLE | Lien vers la plateforme de lecture |
+| `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre (anti-doublon), remplie par le modèle |
+| `publication_status` | ENUM | NOT NULL, défaut `ongoing` | `ongoing` / `hiatus` / `finished` / `cancelled` : état de la série chez l'éditeur |
+| `release_day` | SMALLINT | NULLABLE, CHECK 0 à 6 | Jour de parution habituel, 0 = lundi ... 6 = dimanche |
+| `release_frequency` | ENUM | NULLABLE | `weekly` / `biweekly` / `monthly` / `irregular` |
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout au catalogue |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+| `deleted_at` | TIMESTAMP | NULLABLE, INDEX | Date de mise en corbeille ; NULL = webtoon actif |
+| `created_by` | UUID | NULLABLE, FK `users` ON DELETE SET NULL, INDEX | Compte qui a créé la fiche (étape 25) ; NULL pour les fiches antérieures. Jamais renvoyé par l'API |
+
+> Auteur de la fiche (étape 25) : `created_by` n'est ni une donnée de progression ni une appartenance. La fiche reste partagée, aucune lecture du catalogue n'est filtrée par cette colonne ; elle sert seulement à autoriser l'envoi de la couverture par son créateur pendant 15 minutes. Les fiches existantes gardent NULL (auteur inconnu) plutôt que d'être attribuées à l'administrateur.
+
+> Corbeille (étape 19) : l'unicité de `title` est un index unique partiel `webtoons_title_active_unique` (`WHERE deleted_at IS NULL`) et non plus une contrainte UNIQUE pleine : un titre en corbeille ne bloque pas la recréation du même titre. L'unicité normalisée (validators, `check-duplicate`) ignore aussi les webtoons en corbeille. Toutes les lectures excluent les webtoons en corbeille et les entrées de liste qui les référencent (scopes Lucid `Webtoon.active` et `UserWebtoon.visible`, condition `deleted_at IS NULL` dans le SQL brut des statistiques). Le rollback de la migration supprime d'abord définitivement les webtoons en corbeille, sans quoi la contrainte UNIQUE pleine ne pourrait pas être recréée.
+
+> Rythme de parution (étape 17) : données du titre, partagées, sur `webtoons` et non sur `user_webtoons`. La migration a mis `finished` aux webtoons existants dont `chapters_total` était renseigné (comportement inchangé pour eux) et `ongoing` aux autres ; les nouveaux webtoons sont `ongoing` par défaut. Seul `finished` déclenche le passage automatique en `completed`.
+
+> Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée en usage mono-utilisateur : deux requêtes simultanées pourraient passer la vérification ; seules `title` (unicité exacte parmi les webtoons actifs, index unique partiel depuis l'étape 19) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
+
+---
+
+#### Table `webtoon_titles` (titres alternatifs)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `id` | UUID | PK, NOT NULL | Identifiant unique |
+| `webtoon_id` | UUID | FK → webtoons.id, NOT NULL, ON DELETE CASCADE | Webtoon concerné |
+| `title` | VARCHAR(255) | NOT NULL | Titre alternatif (titre original, traduction) |
+| `language` | ENUM | NOT NULL | `fr` / `en` / `ko` / `ja` / `other` |
+| `normalized_title` | VARCHAR(255) | NOT NULL, INDEX | Forme normalisée du titre, remplie par le modèle |
+| `created_at` | TIMESTAMP | NOT NULL | Date de création |
+| `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+
+> Donnée du catalogue, partagée (aucun `user_id`). Contrainte UNIQUE sur (`webtoon_id`, `normalized_title`). Un titre alternatif ne peut pas avoir la même forme normalisée que le titre principal ou un titre alternatif d'un autre webtoon (422).
 
 ---
 
@@ -442,6 +609,46 @@ Le projet repose sur une séparation claire entre :
 
 ---
 
+#### Table `reading_logs` (historique de lecture)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `id` | UUID | PK, NOT NULL | Identifiant unique |
+| `user_webtoon_id` | UUID | FK → user_webtoons.id, NOT NULL, ON DELETE CASCADE | Entrée de liste concernée |
+| `chapters_before` | INTEGER | NOT NULL | Chapitres lus avant le changement |
+| `chapters_after` | INTEGER | NOT NULL | Chapitres lus après le changement |
+| `created_at` | TIMESTAMPTZ | NOT NULL | Date du changement |
+
+> Une ligne par appel qui change réellement `chapters_read` (hausse ou baisse), écrite dans la même transaction que la mise à jour de l'entrée. Rattachée à `user_webtoons`, jamais à `webtoons` (donnée de suivi personnelle). Index sur (`user_webtoon_id`, `created_at`, `id`) pour l'historique paginé.
+
+---
+
+#### Table `tags` (tags personnels)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `id` | UUID | PK, NOT NULL | Identifiant unique |
+| `user_id` | UUID | FK → users.id, NOT NULL, ON DELETE CASCADE | Propriétaire du tag |
+| `name` | VARCHAR(40) | NOT NULL | Nom du tag (ex : "Relecture") |
+| `color` | ENUM | NOT NULL | `primary` / `blue` / `rose` / `beige` / `accent` (couleurs de la charte) |
+| `created_at` | TIMESTAMP | NOT NULL | Date de création |
+| `updated_at` | TIMESTAMP | NOT NULL | Date de dernière modification |
+
+> Index unique sur (`user_id`, `lower(name)`) : un nom une seule fois par utilisateur, sans tenir compte de la casse ("Relecture" et "relecture" sont le même tag). 50 tags au plus par utilisateur. Donnée de l'utilisateur : aucun lien avec `webtoons`.
+
+---
+
+#### Table `user_webtoon_tags` (jonction tags / liste de lecture)
+
+| Colonne | Type | Contraintes | Description |
+|---|---|---|---|
+| `user_webtoon_id` | UUID | FK → user_webtoons.id, ON DELETE CASCADE | Entrée de la liste de lecture |
+| `tag_id` | UUID | FK → tags.id, ON DELETE CASCADE | Tag attribué |
+
+> Clé primaire composite : (`user_webtoon_id`, `tag_id`), index sur `tag_id`. Supprimer un tag le retire des entrées sans toucher aux entrées ; retirer une entrée de la liste efface ses associations sans toucher aux tags. Le tag et l'entrée appartiennent au même utilisateur (vérifié par l'API).
+
+---
+
 ## 9. Design et charte graphique
 
 ### Identité visuelle
@@ -468,6 +675,9 @@ Tokens définis dans `frontend/app/assets/css/main.css`, issus du UI kit.
 | `--color-text` | `#3D3B2F` | Texte principal |
 | `--color-text-muted` | `#8B8B7A` | Gris chaud (3,26:1 sur le fond : jamais pour du texte) |
 | `--color-bg` | `#FAF8F4` | Fond principal |
+
+`--color-text-muted` n'est jamais utilisé pour du texte, dans aucun des deux thèmes : il est
+réservé aux icônes et pastilles décoratives.
 
 **Nuances et teintes**
 
@@ -496,6 +706,58 @@ Tokens définis dans `frontend/app/assets/css/main.css`, issus du UI kit.
 | `--color-on-accent` | `#3D3B2F` | 5,03:1 sur `--color-accent` | Texte sur fond doré |
 | `--color-focus` | `#8C6E35` | 4,5:1 sur `--color-bg` | Contour de focus (2 px) |
 | `--color-field-border` | `#8B8B7A` | 3,26:1 sur `--color-bg` | Bordure des champs |
+| `--color-on-primary` | `#25231B` | 5,24:1 sur `--color-primary` | Texte du bouton principal (toutes tailles) |
+| `--color-on-beige` | `#3D3B2F` | Texte AA sur `--color-beige` | Texte du bouton secondaire |
+
+**Encres de genre** (texte des tags de genre, posé sur la teinte claire de sa famille, au moins 4,5:1)
+
+| Token | Hex clair |
+|---|---|
+| `--color-primary-ink` | `#4F5E2F` |
+| `--color-blue-ink` | `#3D5970` |
+| `--color-rose-ink` | `#7A4855` |
+| `--color-beige-ink` | `#725F33` |
+
+### Thème sombre (étape 22)
+
+Choix « Clair / Sombre / Système » dans l'en-tête ; **Clair par défaut**. « Système » suit
+`prefers-color-scheme` en direct. Le choix est mémorisé dans le navigateur (`localStorage`, suivi entre onglets) et
+appliqué avant le premier rendu (attribut `data-theme` sur `<html>`, pas de flash). Le thème
+sombre redéfinit les mêmes tokens sous `:root[data-theme='dark']` : fonds bruns chauds (jamais
+de noir pur ni de bleu froid), texte crème, accents éclaircis pour garder le contraste AA. Ces
+couleurs sont réservées au thème sombre. Aucune police ajoutée. Ratios vérifiés par calcul dans
+`frontend/tests/utils/design-tokens.spec.ts`.
+
+| Token | Hex sombre | Rôle / ratio |
+|---|---|---|
+| `--color-bg` | `#1E1B15` | Fond principal (et `theme-color`) |
+| `--color-surface` | `#28241C` | Surface des cartes |
+| `--color-bg-sunken` | `#16140F` | Fond en creux |
+| `--color-line` / `--color-line-soft` | `#3E392E` / `#332F26` | Lignes |
+| `--color-text` | `#F1EAD8` | Crème, 14,3:1 sur le fond |
+| `--color-text-soft` | `#D3CAB3` | 10,5:1 sur le fond |
+| `--color-text-muted` | `#9A927C` | 5,5:1 sur le fond |
+| `--color-primary` | `#A7B783` | Olive éclairci |
+| `--color-blue` | `#A3BFD3` | Bleu poudré éclairci |
+| `--color-rose` | `#D6AAB4` | Rose poudré éclairci |
+| `--color-beige` | `#D8C9A6` | Beige éclairci |
+| `--color-accent` | `#D6B77A` | Fil doré éclairci |
+| `--color-on-accent`, `--color-on-primary`, `--color-on-beige` | `#1E1B15` | Encre brune sur teinte pleine (8,9:1, 8,0:1, 10,5:1) |
+| `--color-focus` | `#E0C48A` | 10,2:1 sur le fond |
+| `--color-field-border` | `#8F876F` | 4,8:1 sur le fond, 4,3:1 sur la surface |
+
+| Famille | Nuance marquée (plus claire en sombre) | Teinte sourde (surfaces, tags) | Encre de genre |
+|---|---|---|---|
+| Primary | `#C2D0A0` | `#353B27` | `#C8D5A6` |
+| Blue | `#BDD2E1` | `#28333D` | `#BCD2E2` |
+| Rose | `#E4C0C8` | `#3D2B30` | `#E8C4CC` |
+| Beige | `#E6DBBF` | `#383224` | `#E2D2AC` |
+| Accent | `#E3C895` | `#3D3322` | - |
+
+Autres tokens par thème : voile des modales (`--color-overlay`), ombres (`--shadow-*`, plus
+denses en sombre), arrêts des couvertures générées (`--cover-*`, assombris d'environ 25 % en
+sombre, pile de livres crème) et plaque crème sous le logo illustré de l'accueil
+(`--color-logo-plate`, transparente en clair).
 
 ### Couleurs de statut
 
@@ -511,7 +773,7 @@ Pastille décorative, le libellé reste en `--color-text`.
 
 ### Couleurs de genre
 
-Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à plus de 4,5:1. Les 14 genres du référentiel y sont rattachés ; tout genre inconnu prend le ton neutre.
+Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à plus de 4,5:1 dans les deux thèmes (teinte `--color-*-tint` et encre `--color-*-ink`). Les 14 genres du référentiel y sont rattachés ; tout genre inconnu prend le ton neutre.
 
 | Ton | Genres |
 |---|---|
@@ -523,7 +785,7 @@ Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à 
 
 ### Couvertures générées
 
-Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dégradés sont construits sur les teintes de la charte (sauge, bleu, rose, beige, quatre mélanges et un dégradé nuit dorée). Le choix est déterministe : un hash de l'identifiant du webtoon donne toujours le même dégradé. `cover_url` n'accepte que des URL externes.
+Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dégradés sont construits sur les teintes de la charte (sauge, bleu, rose, beige, quatre mélanges et un dégradé nuit dorée). Le choix est déterministe : un hash de l'identifiant du webtoon donne toujours le même dégradé. Les arrêts sont des tokens `--cover-*`, assombris en thème sombre. `cover_url` contient une URL `https` externe ou le chemin d'une couverture envoyée (étape 21), affichés de la même façon.
 
 ### Typographie
 
@@ -553,39 +815,163 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/` | Accueil / Dashboard | Vue d'ensemble : statistiques rapides, derniers webtoons ajoutés, en cours de lecture |
 | `/catalogue` | Catalogue global | Liste de tous les webtoons du catalogue avec recherche et filtres |
 | `/catalogue/ajouter` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
-| `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste" |
-| `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant |
-| `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression et filtres |
+| `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : infos, genres, bouton "Ajouter à ma liste", historique de lecture si le titre est dans la liste |
+| `/catalogue/:id/modifier` | Modifier un webtoon | Formulaire de modification d'un webtoon existant. Administrateur seulement (étape 25), sinon retour à la fiche |
+| `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag). Onglet de statut lu et écrit dans `?statut=` (`reading`, `completed`, `on_hold`, `plan_to_read`, `dropped` ; absent ou inconnu = « Tous »), cible du raccourci « Reprendre ma lecture » |
+| `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue). Administrateur seulement (étape 25), sinon retour au catalogue |
+| `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
+| `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
+| `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
+| `/inscription` | Inscription | Lit `?token=` (invitation). Publique |
+| `/reinitialisation` | Nouveau mot de passe | Lit `?token=` (lien de réinitialisation). Publique |
+
+Toute autre page exige une session (middleware de route global) : sans session, redirection vers `/connexion?redirect=<page demandée>`. L'état du compte est résolu au rendu serveur par `GET /api/auth/me`, sans flash. Seule une `401` vaut « pas de session » ; si le serveur ne répond pas (502, 504, réseau), une alerte le dit sans rediriger. Une `401` reçue sur un autre appel `/api` ramène à la connexion.
+
+Fichiers de l'application installable (étape 23, servis depuis `frontend/public/`, hors routes Nuxt) :
+`/manifest.webmanifest` (`start_url` `/liste`), `/sw.js` (service worker, portée `/`),
+`/offline.html` (page hors ligne), `/icons/icon-192.png`, `/icons/icon-512.png`,
+`/icons/icon-maskable-512.png` et `/apple-touch-icon.png`. Aucun endpoint API ajouté.
 
 ### Endpoints API (AdonisJS)
+
+#### Authentification (étape 24)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/auth/register` | Inscription sur invitation (`token`, `username`, `email`, `password`), `201` avec le compte, session ouverte. Publique |
+| `POST` | `/api/auth/login` | Connexion (`identifier` : pseudo ou e-mail, `password`), `200` avec le compte, session ouverte. Publique |
+| `POST` | `/api/auth/logout` | Déconnexion, `204` (ligne de session supprimée) |
+| `GET` | `/api/auth/me` | Compte de la session, `200` `{ id, username, email, role }` |
+| `POST` | `/api/auth/reset-password` | Nouveau mot de passe (`token`, `password`), `204`. Publique |
+
+Règles de contrat de l'authentification :
+
+- Toute autre route `/api/**`, catalogue et couvertures compris, renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
+- Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
+- Jeton d'invitation ou de réinitialisation inconnu, expiré ou déjà utilisé : `422` sur le champ `token`, même message pour les trois cas. Une invitation réservée à une adresse refuse toute autre adresse avec la même `422`.
+- Validation (`422` au format VineJS) : pseudo 3 à 30 caractères (`[A-Za-z0-9._-]`), mot de passe 12 à 128 caractères. Le jeton est vérifié ensuite, avant tout hachage du mot de passe. Pseudo et e-mail uniques sans tenir compte de la casse : vérifiés par les index **après** une invitation valide (violation traduite en `422` sur le champ), pour qu'un tiers sans invitation ne puisse pas savoir si un pseudo existe. Une inscription refusée ne consomme pas l'invitation.
+- `POST /api/auth/reset-password` réussi : supprime toutes les sessions du compte.
+- Réponses `/api` relayées par le proxy : `Cache-Control: no-store` quand le backend n'en fournit pas (couvertures exceptées).
+- Réponses de compte : `{ id, username, email, role }` (`role` : `user` ou `admin`, étape 25), jamais le hash.
+- Connexion et inscription régénèrent l'identifiant de session (pas de fixation de session).
+- Pas d'envoi d'e-mail en 1.0.0 : invitations et liens de réinitialisation sont créés en ligne de commande par l'administrateur (`node ace user:invite`, `node ace user:reset-password`).
 
 #### Webtoons
 
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/webtoons` | Liste tous les webtoons du catalogue |
+| `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |
-| `PUT` | `/api/webtoons/:id` | Modifier un webtoon |
-| `DELETE` | `/api/webtoons/:id` | Supprimer un webtoon |
+| `PUT` | `/api/webtoons/:id` | Modifier un webtoon. Admin |
+| `DELETE` | `/api/webtoons/:id` | Mettre un webtoon en corbeille (suppression douce, `204`). Admin |
+| `POST` | `/api/webtoons/:id/restore` | Restaurer un webtoon de la corbeille (`200`). Admin |
+
+Règles de contrat des droits (étape 25) :
+
+- Tout compte connecté : `GET` du catalogue, `check-duplicate`, genres, `POST /api/webtoons` (le compte est enregistré dans `created_by`, jamais renvoyé).
+- Réservé à l'admin : `PUT` et `DELETE /api/webtoons/:id` (titres alternatifs compris), `POST .../restore`, `DELETE .../cover`, `GET /api/trash`, `DELETE /api/trash/:id`. Un autre compte reçoit `403` `{ "message": "Forbidden" }` avant toute lecture de la fiche (un id inconnu répond donc aussi `403`) ; sans session, `401` comme partout.
+- `POST /api/webtoons/:id/cover` : admin, ou créateur de la fiche dans les 15 minutes qui suivent sa création ; sinon `403`. Webtoon inconnu ou en corbeille : `404`, vérifié avant le droit.
+- Données d'utilisateur (liste, historique, tags, export, import, statistiques) : toujours celles du compte connecté ; l'id d'une donnée d'un autre compte répond `404`, comme un id inconnu, jamais `403`. L'admin n'a aucun accès aux listes des autres.
+
+Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
+
+- `GET /api/webtoons` et `GET /api/webtoons/:id` renvoient `alternativeTitles: [{ id, webtoonId, title, language, createdAt, updatedAt }]`, triés par titre. `normalizedTitle` n'est jamais exposé.
+- `POST` et `PUT` acceptent `alternativeTitles: [{ title, language }]` (20 au plus, `language` parmi `fr`, `en`, `ko`, `ja`, `other`), écrits dans la même transaction que le webtoon. `PUT` : absent = inchangé, présent (même vide) = remplacement complet.
+- Doublons au sein d'un même webtoon (titre alternatif égal au titre principal ou à un autre titre alternatif, une fois normalisé) : ignorés sans erreur, la première occurrence est gardée.
+- `422` si le titre principal (`title`) ou un titre alternatif (`alternativeTitles.<index>.title`) a la même forme normalisée qu'un titre principal ou alternatif d'un autre webtoon. En `PUT`, le titre principal n'est comparé que si sa forme normalisée change.
+- `title` : 255 caractères au plus (`422` au-delà), comme les titres alternatifs.
+- Violation d'unicité levée par PostgreSQL (code `23505`, requêtes concurrentes qui passent toutes deux le validator) : traduite en `422` au même format que les erreurs VineJS (`rule: database.unique`, champ `title` ou `alternativeTitles`), jamais en `500`.
+- Rythme de parution : `GET` renvoie `publicationStatus`, `releaseDay` et `releaseFrequency`. `POST` et `PUT` les acceptent, tous optionnels (`POST` : `ongoing`, `null`, `null` par défaut ; `PUT` : absent = inchangé). `releaseDay` (entier de 0 = lundi à 6 = dimanche) et `releaseFrequency` acceptent `null` pour effacer ; `publicationStatus: null` est traité comme absent. `422` pour une valeur hors liste, un jour hors 0 à 6 ou décimal.
+- `check-duplicate` : égal = mêmes formes normalisées ; proche = l'une contient l'autre, la plus courte faisant au moins 4 caractères. Réponse : `[{ id, title, matchedTitle }]` (`matchedTitle` : titre principal ou alternatif qui correspond), égalités d'abord puis par titre. `422` si `title` est absent ou si `excludeId` n'est pas un UUID.
+
+#### Couvertures (étape 21)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `POST` | `/api/webtoons/:id/cover` | Envoyer une couverture (multipart, champ `cover`), `200` avec le webtoon |
+| `DELETE` | `/api/webtoons/:id/cover` | Retirer la couverture (`cover_url` à NULL, fichier local supprimé), `204`. Admin |
+| `GET` | `/api/covers/:file` | Contenu d'une couverture envoyée (`image/webp`) |
+
+Règles de contrat des couvertures :
+
+- `POST .../cover` : `404` si le webtoon est inconnu ou en corbeille ; `403` si le compte n'est ni admin ni créateur de la fiche depuis moins de 15 minutes (étape 25) ; `413` au-delà de 4 Mo (sous le plafond de 4,5 Mo que Vercel impose au corps des requêtes) ; `422` si le champ `cover` manque, si le contenu n'est pas une image JPEG, PNG, WebP, GIF ou AVIF (contrôle par le contenu, extension et `Content-Type` ignorés) ou s'il dépasse 16 mégapixels (SVG et document balisé refusés dès les premiers octets). Une seule conversion à la fois (file d'attente en mémoire, 256 Mo de RAM). Conversion en WebP (600 px de large au plus, 1 200 px de haut, sans agrandissement, orientation EXIF appliquée puis métadonnées retirées, qualité réduite par paliers pour viser 100 Ko), nom `<uuid>.webp`, écriture atomique dans `COVERS_DIR`. `cover_url` devient `/api/covers/<uuid>.webp` ; l'ancien fichier local est supprimé après la validation en base ; si la mise à jour en base échoue, le nouveau fichier est supprimé.
+- `DELETE .../cover` : idempotent (`204` même sans couverture) ; `404` si le webtoon est inconnu ou en corbeille.
+- `GET /api/covers/:file` : nom contraint à `<uuid>.webp` (sinon `404`, aucune traversée de chemin), `404` si le fichier n'existe pas. En-têtes `Content-Type: image/webp`, `Cache-Control: public, max-age=31536000, immutable` (réécrit en `private` par le proxy Nitro, derrière la Basic Auth) et `X-Content-Type-Options: nosniff`.
+- `coverUrl` en `POST /api/webtoons` : URL `https` uniquement. En `PUT` : URL `https`, ou le chemin local **actuel** du webtoon (lu sous verrou de ligne dans la transaction) renvoyé tel quel (`422`, règle `localCover`, pour tout autre chemin local). Remplacer une couverture locale par une URL externe supprime le fichier.
+- Mise en corbeille : le fichier est gardé (restauration). Suppression définitive (`DELETE /api/trash/:id` ou purge après 30 jours) : le fichier est supprimé.
+
+#### Corbeille
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/trash` | Webtoons en corbeille, les plus récemment supprimés d'abord. Admin |
+| `DELETE` | `/api/trash/:id` | Supprimer définitivement un webtoon en corbeille (cascade réelle, `204`). Admin |
+
+Règles de contrat de la corbeille (étape 19) :
+
+- `DELETE /api/webtoons/:id` remplit `deleted_at` (`204`) sans rien supprimer ; `updated_at` reste inchangé. Les entrées de liste, l'historique, les tags d'entrée et les titres alternatifs restent en base. Un webtoon déjà en corbeille répond `404`.
+- Un webtoon en corbeille est invisible partout : absent de `GET /api/webtoons`, `GET /api/webtoons/:id`, `PUT` et `DELETE /api/webtoons/:id` en `404`, absent de `check-duplicate`. Ses entrées sont absentes de `GET /api/user/list` et `to-read-this-week`, et `PUT`, `PATCH .../progress`, `GET .../history` et `DELETE /api/user/list/:id` répondent `404`. `POST /api/user/list` sur un webtoon en corbeille répond `404`. `GET /api/stats`, `GET /api/stats/activity` et le nombre d'entrées des tags les ignorent, journal de lecture compris.
+- `GET /api/trash` : chaque élément porte les champs du webtoon (genres compris), `deletedAt` et `purgeAt` (`deletedAt` + 30 jours). La purge des éléments expirés est faite avant la lecture.
+- `POST /api/webtoons/:id/restore` : `200` avec le webtoon (genres et titres alternatifs), `deleted_at` remis à NULL ; tout revient à l'identique. `404` si le webtoon n'est pas en corbeille. `409` avec `{ errors: [{ message }] }` si un de ses titres (principal ou alternatif, forme normalisée) est utilisé par un webtoon actif, ou si l'index unique partiel est violé par une création concurrente.
+- `DELETE /api/trash/:id` : `404` pour un webtoon actif ou inconnu. Restauration et suppression définitive simultanées s'exécutent l'une après l'autre (verrou de ligne), la seconde répond `404`.
+- Purge automatique : suppression définitive des webtoons en corbeille depuis 30 jours ou plus, au démarrage du backend (sans bloquer le démarrage, échec journalisé) et à chaque `GET /api/trash`.
 
 #### Liste de lecture
 
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/user/list` | Récupère la liste de lecture de l'utilisateur |
+| `GET` | `/api/user/list/to-read-this-week` | Entrées avec un nouveau chapitre probable (`newChapterLikely`), triées par jour de parution (lundi d'abord) puis par titre |
 | `POST` | `/api/user/list` | Ajouter un webtoon à la liste |
-| `PUT` | `/api/user/list/:id` | Modifier une entrée (statut, chapitres, note, commentaire, dates) |
+| `PUT` | `/api/user/list/:id` | Modifier une entrée (statut, chapitres, note, commentaire, dates, tags) |
 | `PATCH` | `/api/user/list/:id/progress` | Mise à jour rapide de la progression (+1 chapitre) |
 | `DELETE` | `/api/user/list/:id` | Retirer un webtoon de la liste |
+| `GET` | `/api/user/list/:id/history` | Historique de progression d'une entrée, paginé (`page`, `limit` de 1 à 50, 10 par défaut), du plus récent au plus ancien |
 
 Règles de contrat de la liste de lecture :
 
 - `PUT` : un champ absent n'est pas modifié. `rating`, `comment`, `startedAt` et `finishedAt` acceptent `null` pour effacer la valeur.
 - `rating` (`POST` et `PUT`) : entre 0 et 10, par pas de 0,5.
-- `chaptersRead` (`POST`, `PUT` et `PATCH .../progress`) : entier positif ou nul, jamais supérieur à `chapters_total` quand il est défini.
-- `finished_at` est renseigné automatiquement au passage au statut `completed` (y compris par atteinte de `chapters_total`), s'il n'est pas déjà fourni.
+- `chaptersRead` (`POST`, `PUT` et `PATCH .../progress`) : entier positif ou nul. Pour un webtoon `finished`, jamais supérieur à `chapters_total` quand il est défini (`422`, code `E_CHAPTERS_EXCEED_TOTAL`). Pour un webtoon `ongoing`, `hiatus` ou `cancelled`, `chapters_total` est informatif (chapitres parus connus) et peut être dépassé. La progression ne modifie jamais `chapters_total`. La borne n'est vérifiée que si `chaptersRead` change : une entrée déjà au-delà du total (série passée à `finished` après coup) reste modifiable (note, commentaire, dates).
+- `PATCH .../progress` accepte soit `{ "increment": true }` (bouton `+1 chapitre` : le serveur ajoute 1 à la valeur en base, même si l'écran n'est pas à jour), soit `{ "chaptersRead": N }` (valeur exacte). Si `increment` est présent, `chaptersRead` est ignoré.
+- Passage automatique en `completed` : quand `chaptersRead` atteint `chapters_total` et que le webtoon est `finished` uniquement. Une série `ongoing`, `hiatus` ou `cancelled` garde le statut envoyé ou existant. La règle n'est évaluée que quand `chaptersRead` change : un webtoon qui passe ensuite à `finished` ne termine pas rétroactivement les lecteurs déjà à jour.
+- `finished_at` est renseigné automatiquement au passage au statut `completed` (y compris par atteinte de `chapters_total` d'une série terminée), s'il n'est pas déjà fourni.
+- `newChapterLikely` (booléen, sur chaque entrée de `GET /api/user/list`, `to-read-this-week` et des réponses `POST`, `PUT` et `PATCH .../progress`) : vrai si l'entrée est `reading`, le webtoon `ongoing`, le lecteur à jour (`chapters_total` connu et atteint), le jour et la fréquence de parution connus, et qu'une parution est attendue strictement après le jour de la dernière progression (dernier `reading_logs` de l'entrée, sinon `updated_at` de l'entrée), aujourd'hui compris, en jours civils `Europe/Paris`. `weekly` : un jour de parution passé ; `biweekly` : au moins 14 jours écoulés ; `monthly` : premier jour de parution du mois passé ; `irregular` : jamais. Un `+1` (la dernière progression devient aujourd'hui) fait disparaître le signal.
+- Tags : chaque entrée de `GET /api/user/list`, `to-read-this-week` et des réponses `POST`, `PUT` et `PATCH .../progress` porte `tags: [{ id, userId, name, color, createdAt, updatedAt }]`, triés par nom sans casse (`[]` si aucun). `POST` et `PUT` acceptent `tagIds` (tableau d'UUID distincts, 50 au plus) : remplacement complet des tags de l'entrée ; en `PUT`, absent = inchangé, `[]` = aucun tag. `422` (champ `tagIds`, code `E_INVALID_TAG_IDS`) si un id n'est pas un tag de l'utilisateur ; rien n'est alors modifié.
+- Historique (`reading_logs`) : chaque appel `POST`, `PUT` ou `PATCH .../progress` qui change réellement `chaptersRead` écrit une ligne `chaptersBefore -> chaptersAfter` dans la même transaction (une ligne par appel, baisses comprises ; `POST` à 0 chapitre n'écrit rien). Pas d'historique rétroactif. Les lignes sont supprimées avec l'entrée. Réponse de `GET .../history` : `{ meta, data }` (paginator Lucid, clés en camelCase).
+
+#### Tags personnels
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/user/tags` | Tags de l'utilisateur, triés par nom sans casse, avec `entriesCount` (nombre d'entrées qui les portent) |
+| `POST` | `/api/user/tags` | Créer un tag (`name`, `color`) |
+| `PUT` | `/api/user/tags/:id` | Renommer un tag et/ou changer sa couleur (champ absent = inchangé) |
+| `DELETE` | `/api/user/tags/:id` | Supprimer un tag (retiré des entrées, entrées intactes) |
+
+- `name` : 1 à 40 caractères après suppression des espaces de début et de fin, unique par utilisateur sans tenir compte de la casse (`422`, `rule: database.unique`, y compris en cas de requêtes concurrentes). Renommer un tag en changeant seulement sa casse est permis.
+- `color` : `primary`, `blue`, `rose`, `beige` ou `accent` (couleurs de la charte), jamais d'hexadécimal (`422`).
+- 50 tags au plus par utilisateur : `422` (code `E_TAG_LIMIT_REACHED`) au-delà ; le comptage est sérialisé par utilisateur.
+- Un tag d'un autre utilisateur répond `404` en `PUT` et `DELETE` et n'apparaît jamais dans `GET`.
+- Réponses `POST` (`201`) et `PUT` (`200`) : le tag avec `entriesCount`. `DELETE` : `204`.
+
+#### Données (import / export)
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/user/export` | Télécharger la liste de lecture (`format=json` par défaut, ou `csv`) |
+| `POST` | `/api/user/import` | Importer un export JSON (`mode=preview` par défaut, ou `apply`) |
+
+Règles de contrat (étape 20, format détaillé dans `docs/FORMAT_EXPORT.md`) :
+
+- `GET /api/user/export` : pièce jointe (`Content-Disposition: attachment`, fichier `le-fil-des-chapitres-AAAA-MM-JJ.json` ou `.csv`, date de Paris). Entrées visibles de l'utilisateur seulement (pas la corbeille). JSON versionné `{ version: 1, exportedAt, entries, tags }` : fiche du webtoon (genres par slug, titres alternatifs, rythme de parution), progression, noms des tags et historique de chaque entrée. CSV : une ligne par entrée, UTF-8 avec BOM, séparateur `;`, formules neutralisées ; non réimportable. `422` pour un autre `format`.
+- `POST /api/user/import` : JSON uniquement, corps de 2 Mo au plus (`413`), 2 000 entrées au plus, validation stricte (`422` au format VineJS, dates futures comprises : `startedAt` / `finishedAt` après aujourd'hui à Paris, historique à plus de 5 minutes dans le futur). `preview` n'écrit rien et renvoie `{ mode, applied, summary, toCreate, toUpdate, unchanged, conflicts, errors, tagsToCreate }` (`200`, erreurs comprises). `apply` refait l'analyse puis applique dans une seule transaction : `200` (`applied: true`), `422` avec le même rapport si une entrée est en erreur (rien n'est écrit), `409` si les données ont changé pendant l'import.
+- Correspondance par titre normalisé (principal ou alternatif) parmi les webtoons actifs ; à défaut, un webtoon en corbeille est restauré (à l'application seulement ; son entrée existante compte alors comme une mise à jour, jamais comme inchangée), sinon le webtoon est créé (genres inconnus ignorés et signalés, `created_by` = le compte qui importe). Un webtoon existant n'est jamais modifié. Restaurer est réservé à l'admin (étape 25) : pour un autre compte, l'entrée est une erreur du rapport (« seul l'administrateur peut le restaurer »), donc `apply` répond `422` sans rien écrire ; le webtoon n'est ni restauré ni recréé (un doublon de la fiche en corbeille empêcherait ensuite sa restauration).
+- Titre déjà dans la liste : la progression la plus avancée (`chaptersRead` le plus grand) est gardée avec son statut, sa note, son commentaire et ses dates ; à égalité, l'existant. Tags ajoutés (union). Borne des séries `finished` : erreur sur l'entrée. Passage en `completed` si l'import change `chaptersRead` d'une entrée existante.
+- Historique : lignes du fichier réinsérées pour les entrées créées ; une ligne ajoutée si l'import change la progression d'une entrée existante. Tags recréés par nom sans casse, couleur hors charte remplacée par `primary`, limite de 50 (erreur globale). Un second import du même fichier ne change rien.
 
 #### Genres
 
@@ -598,6 +984,9 @@ Règles de contrat de la liste de lecture :
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/stats` | Retourne les statistiques de lecture de l'utilisateur |
+| `GET` | `/api/stats/activity` | Activité de lecture par jour (`from`, `to` au format `YYYY-MM-DD`, facultatifs ; par défaut les 365 derniers jours ; 366 jours au plus), séries et chapitres du mois |
+
+- Activité : calculée en SQL sur `reading_logs`, jours civils du fuseau `Europe/Paris` (fixé côté backend). Chapitres d'un jour = somme des hausses du jour ; les baisses (corrections) ne comptent pas et ne sont pas soustraites. Réponse : `{ from, to, timezone, days: [{ date, chapters }], totalChapters, currentStreak, longestStreak, chaptersThisMonth }`, `days` limité aux jours non nuls, triés. `currentStreak` : série de jours consécutifs qui se termine aujourd'hui ou hier ; `currentStreak` et `longestStreak` portent sur tout l'historique, indépendamment de la plage ; `chaptersThisMonth` porte sur le mois civil en cours. `422` si une date est invalide, si `from` est après `to` ou si la plage dépasse 366 jours.
 
 #### Santé
 
@@ -607,7 +996,7 @@ Règles de contrat de la liste de lecture :
 
 #### Protection en production
 
-En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (valeur de `API_KEY` du backend), sinon `401`. Le proxy Nitro du frontend l'ajoute ; le navigateur ne la voit jamais. Hors production, si `API_KEY` est absente, la vérification est désactivée.
+En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (valeur de `API_KEY` du backend), sinon `401`. Le proxy Nitro du frontend l'ajoute ; le navigateur ne la voit jamais. Hors production, si `API_KEY` est absente, la vérification est désactivée. Cette clé s'ajoute à la session utilisateur (étape 24), elle ne la remplace pas.
 
 ---
 
@@ -628,10 +1017,13 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 ### Sécurité
 
 - Aucun secret en dur dans le code ou le dépôt : variables d'environnement uniquement
-- Les mots de passe sont **hashés avec bcrypt** (jamais stockés en clair)
+- Les mots de passe sont **hachés avec scrypt** (hasher configuré d'AdonisJS, jamais stockés en clair) ; les jetons d'invitation et de réinitialisation ne sont stockés que sous forme de hash SHA-256
+- Authentification par session (cookie `HttpOnly`, `SameSite=Lax`, `Secure` en production, store en base) ; message d'échec de connexion unique et temps de réponse comparable que le compte existe ou non
+- Isolation et autorisation côté backend (étape 25) : données de lecture filtrées par le compte connecté (`404` pour celles d'autrui), écritures réservées du catalogue en `403` pour un compte non admin ; masquer les boutons n'est qu'un confort
 - Les variables sensibles sont stockées dans un fichier **`.env`** non versionné, présent dans le `.gitignore`
 - Trois comptes PostgreSQL distincts : `_owner` (migrations, GRANT, bootstrap ; mot de passe uniquement dans l'environnement GitHub `production`), `_app` (DML seul, utilisé par le backend), `_ro` (lecture seule, consultation et sauvegardes)
 - Instance publique protégée : proxy Nitro, HTTP Basic Auth sur le frontend, en-tête `X-Api-Key` exigé par le backend en production (voir section 7)
+- Envoi de couvertures : seule route multipart, 4 Mo au plus, type contrôlé sur le contenu, limite de pixels, conversion systématique en WebP sous un nom généré, fichiers servis uniquement par un nom `<uuid>.webp`
 - En-têtes de sécurité HTTP et CORS en liste blanche
 - `npm audit` et gitleaks bloquants en CI, dependabot activé
 - Les entrées utilisateur sont **validées et assainies** côté serveur avant traitement
@@ -649,7 +1041,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - Les migrations de base de données doivent s'exécuter **automatiquement** au démarrage
 - L'environnement de développement et de production sont séparés via des fichiers `.env` distincts
 - En production, le backend est déployé par un workflow GitHub (`deploy-backend.yml`, SSH/rsync, releases et lien `current`) et le frontend par l'intégration Git de Vercel
-- Les seeders de bootstrap (utilisateur unique, 14 genres) s'exécutent à chaque déploiement
+- Les seeders de bootstrap (utilisateur unique, créé `admin`, 14 genres) s'exécutent à chaque déploiement
 
 ---
 
@@ -693,8 +1085,8 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 > Détail étape par étape dans `roadmap.md` (étapes 24 à 28). L'hébergement reste sur
 > alwaysdata (backend, base) et Vercel (frontend) ; le passage sur VPS est repoussé après la 1.0.0.
 
-- [ ] Système d'authentification complet (inscription, connexion ; session par cookie ou jeton, à trancher)
-- [ ] Isolation des listes de lecture par utilisateur
+- [x] Système d'authentification complet (inscription sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
+- [x] Isolation des listes de lecture par utilisateur ; rôles `user` et `admin` sur le catalogue partagé
 - [ ] Page de profil utilisateur et gestion du compte (export, suppression)
 - [ ] Gestion des sessions et sécurité renforcée
 - [ ] Mise en production multi-utilisateurs sur alwaysdata et Vercel

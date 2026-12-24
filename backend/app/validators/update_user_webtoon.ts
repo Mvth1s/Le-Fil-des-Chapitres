@@ -1,6 +1,7 @@
 import vine from '@vinejs/vine'
 import { USER_WEBTOON_STATUSES } from '#models/user_webtoon'
 import { ratingSchema } from '#validators/rating_rule'
+import { tagIdsSchema } from '#validators/tag_ids_rule'
 
 /**
  * webtoonId n'est volontairement pas modifiable : pour suivre un autre
@@ -18,5 +19,6 @@ export const updateUserWebtoonValidator = vine.compile(
     comment: vine.string().trim().nullable().optional(),
     startedAt: vine.date().nullable().optional(),
     finishedAt: vine.date().nullable().optional(),
+    tagIds: tagIdsSchema(),
   })
 )

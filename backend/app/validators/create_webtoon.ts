@@ -1,9 +1,15 @@
 import vine from '@vinejs/vine'
+import { IMPORT_MAX_CHAPTERS } from '#validators/import_data'
 import { HTTP_URL, HTTPS_URL } from '#validators/url_options'
+import { releaseScheduleRules } from '#validators/release_schedule_rules'
+import { alternativeTitlesRule, isNormalizedTitleTaken } from '#validators/webtoon_title_rules'
 
 /**
  * Regle metier CAHIER_DES_CHARGES.md US-01 : titre et auteur obligatoires,
  * titre unique dans le catalogue. Le reste est optionnel a la creation.
+ * Anti-doublon (roadmap etape 16) : le titre est aussi refuse s'il
+ * correspond, sans casse, accents ni ponctuation, au titre principal ou a
+ * un titre alternatif d'un webtoon existant.
  * genreIds reference des genres deja existants (pas de creation de genre
  * a la volee ici).
  *
@@ -18,15 +24,20 @@ export const createWebtoonValidator = vine.compile(
       .string()
       .trim()
       .minLength(1)
+      .maxLength(255)
       .unique(async (db, value) => {
-        const row = await db.from('webtoons').where('title', value).first()
-        return !row
+        // Les webtoons en corbeille sont ignores (index unique partiel,
+        // roadmap etape 19).
+        const row = await db.from('webtoons').where('title', value).whereNull('deleted_at').first()
+        return !row && !(await isNormalizedTitleTaken(db, value))
       }),
-    author: vine.string().trim().minLength(1),
+    author: vine.string().trim().minLength(1).maxLength(255),
     description: vine.string().trim().optional(),
-    coverUrl: vine.string().trim().url(HTTPS_URL).optional(),
-    chaptersTotal: vine.number().positive().optional(),
-    link: vine.string().trim().url(HTTP_URL).optional(),
+    coverUrl: vine.string().trim().maxLength(500).url(HTTPS_URL).optional(),
+    chaptersTotal: vine.number().positive().withoutDecimals().max(IMPORT_MAX_CHAPTERS).optional(),
+    link: vine.string().trim().maxLength(500).url(HTTP_URL).optional(),
     genreIds: vine.array(vine.string().uuid()).optional(),
+    alternativeTitles: alternativeTitlesRule,
+    ...releaseScheduleRules,
   })
 )

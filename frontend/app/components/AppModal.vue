@@ -115,8 +115,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: var(--spacing-md);
-  /* Voile semi-transparent derive de la couleur de texte de la charte. */
-  background-color: color-mix(in srgb, var(--color-text) 50%, transparent);
+  /* Voile semi-transparent (token : encre a 50 % en clair, brun profond a
+     70 % en sombre, ou l'encre est devenue creme). */
+  background-color: var(--color-overlay);
 }
 
 .app-modal {

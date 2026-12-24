@@ -82,6 +82,8 @@ docker compose up
 
 Les migrations (compte `lfdc_owner`), puis les seeders et le serveur (compte `lfdc_app`), s'exécutent automatiquement. L'application est disponible sur [http://localhost:3000](http://localhost:3000).
 
+**Connexion (étape 24).** Toute page demande une session. Au premier lancement, le seeder crée le compte de développement `mvth1s` et affiche **une fois** son mot de passe aléatoire dans les logs du backend (`docker compose logs backend`, ligne « Compte de dev cree »). Pour le (re)définir, ou pour un compte créé avant l'étape 24 : `docker compose exec backend node ace user:reset-password mvth1s`, puis ouvrir `http://localhost:3000` suivi du chemin affiché. Pour inviter un autre compte : `docker compose exec backend node ace user:invite`. Rôles (étape 25) : `mvth1s` est `admin` (seul à modifier ou supprimer des fiches et à gérer la corbeille), tout compte invité est `user` ; changer un rôle : `docker compose exec backend node ace user:role <pseudo> <admin|user>`.
+
 > Si vous aviez un volume local créé avant ce changement des comptes PostgreSQL : `docker compose down -v` (base locale uniquement), puis relancez.
 >
 > **Attention :** `docker compose down -v` efface définitivement toutes les données de la base locale (volume `postgres_data`). À n'utiliser que si vous acceptez de les perdre.
@@ -163,6 +165,14 @@ Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule foi
 |---|---|---|
 | `E2E_BASE_URL` | URL du frontend | `http://localhost:3000` |
 | `E2E_BASIC_AUTH_USER`, `E2E_BASIC_AUTH_PASSWORD` | Identifiants si la Basic Auth est active | aucun |
+| `E2E_INVITE_COMMAND` | Commande qui crée l'invitation du compte E2E (projet `setup`) | `node ace user:invite --json` dans `../backend`, avec les variables du backend dans l'environnement ; avec Docker : `docker compose exec -T backend node ace user:invite --json` |
+| `E2E_ACE_COMMAND` | Début de commande pour les autres appels `node ace` des E2E (rôle admin du compte principal, étape 25) | `node ace` dans `../backend` ; avec Docker : `docker compose exec -T backend node ace` |
+
+Authentification : le projet Playwright `setup` (`e2e/auth.setup.ts`) crée à chaque exécution
+un compte neuf par invitation et la page `/inscription`, puis enregistre sa session
+(`e2e/.auth/user.json`, ignoré par git) réutilisée par tous les tests. Ce compte est promu
+admin par `node ace user:role` (étape 25) ; le test d'isolation crée en plus un second compte,
+non admin.
 
 Ne jamais pointer `E2E_BASE_URL` vers la production. En CI, le job `e2e` monte la stack
 complète en conditions de production (build Nuxt, Basic Auth, `X-Api-Key`).
@@ -210,6 +220,7 @@ le-fil-des-chapitres/
 - [Cahier des charges](CAHIER_DES_CHARGES.md) — Spécifications complètes du projet
 - [Déploiement](docs/DEPLOIEMENT.md) : hébergement alwaysdata et Vercel, pas à pas
 - [Sécurité](docs/SECURITE.md) : socle de sécurité et rotation des secrets
+- [Incident](docs/INCIDENT.md) : que faire si un hébergeur est piraté
 - [API Reference](docs/api.md) *(à venir)* — Documentation des endpoints
 - [Guide de contribution](CONTRIBUTING.md) *(à venir)*
 
@@ -236,7 +247,7 @@ Deux petits points restent ouverts :
 - [ ] Mode sombre / clair
 
 ### Phase 3 — Multi-utilisateurs `v1.0.0`
-- [ ] Authentification complète (JWT)
+- [x] Authentification (session par cookie, inscription sur invitation)
 - [ ] Isolation des données par utilisateur
 - [ ] Déploiement VPS avec reverse proxy
 

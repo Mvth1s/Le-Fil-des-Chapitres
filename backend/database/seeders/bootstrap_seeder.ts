@@ -10,8 +10,9 @@ import { ensureGenres } from '#database/seeders/genre_seeder'
  * (lance en SSH avec le compte _owner comme connexion par defaut).
  *
  * Idempotent :
- * - l'utilisateur unique n'est cree que si la table "users" est vide ;
- *   un utilisateur existant n'est jamais modifie (mot de passe compris) ;
+ * - l'utilisateur unique n'est cree que si la table "users" est vide, avec
+ *   le role admin (roadmap etape 25) ; un utilisateur existant n'est
+ *   jamais modifie (mot de passe et role compris) ;
  * - les 14 genres passent par ensureGenres() (updateOrCreateMany).
  *
  * Limite a la production : ignore par "node ace db:seed" en dev et en
@@ -31,7 +32,10 @@ export default class extends BaseSeeder {
         )
       }
       // Seul le hash est stocke, le mot de passe en clair n'est jamais logue.
-      await User.create({ username, password: await hash.make(password) })
+      // Premier compte d'une installation neuve : admin (roadmap etape 25).
+      // Une base existante n'est jamais modifiee ici : son proprietaire a
+      // ete promu par la migration du role.
+      await User.create({ username, password: await hash.make(password), role: 'admin' })
     }
 
     await ensureGenres()

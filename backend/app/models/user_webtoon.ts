@@ -1,9 +1,21 @@
 import { randomUUID } from 'node:crypto'
 import { DateTime } from 'luxon'
-import { BaseModel, beforeCreate, beforeSave, belongsTo, column } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import {
+  BaseModel,
+  beforeCreate,
+  beforeSave,
+  belongsTo,
+  column,
+  hasMany,
+  manyToMany,
+  scope,
+} from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
+import type { ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
 import User from '#models/user'
 import Webtoon from '#models/webtoon'
+import ReadingLog from '#models/reading_log'
+import Tag from '#models/tag'
 
 export const USER_WEBTOON_STATUSES = [
   'reading',
@@ -71,7 +83,13 @@ export default class UserWebtoon extends BaseModel {
    * Regles metier CLAUDE.md section 5, centralisees ici plutot que dupliquees
    * dans chaque controller qui modifie une entree (store/update/progress) :
    * - le statut passe automatiquement a "completed" quand chapters_read
-   *   atteint chapters_total (si ce dernier est defini) ;
+   *   atteint chapters_total (si ce dernier est defini), uniquement si la
+   *   serie est terminee (publication_status = "finished", roadmap etape
+   *   17) : pour une serie en cours, en pause ou annulee, etre a jour ne
+   *   veut pas dire avoir fini. La regle ne joue que quand chapters_read
+   *   change : un webtoon qui passe ensuite de "ongoing" a "finished" ne
+   *   termine pas retroactivement les lecteurs deja a jour (ils passent
+   *   le statut a la main, ou au prochain changement de chapitres) ;
    * - started_at/finished_at se renseignent automatiquement au passage dans
    *   le statut correspondant, si pas deja fournis explicitement. Seul un
    *   changement de statut dans cette sauvegarde les declenche : une date
@@ -84,6 +102,7 @@ export default class UserWebtoon extends BaseModel {
       const webtoon = await Webtoon.find(userWebtoon.webtoonId)
       if (
         webtoon &&
+        webtoon.publicationStatus === 'finished' &&
         webtoon.chaptersTotal !== null &&
         userWebtoon.chaptersRead >= webtoon.chaptersTotal
       ) {
@@ -104,4 +123,29 @@ export default class UserWebtoon extends BaseModel {
 
   @belongsTo(() => Webtoon)
   declare webtoon: BelongsTo<typeof Webtoon>
+
+  // Journal de progression (etape 14), supprime en cascade avec l'entree.
+  @hasMany(() => ReadingLog)
+  declare readingLogs: HasMany<typeof ReadingLog>
+
+  // Tags personnels (etape 18). Associations supprimees en cascade avec
+  // l'entree ou avec le tag.
+  @manyToMany(() => Tag, {
+    pivotTable: 'user_webtoon_tags',
+    pivotForeignKey: 'user_webtoon_id',
+    pivotRelatedForeignKey: 'tag_id',
+  })
+  declare tags: ManyToMany<typeof Tag>
+
+  /**
+   * Corbeille (roadmap etape 19) : entrees dont le webtoon n'est PAS en
+   * corbeille. Une entree d'un webtoon supprime reste en base (restauration
+   * a l'identique) mais doit etre masquee partout : liste, statistiques,
+   * comptage des tags, acces direct par id (404).
+   */
+  static visible = scope((query: ModelQueryBuilderContract<typeof UserWebtoon>) => {
+    query.whereHas('webtoon', (webtoonQuery) => {
+      webtoonQuery.whereNull('webtoons.deleted_at')
+    })
+  })
 }

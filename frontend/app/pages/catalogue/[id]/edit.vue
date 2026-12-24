@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import type { Genre, Webtoon, WebtoonFormPayload } from '~/types/webtoon'
+import type { Genre, Webtoon, WebtoonCoverChange, WebtoonFormPayload } from '~/types/webtoon'
+
+// Reservee a l'administrateur (roadmap etape 25) : middleware/admin.ts.
+definePageMeta({ middleware: 'admin' })
 
 const route = useRoute()
 const router = useRouter()
@@ -18,21 +21,53 @@ const {
 })
 const { data: genres } = await useFetch<Genre[]>(`${apiBase}/genres`, { key: 'genres' })
 
+const { uploadCover, removeCover } = useCoverUpload()
+const toast = useToast()
 const errors = ref<Record<string, string>>({})
 const submitting = ref(false)
+const uploading = ref(false)
+const submitLabel = computed(() =>
+  uploading.value ? 'Envoi de la couverture...' : 'Enregistrer les modifications'
+)
 
-async function handleSubmit(payload: WebtoonFormPayload) {
+// Fiche d'abord, couverture ensuite (roadmap etape 21). Si l'envoi de la
+// couverture echoue, la fiche est deja enregistree : on reste sur la page,
+// l'erreur s'affiche sous le selecteur de fichier pour un nouvel essai.
+async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChange) {
   errors.value = {}
   submitting.value = true
   try {
-    await $fetch(`${apiBase}/webtoons/${webtoonId}`, {
-      method: 'PUT',
-      body: payload,
-    })
+    try {
+      await $fetch(`${apiBase}/webtoons/${webtoonId}`, {
+        method: 'PUT',
+        body: payload,
+      })
+    } catch (error) {
+      // Droits retires entre-temps (roadmap etape 25) : refus explique.
+      if (isForbiddenError(error)) {
+        toast.error(ADMIN_ONLY_MESSAGE)
+        return
+      }
+      errors.value = extractValidationErrors(error)
+      if (Object.keys(errors.value).length === 0) {
+        toast.error("L'enregistrement a échoué. Réessaie dans un instant.")
+      }
+      return
+    }
+    try {
+      if (cover.file) {
+        uploading.value = true
+        await uploadCover(webtoonId, cover.file)
+      } else if (cover.remove) {
+        await removeCover(webtoonId)
+      }
+    } catch (error) {
+      errors.value = { cover: coverUploadErrorMessage(error) }
+      return
+    }
     await router.push(`/catalogue/${webtoonId}`)
-  } catch (error) {
-    errors.value = extractValidationErrors(error)
   } finally {
+    uploading.value = false
     submitting.value = false
   }
 }
@@ -54,7 +89,7 @@ async function handleSubmit(payload: WebtoonFormPayload) {
       <WebtoonForm
         :initial-value="webtoon"
         :genres="genres ?? []"
-        submit-label="Enregistrer les modifications"
+        :submit-label="submitLabel"
         :errors="errors"
         :submitting="submitting"
         @submit="handleSubmit"

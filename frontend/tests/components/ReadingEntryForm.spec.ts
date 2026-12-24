@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ReadingEntryForm from '~/components/ReadingEntryForm.vue'
 import type { UserWebtoon } from '~/types/user-webtoon'
+import type { Webtoon } from '~/types/webtoon'
 
-function makeEntry(overrides: Partial<UserWebtoon> = {}, chaptersTotal: number | null = 50): UserWebtoon {
+// Serie terminee par defaut : chaptersTotal borne la saisie (etape 17).
+function makeEntry(
+  overrides: Partial<UserWebtoon> = {},
+  chaptersTotal: number | null = 50,
+  publicationStatus: Webtoon['publicationStatus'] = 'finished'
+): UserWebtoon {
   return {
     id: 'entry-1',
     userId: 'user-1',
@@ -16,6 +22,8 @@ function makeEntry(overrides: Partial<UserWebtoon> = {}, chaptersTotal: number |
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
+    tags: [],
     webtoon: {
       id: 'webtoon-1',
       title: 'Titre',
@@ -24,6 +32,9 @@ function makeEntry(overrides: Partial<UserWebtoon> = {}, chaptersTotal: number |
       coverUrl: null,
       chaptersTotal,
       link: null,
+      publicationStatus,
+      releaseDay: null,
+      releaseFrequency: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
       genres: [],
@@ -73,6 +84,32 @@ describe('ReadingEntryForm', () => {
     expect(at(wrapper.findAll('input'), CHAPTERS).attributes('aria-invalid')).toBe('true')
   })
 
+  it('entree deja au-dela du total d une serie terminee : valeur inchangee acceptee', async () => {
+    const wrapper = mountForm({}, makeEntry({ chaptersRead: 55 }))
+    const chapters = at(wrapper.findAll('input'), CHAPTERS)
+    expect(chapters.attributes('max')).toBeUndefined()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.emitted('submit')).toMatchObject([[{ chaptersRead: 55 }]])
+
+    // Valeur changee : la borne s'applique de nouveau.
+    await chapters.setValue('56')
+    await wrapper.find('form').trigger('submit')
+    expect(wrapper.text()).toContain('50 chapitres au maximum')
+  })
+
+  it('serie en cours : libelle "parus", depassement accepte', async () => {
+    const wrapper = mountForm({}, makeEntry({}, 50, 'ongoing'))
+    expect(wrapper.text()).toContain('Chapitres lus (50 parus)')
+    const chapters = at(wrapper.findAll('input'), CHAPTERS)
+    expect(chapters.attributes('max')).toBeUndefined()
+    await chapters.setValue('51')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.emitted('submit')).toMatchObject([[{ chaptersRead: 51 }]])
+  })
+
   it('n\'emet pas submit si la note est hors pas de 0,5', async () => {
     const wrapper = mountForm()
     await at(wrapper.findAll('input'), RATING).setValue('7.3')
@@ -99,6 +136,7 @@ describe('ReadingEntryForm', () => {
           comment: 'Top',
           startedAt: null,
           finishedAt: null,
+          tagIds: [],
         },
       ],
     ])
@@ -125,6 +163,7 @@ describe('ReadingEntryForm', () => {
           comment: null,
           startedAt: null,
           finishedAt: null,
+          tagIds: [],
         },
       ],
     ])
@@ -199,5 +238,50 @@ describe('ReadingEntryForm', () => {
     await at(wrapper.findAll('button'), 0).trigger('click')
     expect(wrapper.emitted('cancel')).toHaveLength(1)
     expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('propose les tags en cases a cocher, coche ceux de l entree et emet tagIds', async () => {
+    const tag = (id: string, name: string) => ({
+      id,
+      userId: 'u1',
+      name,
+      color: 'rose' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    const favori = tag('t-1', 'Favori')
+    const relecture = tag('t-2', 'Relecture')
+    const wrapper = mountForm({ tags: [favori, relecture] }, makeEntry({ tags: [relecture] }))
+
+    const fieldset = wrapper.get('fieldset')
+    expect(fieldset.get('legend').text()).toBe('Tags')
+    const boxes = fieldset.findAll('input[type="checkbox"]')
+    expect(boxes.map((box) => box.element.closest('label')?.textContent.trim())).toEqual([
+      'Favori',
+      'Relecture',
+    ])
+    expect(boxes.map((box) => (box.element as HTMLInputElement).checked)).toEqual([false, true])
+
+    await boxes[0]!.setValue(true)
+    await boxes[1]!.setValue(false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    const payload = wrapper.emitted<[{ tagIds: string[] }]>('submit')?.[0]?.[0]
+    expect(payload?.tagIds).toEqual(['t-1'])
+  })
+
+  it('sans tag : message et lien vers la page des tags', () => {
+    const wrapper = mountForm()
+    expect(wrapper.get('fieldset').text()).toContain('Aucun tag pour le moment.')
+    expect(wrapper.find('fieldset a[href="/liste/tags"]').exists()).toBe(true)
+  })
+
+  it('affiche l erreur serveur de tagIds sous le groupe', () => {
+    const wrapper = mountForm({ errors: { tagIds: "Un des tags choisis n'existe pas." } })
+    const fieldset = wrapper.get('fieldset')
+    const describedBy = fieldset.attributes('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(wrapper.get(`[id="${describedBy!}"]`).text()).toBe("Un des tags choisis n'existe pas.")
   })
 })

@@ -20,9 +20,11 @@ const {
   key: `webtoon-${webtoonId}`,
 })
 
+const { isAdmin } = useAuth()
 const deleting = ref(false)
 const confirmOpen = ref(false)
 const toast = useToast()
+const { restore } = useWebtoonRestore()
 
 async function handleDelete() {
   // Garde contre le double clic : le bouton utilise aria-disabled (et non
@@ -30,12 +32,20 @@ async function handleDelete() {
   if (deleting.value) return
   deleting.value = true
   try {
+    // Suppression douce (roadmap etape 19) : le webtoon part en corbeille,
+    // sa progression est conservee. "Annuler" le restaure immediatement.
+    const title = webtoon.value?.title
     await $fetch(`${apiBase}/webtoons/${webtoonId}`, { method: 'DELETE' })
     confirmOpen.value = false
-    toast.success('Webtoon supprime du catalogue.')
+    toast.success('Déplacé dans la corbeille.', {
+      label: 'Annuler',
+      handler: async () => {
+        await restore(webtoonId, title)
+      },
+    })
     await router.push('/catalogue')
-  } catch {
-    toast.error('La suppression a echoue. Reessaie dans un instant.')
+  } catch (error) {
+    toast.error(adminActionErrorMessage(error, 'La suppression a échoué. Réessaie dans un instant.'))
   } finally {
     deleting.value = false
   }
@@ -72,19 +82,14 @@ async function refreshAndFocusLink() {
 
 // Progression et "+1 chapitre" (meme logique que WebtoonCard).
 const { increment, pendingIds } = useChapterIncrement(listEntries)
-const progress = computed(() => {
-  const total = webtoon.value?.chaptersTotal
-  return listEntry.value && total
-    ? Math.min(100, Math.round((listEntry.value.chaptersRead / total) * 100))
+const progress = computed(() =>
+  listEntry.value && webtoon.value
+    ? progressPercent(listEntry.value.chaptersRead, webtoon.value.chaptersTotal)
     : null
-})
-const canIncrement = computed(() => {
-  const total = webtoon.value?.chaptersTotal ?? null
-  return (
-    listEntry.value?.status === 'reading' &&
-    (total === null || listEntry.value.chaptersRead < total)
-  )
-})
+)
+const canIncrement = computed(
+  () => !!listEntry.value && !!webtoon.value && canIncrementEntry(listEntry.value, webtoon.value)
+)
 
 async function handleIncrement() {
   if (!listEntry.value) return
@@ -144,7 +149,8 @@ async function handleAddToList() {
 
       <div class="detail__main">
         <AppPageHeader eyebrow="Fiche du catalogue" :title="webtoon.title" :subtitle="webtoon.author">
-          <template #actions>
+          <!-- Modifier et supprimer : administrateur seulement (roadmap etape 25). -->
+          <template v-if="isAdmin" #actions>
             <AppButton :to="`/catalogue/${webtoonId}/edit`" variant="outline" size="sm">
               Modifier
             </AppButton>
@@ -158,9 +164,35 @@ async function handleAddToList() {
           <AppGenreTag v-for="genre in webtoon.genres" :key="genre.id" :name="genre.name" />
         </div>
 
-        <div v-if="webtoon.chaptersTotal || webtoon.link" class="detail__meta">
+        <section
+          v-if="webtoon.alternativeTitles?.length"
+          class="detail__alt-titles"
+          aria-labelledby="alt-titles-title"
+        >
+          <h2 id="alt-titles-title" class="detail__alt-titles-title">Autres titres</h2>
+          <ul class="detail__alt-titles-list">
+            <li v-for="alternative in webtoon.alternativeTitles" :key="alternative.id">
+              <!-- lang : prononciation correcte par les lecteurs d'ecran. -->
+              <span :lang="alternative.language === 'other' ? undefined : alternative.language">{{
+                alternative.title
+              }}</span>
+              <span class="text-secondary"> ({{ TITLE_LANGUAGE_LABELS[alternative.language] }})</span>
+            </li>
+          </ul>
+        </section>
+
+        <div class="detail__meta">
+          <!-- Rythme de parution (roadmap etape 17). -->
+          <p class="text-secondary detail__publication">
+            {{ PUBLICATION_STATUS_LABELS[webtoon.publicationStatus] }}
+            <template v-if="releaseScheduleLabel(webtoon)">
+              <br>{{ releaseScheduleLabel(webtoon) }}
+            </template>
+          </p>
+          <!-- Serie non terminee : le total = chapitres parus a ce jour. -->
           <p v-if="webtoon.chaptersTotal" class="text-secondary">
-            {{ webtoon.chaptersTotal }} chapitres au total
+            {{ webtoon.chaptersTotal }}
+            {{ webtoon.publicationStatus === 'finished' ? 'chapitres au total' : 'chapitres parus' }}
           </p>
           <AppButton v-if="webtoon.link" :href="webtoon.link" variant="outline" size="sm">
             Lire ce webtoon
@@ -183,8 +215,7 @@ async function handleAddToList() {
             <div class="my-list__summary" aria-live="polite">
               <AppStatusChip :status="listEntry.status" />
               <span class="my-list__chapters">
-                Ch. {{ listEntry.chaptersRead
-                }}<template v-if="webtoon.chaptersTotal"> / {{ webtoon.chaptersTotal }}</template>
+                Ch. {{ chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal) }}
               </span>
             </div>
             <div v-if="progress !== null" class="my-list__progress" aria-hidden="true">
@@ -216,14 +247,21 @@ async function handleAddToList() {
             </AppButton>
           </form>
         </section>
+
+        <ReadingHistory
+          v-if="listEntry"
+          :entry-id="listEntry.id"
+          :chapters-read="listEntry.chaptersRead"
+        />
       </div>
     </article>
 
     <AppModal v-model:open="confirmOpen" :persistent="deleting">
       <template #title>Supprimer ce webtoon ?</template>
       <p>
-        {{ webtoon?.title }} sera retire definitivement du catalogue, ainsi que des listes de
-        lecture qui le contiennent.
+        {{ webtoon?.title }} sera déplacé dans la corbeille et disparaîtra du catalogue et de la
+        liste de lecture de tous les comptes qui le suivent. Tu pourras le restaurer avec leur
+        progression depuis la corbeille, qui indique sa date de suppression définitive.
       </p>
       <template #actions>
         <AppButton
@@ -281,6 +319,17 @@ async function handleAddToList() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+.detail__alt-titles-title {
+  margin: 0 0 var(--space-1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.detail__alt-titles-list {
+  margin: 0;
+  padding-left: var(--space-5);
 }
 
 .detail__meta {

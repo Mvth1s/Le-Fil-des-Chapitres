@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import ListePage from '~/pages/liste/index.vue'
+import type { TagWithCount } from '~/types/tag'
 import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 
 function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRead = 5): UserWebtoon {
@@ -18,6 +19,8 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
+    tags: [],
     webtoon: {
       id: `webtoon-${String(n)}`,
       title: `Titre ${String(n)}`,
@@ -26,6 +29,9 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
       coverUrl: null,
       chaptersTotal: 13,
       link: null,
+      publicationStatus: 'ongoing',
+      releaseDay: null,
+      releaseFrequency: null,
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
       genres: [],
@@ -33,16 +39,16 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
   }
 }
 
-// Liste servie par le faux useFetch et faux $fetch (vi.hoisted : la fabrique
-// de mockNuxtImport est remontee en tete de fichier).
+// Liste et tags servis par le faux useFetch (selon l'URL) et faux $fetch
+// (vi.hoisted : la fabrique de mockNuxtImport est remontee en tete de fichier).
 const { state, fetchMock } = vi.hoisted(() => ({
-  state: { entries: [] as UserWebtoon[] },
+  state: { entries: [] as UserWebtoon[], tags: [] as TagWithCount[] },
   fetchMock: vi.fn(),
 }))
 
-mockNuxtImport('useFetch', () => () =>
+mockNuxtImport('useFetch', () => (url: string) =>
   Promise.resolve({
-    data: ref(state.entries),
+    data: ref(url.endsWith('/user/tags') ? state.tags : state.entries),
     pending: ref(false),
     error: ref(null),
     refresh: vi.fn(),
@@ -52,6 +58,7 @@ mockNuxtImport('$fetch', () => fetchMock)
 
 beforeEach(() => {
   state.entries = []
+  state.tags = []
   fetchMock.mockReset()
   useToast().toasts.value = []
 })
@@ -62,8 +69,10 @@ afterEach(() => {
 
 type Wrapper = VueWrapper
 
-function mountPage() {
-  return mountSuspended(ListePage, { attachTo: document.body })
+// Route toujours explicite : un clic sur un onglet ecrit ?statut= dans l'URL
+// du routeur de test, partage entre les tests.
+function mountPage(route = '/liste') {
+  return mountSuspended(ListePage, { attachTo: document.body, route })
 }
 
 function tabs(wrapper: Wrapper) {
@@ -299,7 +308,7 @@ describe('page liste : +1 chapitre', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-2/progress', {
       method: 'PATCH',
-      body: { chaptersRead: 13 },
+      body: { increment: true },
     })
     expect(cardTitles(wrapper)).toEqual(['Titre 1', 'Titre 3'])
     expect(document.activeElement?.textContent.trim()).toBe('Titre 3')
@@ -307,5 +316,157 @@ describe('page liste : +1 chapitre', () => {
     expect(wrapper.find('p.sr-only[aria-live="polite"]').text()).toContain(
       "Titre 2 : terminé, retiré de l'onglet En cours."
     )
+  })
+})
+
+function makeTag(id: string, name: string, color: TagWithCount['color'] = 'blue'): TagWithCount {
+  return {
+    id,
+    userId: 'user-1',
+    name,
+    color,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    entriesCount: 0,
+  }
+}
+
+function withTags(entry: UserWebtoon, tags: TagWithCount[]): UserWebtoon {
+  return { ...entry, tags: tags.map(({ entriesCount: _count, ...tag }) => tag) }
+}
+
+function selectByLabel(wrapper: Wrapper, label: string) {
+  const field = wrapper
+    .findAll('section.filters .app-select')
+    .find((item) => item.get('label').text() === label)
+  if (!field) throw new Error(`filtre introuvable : ${label}`)
+  return field.get('select')
+}
+
+describe('page liste : tags', () => {
+  it('lien "Gérer mes tags" vers la page des tags', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage()
+    expect(wrapper.find('a[href="/liste/tags"]').text()).toBe('Gérer mes tags')
+  })
+
+  it('lien "Mes données" vers l import / export', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage()
+    expect(wrapper.find('a[href="/liste/donnees"]').text()).toBe('Mes données')
+  })
+
+  it('pas de filtre par tag tant que l utilisateur n a aucun tag', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage()
+    const labels = wrapper.findAll('section.filters .app-select label').map((l) => l.text())
+    expect(labels).not.toContain('Tag')
+  })
+
+  it('affiche les tags sur les cartes et filtre par tag, combine aux onglets', async () => {
+    const relecture = makeTag('tag-1', 'Relecture', 'rose')
+    const favori = makeTag('tag-2', 'Favori', 'accent')
+    state.tags = [favori, relecture]
+    state.entries = [
+      withTags(makeEntry(1), [relecture]),
+      withTags(makeEntry(2, 'completed', 13), [relecture, favori]),
+      makeEntry(3),
+    ]
+    const wrapper = await mountPage()
+
+    const pills = wrapper.findAll('.wt-card__tags li').map((li) => li.text())
+    expect(pills).toEqual(['Relecture', 'Relecture', 'Favori'])
+
+    const select = selectByLabel(wrapper, 'Tag')
+    expect(select.findAll('option').map((o) => o.text())).toEqual([
+      'Tous les tags',
+      'Favori',
+      'Relecture',
+    ])
+
+    await select.setValue('tag-1')
+    expect(cardTitles(wrapper)).toEqual(['Titre 1', 'Titre 2'])
+
+    // Combine avec l'onglet de statut.
+    await tab(wrapper, 'En cours').trigger('click')
+    expect(cardTitles(wrapper)).toEqual(['Titre 1'])
+
+    // Reinitialiser remet aussi le tag a "tous".
+    await tab(wrapper, 'Tous').trigger('click')
+    const reset = wrapper.findAll('.toolbar button').find((b) => b.text() === 'Réinitialiser')
+    await reset!.trigger('click')
+    expect((select.element as HTMLSelectElement).value).toBe('')
+    expect(cardTitles(wrapper)).toHaveLength(3)
+  })
+
+  it('la modale propose les tags en cases a cocher et envoie tagIds', async () => {
+    const relecture = makeTag('tag-1', 'Relecture')
+    const favori = makeTag('tag-2', 'Favori')
+    state.tags = [favori, relecture]
+    const entry = withTags(makeEntry(1), [relecture])
+    state.entries = [entry]
+    fetchMock.mockResolvedValueOnce(withTags(entry, [favori, relecture]))
+    const wrapper = await mountPage()
+
+    await openCard(wrapper, 'Titre 1')
+    const boxes = Array.from(
+      dialog()?.querySelectorAll<HTMLInputElement>('fieldset input[type="checkbox"]') ?? []
+    )
+    expect(boxes.map((box) => box.closest('label')?.textContent.trim())).toEqual([
+      'Favori',
+      'Relecture',
+    ])
+    expect(boxes.map((box) => box.checked)).toEqual([false, true])
+
+    boxes[0]!.click()
+    await flushPromises()
+    await submitEdit()
+
+    const [url, options] = fetchMock.mock.calls[0] as [string, { method: string; body: object }]
+    expect(url).toBe('/api/user/list/entry-1')
+    expect(options.method).toBe('PUT')
+    expect(options.body).toMatchObject({ tagIds: ['tag-1', 'tag-2'] })
+    expect(wrapper.findAll('.wt-card__tags li').map((li) => li.text())).toEqual([
+      'Favori',
+      'Relecture',
+    ])
+  })
+})
+
+describe('page liste : onglet lu dans l URL (?statut=, raccourci de l app installee)', () => {
+  function pressed(wrapper: Wrapper) {
+    return tabs(wrapper)
+      .filter((b) => b.attributes('aria-pressed') === 'true')
+      .map((b) => b.text().replace(/\s*\d+$/, ''))
+  }
+
+  it('?statut=reading ouvre l onglet "En cours"', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage('/liste?statut=reading')
+    expect(pressed(wrapper)).toEqual(['En cours'])
+    expect(cardTitles(wrapper)).toEqual(['Titre 1', 'Titre 2'])
+  })
+
+  it('valeur inconnue : onglet "Tous"', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage('/liste?statut=lecture')
+    expect(pressed(wrapper)).toEqual(['Tous'])
+  })
+
+  it('un clic sur un onglet recopie le statut dans l URL par replace, "Tous" le retire', async () => {
+    state.entries = SAMPLE()
+    const wrapper = await mountPage('/liste?statut=reading')
+    const replace = vi.spyOn(useRouter(), 'replace')
+
+    await tab(wrapper, 'Terminés').trigger('click')
+    await flushPromises()
+    expect(replace).toHaveBeenLastCalledWith({ query: { statut: 'completed' } })
+    expect(pressed(wrapper)).toEqual(['Terminés'])
+    expect(cardTitles(wrapper)).toEqual(['Titre 3'])
+
+    await tab(wrapper, 'Tous').trigger('click')
+    await flushPromises()
+    expect(replace).toHaveBeenLastCalledWith({ query: { statut: undefined } })
+    replace.mockRestore()
   })
 })

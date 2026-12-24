@@ -57,6 +57,16 @@ describe('AppButton', () => {
     expect(wrapper.classes()).toEqual(expect.arrayContaining(['app-button', 'is-primary', 'is-sm']))
   })
 
+  it('rend un lien de telechargement sur place quand download est fourni', () => {
+    const wrapper = mount(AppButton, {
+      props: { href: '/api/user/export?format=csv', download: true },
+    })
+    expect(wrapper.element).toBeInstanceOf(HTMLAnchorElement)
+    expect(wrapper.attributes('href')).toBe('/api/user/export?format=csv')
+    expect(wrapper.attributes('download')).toBe('')
+    expect(wrapper.attributes('target')).toBeUndefined()
+  })
+
   it('donne la priorite a to sur href', async () => {
     const wrapper = await mountSuspended(AppButton, { props: { to: '/catalogue', href: 'https://example.com' } })
     expect(wrapper.attributes('href')).toBe('/catalogue')

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { filterAndSortReadingList, type ReadingListCriteria } from '~/utils/reading-list'
+import {
+  filterAndSortReadingList,
+  parseStatusQuery,
+  type ReadingListCriteria,
+} from '~/utils/reading-list'
 import type { Genre, Webtoon } from '~/types/webtoon'
 import type { UserWebtoon } from '~/types/user-webtoon'
 
@@ -26,6 +30,9 @@ function entry(opts: EntryOptions): UserWebtoon {
     coverUrl: null,
     chaptersTotal: opts.chaptersTotal ?? null,
     link: null,
+    publicationStatus: 'ongoing',
+    releaseDay: null,
+    releaseFrequency: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     genres: opts.genres ?? [],
@@ -42,12 +49,28 @@ function entry(opts: EntryOptions): UserWebtoon {
     finishedAt: null,
     createdAt: opts.createdAt ?? '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    newChapterLikely: false,
+    tags: [],
     webtoon,
   }
 }
 
+function withTagIds(entry: UserWebtoon, ids: string[]): UserWebtoon {
+  return {
+    ...entry,
+    tags: ids.map((id) => ({
+      id,
+      userId: 'u1',
+      name: id,
+      color: 'blue' as const,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    })),
+  }
+}
+
 function criteria(over: Partial<ReadingListCriteria> = {}): ReadingListCriteria {
-  return { search: '', status: '', genreId: '', minRating: null, sort: 'title', ...over }
+  return { search: '', status: '', genreId: '', tagId: '', minRating: null, sort: 'title', ...over }
 }
 
 function titles(list: UserWebtoon[]): string[] {
@@ -202,5 +225,50 @@ describe("filterAndSortReadingList : immuabilite de l'entree", () => {
     expect(list).toEqual(snapshot)
     expect(titles(list)).toEqual(['B', 'A'])
     expect(result).not.toBe(list)
+  })
+})
+
+describe('filterAndSortReadingList : tag', () => {
+  const list = () => [
+    withTagIds(entry({ title: 'A', status: 'reading' }), ['relecture']),
+    withTagIds(entry({ title: 'B', status: 'completed' }), ['relecture', 'favori']),
+    entry({ title: 'C', status: 'reading' }),
+  ]
+
+  it('ne garde que les entrees portant le tag', () => {
+    expect(titles(filterAndSortReadingList(list(), criteria({ tagId: 'favori' })))).toEqual(['B'])
+    expect(titles(filterAndSortReadingList(list(), criteria({ tagId: 'relecture' })))).toEqual([
+      'A',
+      'B',
+    ])
+  })
+
+  it('se combine aux autres filtres', () => {
+    expect(
+      titles(filterAndSortReadingList(list(), criteria({ tagId: 'relecture', status: 'reading' })))
+    ).toEqual(['A'])
+    expect(
+      titles(filterAndSortReadingList(list(), criteria({ tagId: 'relecture', search: 'b' })))
+    ).toEqual(['B'])
+  })
+
+  it("'' ne filtre pas", () => {
+    expect(titles(filterAndSortReadingList(list(), criteria({ tagId: '' })))).toEqual(['A', 'B', 'C'])
+  })
+})
+
+describe('parseStatusQuery (?statut= de la page liste)', () => {
+  it('accepte les cinq statuts', () => {
+    for (const status of ['reading', 'completed', 'on_hold', 'dropped', 'plan_to_read']) {
+      expect(parseStatusQuery(status)).toBe(status)
+    }
+  })
+
+  it('retombe sur "" (tous) pour une valeur absente, inconnue ou repetee', () => {
+    expect(parseStatusQuery(undefined)).toBe('')
+    expect(parseStatusQuery('')).toBe('')
+    expect(parseStatusQuery('READING')).toBe('')
+    expect(parseStatusQuery(['reading', 'completed'])).toBe('')
+    expect(parseStatusQuery(null)).toBe('')
   })
 })

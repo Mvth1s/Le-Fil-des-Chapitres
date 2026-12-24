@@ -1,8 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 
 /**
- * HTTP Basic Auth devant tout le frontend (pages, /api, assets servis par
- * Nitro). Protection de l'instance publique, pas une authentification
+ * HTTP Basic Auth devant les pages et /api. Les fichiers de public/ et
+ * /_nuxt/ sont servis avant ce middleware (handler statique de Nitro en
+ * local, CDN sur Vercel) : sans donnee, risque accepte (docs/SECURITE.md).
+ * Protection de l'instance publique, pas une authentification
  * utilisateur (CLAUDE.md section 4, exception). Desactivee quand les deux
  * identifiants sont vides (dev local) ; en production le plugin
  * server/plugins/check-env.ts refuse de demarrer sans eux.

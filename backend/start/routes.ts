@@ -15,6 +15,11 @@ const WebtoonsController = () => import('#controllers/webtoons_controller')
 const GenresController = () => import('#controllers/genres_controller')
 const UserListController = () => import('#controllers/user_list_controller')
 const StatsController = () => import('#controllers/stats_controller')
+const TagsController = () => import('#controllers/tags_controller')
+const TrashController = () => import('#controllers/trash_controller')
+const UserDataController = () => import('#controllers/user_data_controller')
+const CoversController = () => import('#controllers/covers_controller')
+const AuthController = () => import('#controllers/auth_controller')
 
 /*
 | Public health check (UptimeRobot, alwaysdata), outside /api so it needs
@@ -32,26 +37,86 @@ router.get('/health', async ({ response }) => {
   }
 })
 
+/*
+| Authentification (roadmap etape 24). Seules routes /api accessibles sans
+| session : connexion, inscription sur invitation, reinitialisation du mot
+| de passe par lien. X-Api-Key reste exige en production, comme partout
+| sous /api.
+*/
 router
   .group(() => {
+    router.post('/auth/register', [AuthController, 'register'])
+    router.post('/auth/login', [AuthController, 'login'])
+    router.post('/auth/reset-password', [AuthController, 'resetPassword'])
+  })
+  .prefix('/api')
+  .use(middleware.apiKey())
+
+/*
+| Tout le reste de /api exige une session (middleware "auth", 401 JSON
+| sans session), catalogue et couvertures compris. Ordre : la cle du proxy
+| d'abord, puis la session.
+*/
+router
+  .group(() => {
+    router.post('/auth/logout', [AuthController, 'logout'])
+    router.get('/auth/me', [AuthController, 'me'])
+
     router.get('/webtoons', [WebtoonsController, 'index'])
+    // Avant /webtoons/:id par lisibilite (:id n'accepte de toute facon que des UUID).
+    router.get('/webtoons/check-duplicate', [WebtoonsController, 'checkDuplicate'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
+    // Droits sur le catalogue partage (roadmap etape 25,
+    // services/catalogue_permissions.ts) : tout compte connecte cree une
+    // fiche ; modifier (titres alternatifs compris), mettre en corbeille,
+    // restaurer et retirer une couverture sont reserves a l'admin
+    // (middleware "admin", 403 JSON, pose apres "auth").
     router.post('/webtoons', [WebtoonsController, 'store'])
-    router.put('/webtoons/:id', [WebtoonsController, 'update'])
-    router.delete('/webtoons/:id', [WebtoonsController, 'destroy'])
+    router.put('/webtoons/:id', [WebtoonsController, 'update']).use(middleware.admin())
+    router.delete('/webtoons/:id', [WebtoonsController, 'destroy']).use(middleware.admin())
+    router.post('/webtoons/:id/restore', [WebtoonsController, 'restore']).use(middleware.admin())
+
+    // Couvertures envoyees (roadmap etape 21). L'envoi est la seule route
+    // multipart, 4 Mo au plus (app/middleware/body_parser_middleware.ts).
+    // Envoi : admin, ou createur de la fiche dans les 15 minutes qui suivent
+    // sa creation (verifie par le controller, la regle depend de la fiche).
+    router.post('/webtoons/:id/cover', [CoversController, 'store'])
+    router.delete('/webtoons/:id/cover', [CoversController, 'destroy']).use(middleware.admin())
+    // Nom contraint a <uuid>.webp : tout autre nom (traversee comprise) ne
+    // correspond a aucune route (404) et n'atteint jamais le disque.
+    router
+      .get('/covers/:file', [CoversController, 'show'])
+      .where('file', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/)
+
+    // Corbeille (roadmap etape 19), reservee a l'admin (etape 25).
+    router.get('/trash', [TrashController, 'index']).use(middleware.admin())
+    router.delete('/trash/:id', [TrashController, 'destroy']).use(middleware.admin())
 
     router.get('/genres', [GenresController, 'index'])
 
     router.get('/user/list', [UserListController, 'index'])
     router.post('/user/list', [UserListController, 'store'])
+    router.get('/user/list/to-read-this-week', [UserListController, 'toReadThisWeek'])
     router.put('/user/list/:id', [UserListController, 'update'])
     router.patch('/user/list/:id/progress', [UserListController, 'updateProgress'])
+    router.get('/user/list/:id/history', [UserListController, 'history'])
     router.delete('/user/list/:id', [UserListController, 'destroy'])
 
+    router.get('/user/tags', [TagsController, 'index'])
+    router.post('/user/tags', [TagsController, 'store'])
+    router.put('/user/tags/:id', [TagsController, 'update'])
+    router.delete('/user/tags/:id', [TagsController, 'destroy'])
+
+    // Import / export (roadmap etape 20). Le corps de l'import peut aller
+    // jusqu'a 2 Mo (app/middleware/body_parser_middleware.ts).
+    router.get('/user/export', [UserDataController, 'export'])
+    router.post('/user/import', [UserDataController, 'import'])
+
     router.get('/stats', [StatsController, 'index'])
+    router.get('/stats/activity', [StatsController, 'activity'])
   })
   .prefix('/api')
-  .use(middleware.apiKey())
+  .use([middleware.apiKey(), middleware.auth()])
   // A non-UUID :id matches no route (404) instead of reaching PostgreSQL (500).
   // Strict hex regex: router.matchers.uuid() uses [0-9a-zA-F], which lets 'zzzzzzzz-...' through.
   .where('id', /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)

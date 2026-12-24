@@ -2,7 +2,11 @@
 import type { Webtoon } from '~/types/webtoon'
 import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
 import { STATUS_LABELS } from '~/utils/status-labels'
-import { CATALOGUE_INCREMENT_STATUSES, canIncrementEntry } from '~/utils/chapter-increment'
+import {
+  CATALOGUE_INCREMENT_STATUSES,
+  canIncrementEntry,
+  chapterProgressLabel,
+} from '~/utils/chapter-increment'
 import {
   NOT_IN_LIST,
   filterAndSortWebtoons,
@@ -43,6 +47,8 @@ const tableRows = computed(() =>
   results.value.map((webtoon) => ({ webtoon, entry: entryByWebtoonId.value.get(webtoon.id) }))
 )
 const { increment, pendingIds } = useChapterIncrement(entries)
+// Lien vers la corbeille : administrateur seulement (roadmap etape 25).
+const { isAdmin } = useAuth()
 function handleIncrement(webtoonId: string) {
   const entry = entryByWebtoonId.value.get(webtoonId)
   if (entry) void increment(entry)
@@ -164,6 +170,11 @@ function setView(next: 'grid' | 'list') {
       subtitle="Tous les webtoons référencés, qu'ils soient dans ta liste ou non. Cherche par titre ou auteur, filtre par genre ou par statut."
     >
       <template #actions>
+        <!-- Corbeille (roadmap etape 19) : webtoons supprimes, restaurables 30 jours.
+             Reservee a l'administrateur (etape 25). -->
+        <AppButton v-if="isAdmin" to="/catalogue/corbeille" variant="ghost" size="sm">
+          Corbeille
+        </AppButton>
         <AppButton to="/catalogue/new" class="cta">Ajouter un webtoon</AppButton>
       </template>
     </AppPageHeader>
@@ -185,7 +196,7 @@ function setView(next: 'grid' | 'list') {
       <section class="filters" aria-label="Recherche et filtres">
         <div class="filters__rail">
           <div class="search">
-            <label for="catalogue-search" class="sr-only">Rechercher par titre ou auteur</label>
+            <label for="catalogue-search" class="sr-only">Rechercher par titre, titre alternatif ou auteur</label>
             <svg
               class="search__icon"
               width="16"
@@ -318,13 +329,13 @@ function setView(next: 'grid' | 'list') {
               <td>
                 <span class="table__chapters">
                   <template v-if="entry">
-                    <!-- Progression lue : "X / Y", "X" si le total est inconnu. -->
+                    <!-- Progression lue : "X / Y", "X" si le total est inconnu,
+                         "X (Y parus)" au-dela des chapitres parus connus. -->
                     <span aria-live="polite">
-                      {{ entry.chaptersRead
-                      }}<template v-if="webtoon.chaptersTotal !== null"> / {{ webtoon.chaptersTotal }}</template>
+                      {{ chapterProgressLabel(entry.chaptersRead, webtoon.chaptersTotal) }}
                     </span>
                     <ChapterIncrementButton
-                      v-if="canIncrementEntry(entry, webtoon.chaptersTotal, CATALOGUE_INCREMENT_STATUSES)"
+                      v-if="canIncrementEntry(entry, webtoon, CATALOGUE_INCREMENT_STATUSES)"
                       :title="webtoon.title"
                       :busy="pendingIds.has(entry.id)"
                       @increment="handleIncrement(webtoon.id)"

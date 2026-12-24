@@ -69,6 +69,10 @@ services:
       # Facultatif en local : vide = /api ouvert sans en-tete X-Api-Key.
       # Renseigne dans .env, le frontend envoie la meme valeur (NUXT_API_KEY).
       API_KEY: ${API_KEY:-}
+      # Couvertures envoyees (roadmap etape 21) : volume nomme covers_data,
+      # conserve entre deux "docker compose up" (comme en production le
+      # dossier partage hors des releases).
+      COVERS_DIR: /app/storage/covers
     # Au demarrage, dans l'ordre :
     #   1. migrations en lfdc_owner (seul compte autorise a modifier le schema),
     #   2. seeders en lfdc_app (ils ne font que du DML, idempotents),
@@ -94,6 +98,7 @@ services:
       # ligne au-dessus n'ecrase les dependances installees dans l'image
       # (installees pour Linux/conteneur) par celles de l'hote.
       - /app/node_modules
+      - covers_data:/app/storage/covers
     depends_on:
       postgres:
         condition: service_healthy
@@ -136,3 +141,4 @@ services:
 
 volumes:
   postgres_data:
+  covers_data:

@@ -13,6 +13,9 @@ function webtoon(over: Partial<Webtoon> & Pick<Webtoon, 'id' | 'title'>): Webtoo
     coverUrl: null,
     chaptersTotal: null,
     link: null,
+    publicationStatus: 'ongoing',
+    releaseDay: null,
+    releaseFrequency: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     genres: [],
@@ -68,6 +71,26 @@ describe('filterAndSortWebtoons', () => {
 
   it('recherche aussi dans l auteur', () => {
     expect(run({ search: 'helene' })).toEqual(['a'])
+  })
+
+  it('recherche dans les titres alternatifs sans casse ni accents', () => {
+    const alt = webtoon({
+      id: 'alt',
+      title: 'Solo Leveling',
+      alternativeTitles: [
+        {
+          id: 't1',
+          webtoonId: 'alt',
+          title: 'Le Héros Solitaire',
+          language: 'fr',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    })
+    expect(run({ search: 'HEROS SOLI' }, [...all, alt])).toEqual(['alt'])
+    // Webtoon sans alternativeTitles (liste de lecture) : pas d'erreur.
+    expect(run({ search: 'heros' })).toEqual([])
   })
 
   it('filtre par genre', () => {

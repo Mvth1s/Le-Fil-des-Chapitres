@@ -1,5 +1,20 @@
 <script setup lang="ts">
-type Variant = 'reading' | 'completed' | 'on_hold' | 'dropped' | 'plan_to_read' | 'neutral'
+// new_chapter et hiatus : signaux du rythme de parution (roadmap etape 17).
+type Variant =
+  | 'reading'
+  | 'completed'
+  | 'on_hold'
+  | 'dropped'
+  | 'plan_to_read'
+  | 'new_chapter'
+  | 'hiatus'
+  | 'neutral'
+
+// Fil dore pour la mise en valeur, beige comme le statut "en pause".
+const RELEASE_COLORS = {
+  new_chapter: 'var(--color-accent)',
+  hiatus: 'var(--color-beige)',
+}
 
 const props = withDefaults(
   defineProps<{
@@ -10,7 +25,13 @@ const props = withDefaults(
   }
 )
 
-const dotColor = computed(() => (props.variant === 'neutral' ? 'currentColor' : STATUS_COLORS[props.variant]))
+const dotColor = computed(() => {
+  if (props.variant === 'neutral') return 'currentColor'
+  if (props.variant === 'new_chapter' || props.variant === 'hiatus') {
+    return RELEASE_COLORS[props.variant]
+  }
+  return STATUS_COLORS[props.variant]
+})
 </script>
 
 <template>

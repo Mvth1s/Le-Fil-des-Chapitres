@@ -5,6 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import CataloguePage from '~/pages/catalogue/index.vue'
 import type { Webtoon } from '~/types/webtoon'
 import type { UserWebtoon } from '~/types/user-webtoon'
+import { TEST_USER } from '../setup'
 
 const WEBTOON: Webtoon = {
   id: 'webtoon-1',
@@ -14,6 +15,9 @@ const WEBTOON: Webtoon = {
   coverUrl: null,
   chaptersTotal: 200,
   link: null,
+  publicationStatus: 'ongoing',
+  releaseDay: null,
+  releaseFrequency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   genres: [],
@@ -70,6 +74,13 @@ function searchInput(wrapper: Wrapper) {
 }
 
 describe('page catalogue : recherche et ?q=', () => {
+  it('le libelle du champ mentionne les titres alternatifs', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    expect(wrapper.get('label[for="catalogue-search"]').text()).toBe(
+      'Rechercher par titre, titre alternatif ou auteur'
+    )
+  })
+
   it('?q=x pre-remplit le champ de recherche', async () => {
     const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?q=solo' })
     expect(searchInput(wrapper).element.value).toBe('solo')
@@ -235,6 +246,8 @@ describe('page catalogue : filtres et affichage', () => {
         finishedAt: null,
         createdAt: '2026-01-02T00:00:00.000Z',
         updatedAt: '2026-01-02T00:00:00.000Z',
+        newChapterLikely: false,
+        tags: [],
         webtoon: WEBTOON_1_ACTION,
       },
     ]
@@ -268,6 +281,8 @@ function makeEntry(
     finishedAt: null,
     createdAt: '2026-01-02T00:00:00.000Z',
     updatedAt: '2026-01-02T00:00:00.000Z',
+    newChapterLikely: false,
+    tags: [],
     webtoon,
     ...overrides,
   }
@@ -321,7 +336,7 @@ describe('page catalogue : +1 chapitre (issue #76)', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-webtoon-reading/progress', {
       method: 'PATCH',
-      body: { chaptersRead: 11 },
+      body: { increment: true },
     })
     const row = wrapper.findAll('tbody tr').find((r) => r.text().includes('En cours'))!
     expect(row.find('.table__chapters').text()).toContain('11 / 200')
@@ -337,5 +352,19 @@ describe('page catalogue : +1 chapitre (issue #76)', () => {
 
     expect(wrapper.find('button.chapter-plus').exists()).toBe(false)
     expect(wrapper.find('.app-status-chip').text()).toBe('Terminé')
+  })
+})
+
+describe('page catalogue : lien vers la corbeille (roadmap etape 25)', () => {
+  it('admin : lien Corbeille visible', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    expect(wrapper.find('a[href="/catalogue/corbeille"]').exists()).toBe(true)
+  })
+
+  it('compte non admin : pas de lien Corbeille, ajout toujours propose', async () => {
+    useState('auth-user').value = { ...TEST_USER, role: 'user' }
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
+    expect(wrapper.find('a[href="/catalogue/corbeille"]').exists()).toBe(false)
+    expect(wrapper.find('a[href="/catalogue/new"]').exists()).toBe(true)
   })
 })

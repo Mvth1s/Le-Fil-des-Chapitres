@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { THEME_INIT_SCRIPT } from './app/utils/theme'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -45,7 +47,11 @@ export default defineNuxtConfig({
           'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
           'X-Robots-Tag': 'noindex, nofollow',
           // 'unsafe-inline' sur script-src : Nuxt injecte des scripts inline
-          // (configuration runtime, payload SSR) sans nonce.
+          // (configuration runtime, payload SSR) sans nonce. Il couvre aussi
+          // le script de theme du head (app.head ci-dessous). Pas de hash
+          // sha256 pour ce script : des qu'une source contient un hash ou un
+          // nonce, les navigateurs ignorent 'unsafe-inline', ce qui bloquerait
+          // les scripts inline de Nuxt.
           'Content-Security-Policy': [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline'",
@@ -53,6 +59,10 @@ export default defineNuxtConfig({
             "font-src 'self'",
             "img-src 'self' https: data:",
             "connect-src 'self'",
+            // Application installable (roadmap etape 23) : service worker
+            // public/sw.js et manifeste, de meme origine uniquement.
+            "worker-src 'self'",
+            "manifest-src 'self'",
             "frame-ancestors 'none'",
             "base-uri 'self'",
             "form-action 'self'",
@@ -64,9 +74,16 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
+      htmlAttrs: { lang: 'fr' },
       title: 'Le Fil des Chapitres',
       // Instance privee : ne pas indexer (voir aussi public/robots.txt).
       meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+      // Theme (roadmap etape 22) : script bloquant, place en tete du head
+      // (tagPriority critical), qui pose data-theme et la meta theme-color
+      // avant le premier rendu du body : pas de flash au chargement. La meta
+      // theme-color n'est pas declaree ici : elle est creee par ce script,
+      // hors du controle d'unhead qui pourrait sinon la reecrire.
+      script: [{ key: 'theme-init', innerHTML: THEME_INIT_SCRIPT, tagPriority: 'critical' }],
       link: [
         // Polices auto-hebergees (main.css) : precharge des deux fontes droites,
         // utilisees des le premier rendu. crossorigin est requis pour les fontes,
@@ -89,6 +106,14 @@ export default defineNuxtConfig({
         // ce lien PNG est prefere par les navigateurs qui le supportent.
         { rel: 'icon', type: 'image/png', href: '/favicon.png' },
         { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+        // Manifeste de l'application installable (roadmap etape 23).
+        // use-credentials : precaution, sans effet aujourd'hui. Les fichiers
+        // de public/ sont servis avant la Basic Auth (handler statique de
+        // Nitro en local, CDN sur Vercel) : le manifeste se charge sans
+        // identifiants. Si ce fichier devenait protege (Deployment Protection
+        // de Vercel, par exemple), le navigateur, qui le charge par defaut en
+        // requete anonyme, recevrait une 401 sans cet attribut.
+        { rel: 'manifest', href: '/manifest.webmanifest', crossorigin: 'use-credentials' },
       ],
     },
   },

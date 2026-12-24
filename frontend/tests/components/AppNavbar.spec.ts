@@ -5,8 +5,13 @@ import AppNavbar from '~/components/AppNavbar.vue'
 
 // navigateTo est un auto-import Nuxt : on remplace l'import pour observer
 // l'appel sans naviguer.
-const { navigateToMock } = vi.hoisted(() => ({ navigateToMock: vi.fn() }))
+const { navigateToMock, fetchMock } = vi.hoisted(() => ({
+  navigateToMock: vi.fn(),
+  fetchMock: vi.fn(),
+}))
 mockNuxtImport('navigateTo', () => navigateToMock)
+// Deconnexion (roadmap etape 24).
+mockNuxtImport('$fetch', () => fetchMock)
 
 beforeEach(() => {
   navigateToMock.mockReset()
@@ -143,5 +148,53 @@ describe('AppNavbar', () => {
     expect(wrapper.html().toLowerCase()).not.toContain('avatar')
     // Seule image : le logo, decoratif.
     expect(wrapper.findAll('img').map((img) => img.attributes('alt'))).toEqual([''])
+  })
+})
+
+describe('AppNavbar - compte (etape 24)', () => {
+  it('affiche le pseudo et deconnecte', async () => {
+    fetchMock.mockReset()
+    fetchMock.mockResolvedValue(undefined)
+    const wrapper = await mountSuspended(AppNavbar, { route: '/' })
+
+    expect(wrapper.text()).toContain('lectrice')
+    const button = wrapper.findAll('button').find((b) => b.text() === 'Se déconnecter')
+    expect(button).toBeDefined()
+    await button!.trigger('click')
+    await flushPromises()
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' })
+    expect(useState('auth-user').value).toBeNull()
+    expect(navigateToMock).toHaveBeenCalledWith('/connexion')
+  })
+
+  it('deconnexion en echec : le compte reste affiche, avec un message', async () => {
+    useState('auth-user').value = { id: '1', username: 'lectrice' }
+    useToast().toasts.value = []
+    navigateToMock.mockClear()
+    fetchMock.mockReset()
+    fetchMock.mockRejectedValue(Object.assign(new Error('HTTP'), { statusCode: 502 }))
+    const wrapper = await mountSuspended(AppNavbar, { route: '/' })
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Se déconnecter')!
+      .trigger('click')
+    await flushPromises()
+
+    expect(useState('auth-user').value).not.toBeNull()
+    expect(navigateToMock).not.toHaveBeenCalled()
+    expect(useToast().toasts.value.map((toast) => toast.message)).toEqual([
+      'La déconnexion a échoué, ton compte est encore ouvert. Réessaie dans un instant.',
+    ])
+  })
+
+  it('sans session : ni liens, ni recherche, ni bouton de deconnexion', async () => {
+    useState('auth-user').value = null
+    const wrapper = await mountSuspended(AppNavbar, { route: '/connexion' })
+
+    expect(navLinks(wrapper)).toHaveLength(0)
+    expect(wrapper.find('form[role="search"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Se déconnecter')
   })
 })
