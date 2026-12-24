@@ -6,8 +6,6 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
-## [0.8.0] - 2026-12-24
-
 ### Ajouté
 
 - Résumés en français et en anglais, au choix sur la fiche. 239 résumés français rédigés pour les fiches qui n'en avaient qu'en anglais.
@@ -22,6 +20,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 ### Supprimé
 
 - Colonne `webtoons.link`, inutilisée depuis la 0.4.0.
+
+## [0.8.0] - 2026-12-24
 
 ### Ajouté
 
