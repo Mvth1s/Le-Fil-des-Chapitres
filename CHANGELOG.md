@@ -6,6 +6,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
 ### Ajouté
 
 - Page de création de compte ouverte à tous : la demande attend l'accord de l'administrateur, qui accepte ou refuse sur la page « Demandes d'inscription ». Alerte Discord facultative (`DISCORD_SIGNUP_WEBHOOK`).
@@ -298,7 +300,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.7.0...v0.8.0
