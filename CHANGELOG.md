@@ -62,6 +62,13 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 - Roadmap : Phases 2 et 3 détaillées étape par étape (#86).
 - Nuxt 4.7.1 (#94).
 
+### Corrigé
+
+- `+1 chapitre` depuis un onglet pas à jour ne fait plus reculer la progression : `PATCH /api/user/list/:id/progress` accepte `{ "increment": true }`, calculé par le serveur sous verrou (#117). `{ "chaptersRead": N }` reste accepté.
+- Retour arrière du backend : `webtoons.normalized_title` a une valeur par défaut, l'ancienne version peut de nouveau ajouter un webtoon (#120).
+- `deploy-backend.yml` : l'accès à l'API alwaysdata est vérifié avant l'envoi et la migration (#114).
+- `deploy-backend.yml` : base sauvegardée sur le serveur avant chaque migration, 3 derniers fichiers gardés.
+
 ### Sécurité
 
 - Dépendances vulnérables corrigées dans les deux apps, override `tar ^8.1.9` côté frontend (#87).

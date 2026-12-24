@@ -841,6 +841,16 @@ de langue à l'affichage. Aujourd'hui, une seule description par webtoon : 41 en
 nom du site, lien principal) à la place du seul champ `link`, qui serait repris comme premier
 lien.
 
+**Sources multiples pour le catalogue.** Souhait de Mvth1s : lire surtout en français
+(manga-scantrad), parfois en anglais, et ne dépendre d'aucun site en particulier. Demande
+d'origine : importer tous les webtoons français de manga-scantrad.
+- manga-scantrad : le 24/12/2026, l'outil de lecture de Claude a été refusé par le site
+  (`robots_disallowed`). Pas de lecture automatique ; liens ajoutés à la main.
+- Piste proposée, à valider : recherche à la demande dans MangaDex et MangaUpdates au moment
+  d'ajouter un titre, plutôt qu'un import en masse.
+- Piste proposée, à valider : une table des sites (nom, langue, domaine) reliée à
+  `webtoon_links`, pour corriger un changement de domaine en un seul endroit.
+
 **Mise à jour automatique du nombre de chapitres parus.** Tâche planifiée qui relève le dernier
 chapitre de chaque série en cours.
 - Stocker cette valeur à part (par exemple `latest_chapter`) : `chapters_total` sert à marquer
@@ -850,6 +860,13 @@ chapitre de chaque série en cours.
   chapitre déjà lu pour des dizaines de séries.
 - Lecture des pages de manga-scantrad : à étudier seulement si les API ne suffisent pas, après
   lecture de ses conditions et de son `robots.txt`, sans contourner de protection anti-robot.
+- WEBTOON officiel (vérifié le 24/12/2026) : possible par le flux RSS que le site propose sur
+  la page de chaque série (`.../rss?title_no=<id>`). Le flux testé, en anglais, donne les 20
+  derniers épisodes avec leur date. Son `robots.txt` ne l'interdit pas ; ses conditions
+  interdisent en revanche le scraping des pages et ne parlent pas du RSS dans les parties lues.
+  - Ne couvre que les séries publiées sur WEBTOON.
+  - Le numéro dans l'adresse (`episode_no`) peut être décalé du numéro de chapitre (prologue).
+  - À vérifier : flux des séries en français.
 - AniList est exclu : ses conditions interdisent l'usage par un site de suivi de lecture.
 - À décider : exécution par GitHub Actions ou tâche planifiée alwaysdata (256 Mo de RAM, mise en
   veille), fréquence, et respect des limites de débit de chaque API.

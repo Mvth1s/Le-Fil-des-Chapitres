@@ -18,6 +18,8 @@
 #                                           Le site la recoit par sa variable
 #                                           COVERS_DIR (interface alwaysdata,
 #                                           chemin absolu de ce dossier).
+#   shared/backups/                         dump de la base avant chaque
+#                                           migration, 3 derniers gardes.
 #
 # Noms figes (environnement GitHub "production", Settings > Environments) :
 #   Secrets :
@@ -143,6 +145,23 @@ jobs:
           [[ "$ALWAYSDATA_API_TOKEN" =~ ^[A-Za-z0-9_-]+$ ]] \
             || { echo "::error::ALWAYSDATA_API_TOKEN contient des caracteres inattendus"; exit 1; }
           echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Check alwaysdata API access
+        # Simple lecture du site, avant tout envoi et toute migration : un
+        # jeton expire ou revoque arrete le deploiement ici, au lieu
+        # d'echouer au redemarrage une fois la base migree (#114). Ne prouve
+        # pas le droit de redemarrer. Meme authentification que "Restart
+        # site" ; la reponse (configuration du site) n'est pas affichee.
+        if: steps.check.outputs.ready == 'true'
+        env:
+          API_TOKEN: ${{ secrets.ALWAYSDATA_API_TOKEN }}
+          ACCOUNT: ${{ secrets.ALWAYSDATA_ACCOUNT }}
+          SITE_ID: ${{ secrets.ALWAYSDATA_SITE_ID }}
+        run: |
+          printf 'user = "%s account=%s:"\n' "$API_TOKEN" "$ACCOUNT" \
+            | curl -fsS --max-time 30 --retry 2 -o /dev/null --basic -K - \
+              "https://api.alwaysdata.com/v1/site/${SITE_ID}/" \
+            || { echo "::error::API alwaysdata inaccessible (voir l'erreur curl) : rien n'a ete deploye. En cas de 401, renouveler ALWAYSDATA_API_TOKEN."; exit 1; }
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.check.outputs.ready == 'true'
@@ -302,6 +321,28 @@ jobs:
             # inscriptible par le site (meme utilisateur que ce script).
             mkdir -p -- "$COVERS_DIR"
             [ -w "$COVERS_DIR" ] || { echo "$COVERS_DIR non inscriptible" >&2; exit 1; }
+
+            # Sauvegarde de la base juste avant les migrations. Echec =
+            # arret ici (set -e), base intacte. Fichier relu par pg_restore
+            # puis renomme : un .dump present est toujours complet. Contient
+            # des hash de mots de passe : umask 077, jamais dans les logs ni
+            # en artefact GitHub (depot public).
+            backups="$app_dir/shared/backups"
+            dump="$backups/$(date +%Y%m%d-%H%M%S)-$release.dump"
+            (
+              umask 077
+              mkdir -p -- "$backups"
+              rm -f -- "$backups"/*.tmp
+              PGPASSWORD="$DB_PASSWORD" pg_dump -h "$DB_HOST" -p "$DB_PORT" \
+                -U "$DB_USER" -d "$DB_DATABASE" -Fc -f "$dump.tmp"
+              pg_restore -l "$dump.tmp" > /dev/null
+              mv -- "$dump.tmp" "$dump"
+            )
+            echo "sauvegarde : ${dump##*/} ($(du -h "$dump" | cut -f1))"
+            # Noms dates, donc l'ordre alphabetique est chronologique.
+            for old_dump in $(ls -1 -- "$backups" | grep '\.dump$' | head -n -3); do
+              rm -f -- "$backups/$old_dump"
+            done
 
             # 1. Schema, en _owner (seul compte autorise au DDL).
             node ace migration:run --force

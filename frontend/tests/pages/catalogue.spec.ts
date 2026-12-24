@@ -336,7 +336,7 @@ describe('page catalogue : +1 chapitre (issue #76)', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-webtoon-reading/progress', {
       method: 'PATCH',
-      body: { chaptersRead: 11 },
+      body: { increment: true },
     })
     const row = wrapper.findAll('tbody tr').find((r) => r.text().includes('En cours'))!
     expect(row.find('.table__chapters').text()).toContain('11 / 200')

@@ -141,7 +141,7 @@ describe('page detail : bouton +1 chapitre', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-1/progress', {
       method: 'PATCH',
-      body: { chaptersRead: 6 },
+      body: { increment: true },
     })
     expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 6 / 10')
   })

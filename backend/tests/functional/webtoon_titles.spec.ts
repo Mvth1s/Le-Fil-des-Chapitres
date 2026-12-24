@@ -1,4 +1,6 @@
 import { test } from '@japa/runner'
+import { randomUUID } from 'node:crypto'
+import db from '@adonisjs/lucid/services/db'
 import { testUser } from '#tests/helpers/auth'
 import Webtoon from '#models/webtoon'
 import WebtoonTitle from '#models/webtoon_title'
@@ -404,5 +406,28 @@ test.group('Webtoons API - check-duplicate', (group) => {
       .loginAs(await testUser())
       .qs({ title: 'x', excludeId: 'abc' })
     badId.assertStatus(422)
+  })
+})
+
+test.group('Webtoons - retour arriere avant l etape 16 (#120)', (group) => {
+  group.each.setup(cleanup)
+  group.each.teardown(cleanup)
+
+  test('un ajout sans normalized_title passe, et l enregistrement suivant repare la fiche', async ({
+    assert,
+  }) => {
+    const id = randomUUID()
+    const now = new Date()
+    // INSERT de l'ancien code : il ne connait pas normalized_title.
+    await db
+      .table('webtoons')
+      .insert({ id, title: `${PREFIX} Écho`, author: 'Test', created_at: now, updated_at: now })
+
+    const webtoon = await Webtoon.findOrFail(id)
+    assert.equal(webtoon.normalizedTitle, '')
+
+    await webtoon.merge({ author: 'Autre' }).save()
+    await webtoon.refresh()
+    assert.equal(webtoon.normalizedTitle, `${PREFIX.toLowerCase()} echo`)
   })
 })

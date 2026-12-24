@@ -651,6 +651,7 @@ Symptômes courants :
 
 | Symptôme | Cause probable | Action |
 |---|---|---|
+| Échec à "Check alwaysdata API access" | Jeton expiré ou révoqué (401), ou API indisponible | Rien n'a été déployé ni migré. Renouveler `ALWAYSDATA_API_TOKEN` (section 6), relancer le workflow |
 | Workflow vert mais rien déployé | Secret ou variable manquant | Lire le résumé du run, compléter la section 6 |
 | `/health` en 503 | Variables `DB_*` erronées, tables non migrées ou `GRANT` de `_app` réinitialisés | Corriger `DB_*` dans Environment (le site redémarre), ou relancer `gh workflow run deploy-backend.yml --ref main` (rejoue migrations et grants) |
 | Écritures en erreur 500 après une action dans l'interface | Droits de `_app` réinitialisés | `gh workflow run deploy-backend.yml --ref main` |
@@ -687,6 +688,15 @@ déploiement. Le dossier `shared/covers` n'est jamais touché. Pour annuler une
 migration, écrire une nouvelle migration corrective (jamais de retour arrière
 manuel sur la production).
 
+**Ne pas revenir à une release antérieure à l'étape 25 une fois des membres invités.**
+Avant l'étape 24, le code utilise le premier compte de la base pour tout le monde : chacun
+verrait et modifierait la même liste. Corriger par une nouvelle release.
+
+Retour avant l'étape 16 : l'ajout de webtoons fonctionne (`normalized_title` vaut `''` par
+défaut). Les fiches ajoutées ou renommées pendant ce temps peuvent échapper à l'anti-doublon
+une fois revenu à la version récente. Pour une fiche ajoutée, l'ouvrir en modification et
+l'enregistrer suffit ; pour une fiche renommée, changer de nouveau son titre.
+
 Corbeille (étape 19) : le `down` de la migration `add_deleted_at_to_webtoons_table`
 **vide la corbeille** (suppression définitive des webtoons en corbeille, avec leurs
 entrées de liste et leur historique) avant de recréer la contrainte UNIQUE sur
@@ -717,6 +727,14 @@ Changer le mot de passe d'un utilisateur dans l'interface peut réinitialiser se
 relancer ensuite le workflow, qui rejoue `grants.sql`.
 
 ### 11.4 Sauvegardes
+
+Chaque déploiement sauvegarde la base dans `<APP_DIR>/shared/backups` juste avant les
+migrations, et garde les 3 derniers fichiers. Si la sauvegarde échoue, le déploiement
+s'arrête et la base n'est pas modifiée. Ces fichiers contiennent des hash de mots de passe
+et restent chez alwaysdata : ils protègent d'une migration ratée, pas de la perte du compte.
+
+Pour restaurer, vérifier d'abord le fichier (`pg_restore -l <fichier>`), puis le restaurer
+dans une **base vide**, jamais par-dessus la production.
 
 alwaysdata conserve les sauvegardes 3 jours seulement. Pour garder un historique,
 exporter régulièrement avec le compte lecture seule (depuis le serveur en SSH) :

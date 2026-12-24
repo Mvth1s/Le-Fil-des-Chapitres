@@ -308,7 +308,7 @@ describe('page liste : +1 chapitre', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/user/list/entry-2/progress', {
       method: 'PATCH',
-      body: { chaptersRead: 13 },
+      body: { increment: true },
     })
     expect(cardTitles(wrapper)).toEqual(['Titre 1', 'Titre 3'])
     expect(document.activeElement?.textContent.trim()).toBe('Titre 3')
