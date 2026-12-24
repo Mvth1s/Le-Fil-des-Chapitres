@@ -33,8 +33,8 @@ async function handleSubmit() {
     if (Object.keys(errors.value).length === 0) {
       const { statusCode, data } = err as { statusCode?: number; data?: { message?: string } }
       if (statusCode === 400) globalError.value = 'Identifiants invalides.'
-      // 429 : trop d'essais, le backend donne le delai restant.
-      else if (statusCode === 429 && data?.message) globalError.value = data.message
+      // 403 : compte pas encore valide. 429 : trop d'essais, avec le delai restant.
+      else if ((statusCode === 403 || statusCode === 429) && data?.message) globalError.value = data.message
       else globalError.value = 'La connexion a échoué. Réessaie dans un instant.'
     }
     password.value = ''
@@ -74,8 +74,10 @@ async function handleSubmit() {
       />
     </AuthForm>
     <p class="auth-note">
-      Mot de passe oublié ? Demande un lien de réinitialisation à la personne qui gère
-      l'instance. L'inscription se fait uniquement sur invitation.
+      Pas encore de compte ? <NuxtLink :to="SIGNUP_PATH">Créer un compte</NuxtLink>
+    </p>
+    <p class="auth-note">
+      Mot de passe oublié ? Demande un lien de réinitialisation à la personne qui gère le site.
     </p>
   </AuthPanel>
 </template>

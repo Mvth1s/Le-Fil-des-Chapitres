@@ -13,11 +13,10 @@ import { TOKEN_MAX_LENGTH } from '#services/auth_tokens'
 | - E-mail : format verifie par VineJS, 254 caracteres au plus, stocke en
 |   minuscules.
 | - Unicite (pseudo et e-mail, sans casse) : PAS de regle .unique() ici.
-|   Le validator s'execute avant la verification de l'invitation : il
-|   repondrait "pseudo deja pris" a n'importe qui, sans invitation, et
-|   permettrait d'enumerer les comptes. L'unicite est tranchee par les index
-|   users_lower_username_unique et users_lower_email_unique, une fois
-|   l'invitation validee (AuthController#register, accountTakenErrors).
+|   Elle est tranchee par les index users_lower_username_unique et
+|   users_lower_email_unique, a la creation du compte
+|   (AuthController#register, accountTakenErrors), apres la limite d'essais
+|   et la verification d'une eventuelle invitation.
 | - Mot de passe : 12 a 128 caracteres, ni courant ni devinable
 |   (password_strength_rule.ts). Pas de regle sur les majuscules, chiffres
 |   ou symboles. Pas de trim : un espace compte.
@@ -72,6 +71,7 @@ export const accountMessages = new SimpleMessagesProvider({
   'password.maxLength': `Ton mot de passe ne dépasse pas ${PASSWORD_MAX_LENGTH} caractères.`,
   'password.notGuessable':
     'Ce mot de passe est trop facile à deviner. Essaie plutôt trois ou quatre mots sans rapport.',
+  'note.maxLength': 'Ton message ne dépasse pas 200 caractères.',
   'currentPassword.required': 'Indique ton mot de passe actuel.',
   'identifier.required': 'Indique ton pseudo ou ton adresse e-mail.',
   'identifier.minLength': 'Indique ton pseudo ou ton adresse e-mail.',

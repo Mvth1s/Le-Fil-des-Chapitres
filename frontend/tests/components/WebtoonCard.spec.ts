@@ -56,6 +56,13 @@ function mountCard(item: Webtoon | UserWebtoon, props: Record<string, unknown> =
 const PLUS = 'button.chapter-plus'
 
 describe('WebtoonCard', () => {
+  it("drapeau du pays d'origine, rien si le pays est inconnu", () => {
+    const flag = mountCard(makeWebtoon({ originCountry: 'KR' })).get('.app-flag')
+    expect(flag.attributes('src')).toBe('/flags/kr.svg')
+    expect(flag.attributes('alt')).toBe('Corée du Sud')
+    expect(mountCard(makeWebtoon({ originCountry: null })).find('.app-flag').exists()).toBe(false)
+  })
+
   it('a lire : pas de +1 par defaut, +1 si le statut est autorise (catalogue)', () => {
     const entry = makeEntry({ status: 'plan_to_read', chaptersRead: 0 })
     expect(mountCard(entry).find(PLUS).exists()).toBe(false)

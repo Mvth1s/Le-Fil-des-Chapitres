@@ -10,7 +10,13 @@ import {
   invitationAccepts,
 } from '#services/auth_tokens'
 import { verifyCredentials } from '#services/credentials'
-import { allowTokenRequest, startLoginAttempt } from '#services/auth_throttle'
+import { allowSignupRequest, allowTokenRequest, startLoginAttempt } from '#services/auth_throttle'
+import {
+  countPendingSignups,
+  MAX_PENDING_SIGNUPS,
+  notifySignup,
+  purgeExpiredSignups,
+} from '#services/signup_requests'
 import { accountTakenErrors } from '#services/unique_violation'
 import { logAuthEvent } from '#services/auth_log'
 import { closeSessions, endSession, startSession } from '#services/user_session'
@@ -44,10 +50,12 @@ const invalidTokenErrors = (message: string) => ({
 /**
  * Seuls champs du compte renvoyes au navigateur (jamais le hash). role
  * (roadmap etape 25) sert au frontend a masquer les actions reservees a
- * l'admin ; la securite reste au backend.
+ * l'admin ; la securite reste au backend. pendingSignups, pour l'admin
+ * seulement : nombre de demandes d'inscription a traiter.
  */
-function serializeUser(user: User) {
+async function serializeUser(user: User) {
   return {
+    ...(user.isAdmin && { pendingSignups: await countPendingSignups() }),
     id: user.id,
     username: user.username,
     email: user.email,
@@ -66,19 +74,20 @@ export default class AuthController {
    *    compte cree. Pseudo ou e-mail deja pris : l'index unique leve une
    *    erreur, traduite en 422 sur le champ, et la transaction annulee
    *    laisse l'invitation intacte.
-   * Le validator ne verifie pas l'unicite : sans invitation valide, la
-   * reponse est toujours la meme, que le pseudo existe ou non.
+   * Une invitation invalide a toujours la meme reponse, que le pseudo
+   * existe ou non. Sans jeton : demande a valider (#requestAccount).
    */
   async register(ctx: HttpContext) {
     const { request, response } = ctx
     if (!(await allowTokenRequest(ctx, 'register'))) return
-    const payload = await request.validateUsing(registerValidator)
+    const { token, ...payload } = await request.validateUsing(registerValidator)
+    if (token === undefined) return this.#requestAccount(ctx, payload)
     const invalidInvitation = () =>
       response.unprocessableEntity(
         invalidTokenErrors("Cette invitation n'est pas valide ou a expiré.")
       )
 
-    if (!invitationAccepts(await findUsableInvitation(payload.token), payload.email)) {
+    if (!invitationAccepts(await findUsableInvitation(token), payload.email)) {
       return invalidInvitation()
     }
     const passwordHash = await hash.make(payload.password)
@@ -86,7 +95,7 @@ export default class AuthController {
     let user: User | null
     try {
       user = await db.transaction(async (trx) => {
-        const invitation = await findUsableInvitation(payload.token, trx)
+        const invitation = await findUsableInvitation(token, trx)
         if (!invitation || !invitationAccepts(invitation, payload.email)) return null
         invitation.usedAt = DateTime.now()
         await invitation.useTransaction(trx).save()
@@ -104,7 +113,57 @@ export default class AuthController {
 
     await startSession(ctx, user)
     logAuthEvent(ctx, 'registered', user.id)
-    return response.created(serializeUser(user))
+    return response.created(await serializeUser(user))
+  }
+
+  /**
+   * Inscription sans invitation : le compte attend l'accord de
+   * l'administrateur, aucune session n'est ouverte. 202 et non 201 : rien
+   * n'est encore utilisable. Un pseudo ou un e-mail deja pris est annonce
+   * (422) : sans envoi d'e-mail, c'est la seule facon de ne pas laisser la
+   * personne attendre pour rien ; la limite d'essais freine l'enumeration.
+   */
+  async #requestAccount(
+    ctx: HttpContext,
+    payload: { username: string; email: string; password: string; note?: string; website?: string }
+  ) {
+    const { response } = ctx
+    if (!(await allowSignupRequest(ctx))) return
+    const pending = { status: 'pending' }
+    // Robot : meme reponse, rien n'est enregistre.
+    if (payload.website) return response.accepted(pending)
+
+    await purgeExpiredSignups()
+    if ((await countPendingSignups()) >= MAX_PENDING_SIGNUPS) {
+      return response.serviceUnavailable({
+        message: 'Trop de demandes sont en attente. Réessaie dans quelques jours.',
+      })
+    }
+    const { username, email, note } = payload
+    const password = await hash.make(payload.password)
+    let user: User
+    try {
+      user = await db.transaction((trx) =>
+        User.create(
+          {
+            username,
+            email,
+            password,
+            pendingSince: DateTime.now(),
+            signupNote: note || null,
+          },
+          { client: trx }
+        )
+      )
+    } catch (error) {
+      const errors = accountTakenErrors(error)
+      if (errors) return response.unprocessableEntity(errors)
+      throw error
+    }
+    logAuthEvent(ctx, 'signup_requested', user.id)
+    // Sans attendre : Discord ne ralentit pas la reponse.
+    void notifySignup(username)
+    return response.accepted(pending)
   }
 
   /** POST /api/auth/login : pseudo ou e-mail, et mot de passe. */
@@ -119,10 +178,16 @@ export default class AuthController {
       return response.badRequest(INVALID_CREDENTIALS)
     }
     await succeed()
+    // Dit seulement apres le bon mot de passe : n'apprend rien a un tiers.
+    if (user.pendingSince) {
+      return response.forbidden({
+        message: "Ton compte attend encore la validation de l'administrateur.",
+      })
+    }
 
     await startSession(ctx, user)
     logAuthEvent(ctx, 'login', user.id)
-    return response.ok(serializeUser(user))
+    return response.ok(await serializeUser(user))
   }
 
   /**
@@ -139,7 +204,7 @@ export default class AuthController {
 
   /** GET /api/auth/me : le compte de la session. */
   async me(ctx: HttpContext) {
-    return ctx.response.ok(serializeUser(await getCurrentUser(ctx)))
+    return ctx.response.ok(await serializeUser(await getCurrentUser(ctx)))
   }
 
   /**

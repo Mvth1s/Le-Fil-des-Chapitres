@@ -22,6 +22,7 @@ const CoversController = () => import('#controllers/covers_controller')
 const CatalogueLookupController = () => import('#controllers/catalogue_lookup_controller')
 const ReadingSitesController = () => import('#controllers/reading_sites_controller')
 const AccountController = () => import('#controllers/account_controller')
+const SignupRequestsController = () => import('#controllers/signup_requests_controller')
 const AuthController = () => import('#controllers/auth_controller')
 
 // A non-UUID :id matches no route (404) instead of reaching PostgreSQL (500).
@@ -45,8 +46,9 @@ router.get('/health', async ({ response }) => {
 })
 
 /*
-| Authentification (roadmap etape 24), accessible sans session : connexion, inscription sur invitation, reinitialisation du mot
-| de passe par lien. X-Api-Key reste exige en production, comme partout
+| Authentification (roadmap etape 24), accessible sans session : connexion,
+| inscription (invitation, ou demande a valider), reinitialisation du mot de
+| passe par lien. X-Api-Key reste exige en production, comme partout
 | sous /api.
 */
 router
@@ -117,6 +119,15 @@ router
     // Corbeille (roadmap etape 19), reservee a l'admin (etape 25).
     router.get('/trash', [TrashController, 'index']).use(middleware.admin())
     router.delete('/trash/:id', [TrashController, 'destroy']).use(middleware.admin())
+
+    // Demandes d'inscription, reservees a l'admin.
+    router.get('/signup-requests', [SignupRequestsController, 'index']).use(middleware.admin())
+    router
+      .post('/signup-requests/:id/approve', [SignupRequestsController, 'approve'])
+      .use(middleware.admin())
+    router
+      .delete('/signup-requests/:id', [SignupRequestsController, 'destroy'])
+      .use(middleware.admin())
 
     // Compte connecte (roadmap etape 26).
     router.put('/user/password', [AccountController, 'updatePassword'])

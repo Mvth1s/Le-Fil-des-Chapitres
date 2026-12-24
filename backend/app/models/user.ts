@@ -28,6 +28,14 @@ export default class User extends BaseModel {
   @column()
   declare role: UserRole
 
+  // Demande d'inscription pas encore acceptee par l'administrateur
+  // (services/signup_requests.ts). null = compte actif.
+  @column.dateTime({ serializeAs: null })
+  declare pendingSince: DateTime | null
+
+  @column({ serializeAs: null })
+  declare signupNote: string | null
+
   get isAdmin() {
     return this.role === 'admin'
   }

@@ -6,6 +6,16 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Page de création de compte ouverte à tous : la demande attend l'accord de l'administrateur, qui accepte ou refuse sur la page « Demandes d'inscription ». Alerte Discord facultative (`DISCORD_SIGNUP_WEBHOOK`).
+- Drapeau du pays d'origine sur les cartes.
+
+### Modifié
+
+- État de 56 séries restées « en cours » : 29 en pause, 20 annulées, 7 terminées, d'après MangaUpdates.
+- Recherche à l'ajout : une série marquée « Completed », « Axed » ou « Canceled » sur MangaUpdates n'est plus proposée « en cours ».
+
 ## [0.9.1] - 2026-12-24
 
 ### Modifié

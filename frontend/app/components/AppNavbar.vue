@@ -22,6 +22,7 @@ const links = computed(() =>
 const loginTarget = computed(() =>
   signedOut.value && !isAuthPage(route.path) ? loginLocation(route.fullPath) : null
 )
+const pendingSignups = computed(() => user.value?.pendingSignups ?? 0)
 const loggingOut = ref(false)
 async function handleLogout() {
   if (loggingOut.value) return
@@ -134,6 +135,10 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       <ThemeSwitcher class="nav__theme" />
 
       <div v-if="user" class="nav__account">
+        <NuxtLink v-if="pendingSignups" to="/demandes" class="nav__requests" @click="closeMenu()">
+          {{ countLabel(pendingSignups, 'demande', 'demandes') }}
+          <span class="sr-only">d'inscription à traiter</span>
+        </NuxtLink>
         <NuxtLink to="/compte" class="nav__user" @click="closeMenu()">
           <span class="sr-only">Mon compte, connecté en tant que </span>{{ user.username }}
         </NuxtLink>
@@ -141,9 +146,10 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           Se déconnecter
         </AppButton>
       </div>
-      <AppButton v-else-if="loginTarget" :to="loginTarget" variant="outline" size="sm">
-        Se connecter
-      </AppButton>
+      <div v-else-if="loginTarget" class="nav__account">
+        <AppButton :to="loginTarget" variant="outline" size="sm">Se connecter</AppButton>
+        <AppButton :to="SIGNUP_PATH" size="sm">Créer un compte</AppButton>
+      </div>
     </div>
   </header>
 </template>
@@ -281,6 +287,17 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   flex-shrink: 0;
   align-items: center;
   gap: var(--space-2);
+}
+
+.nav__requests {
+  padding: 2px var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-pill);
 }
 
 .nav__user {

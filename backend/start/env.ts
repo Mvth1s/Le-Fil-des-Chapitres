@@ -119,6 +119,12 @@ const env = await Env.create(new URL('../', import.meta.url), {
     return dir
   },
 
+  /*
+  | Webhook Discord facultatif : previent l'administrateur d'une demande
+  | d'inscription (services/signup_requests.ts). Vaut mot de passe.
+  */
+  DISCORD_SIGNUP_WEBHOOK: Env.schema.string.optional(),
+
   APP_OWNER_USERNAME: Env.schema.string.optional(),
   APP_OWNER_PASSWORD: (key: string, value?: string): string | undefined =>
     Env.schema.string.optional()(key, value) === undefined ? undefined : secret(key, value),
