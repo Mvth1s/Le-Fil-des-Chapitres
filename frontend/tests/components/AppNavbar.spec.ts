@@ -143,9 +143,9 @@ describe('AppNavbar', () => {
     expect(toggle.attributes('aria-expanded')).toBe('false')
   })
 
-  it('images decoratives seulement : le logo, sans photo de profil', async () => {
+  it('images decoratives seulement : logo et drapeau de la langue, sans photo de profil', async () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
-    expect(wrapper.findAll('img').map((img) => img.attributes('alt'))).toEqual([''])
+    expect(wrapper.findAll('img').map((img) => img.attributes('alt'))).toEqual(['', ''])
   })
 })
 

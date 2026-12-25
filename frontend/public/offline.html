@@ -75,6 +75,41 @@
       margin: 0 0 24px;
       line-height: 1.5;
     }
+    figure {
+      margin: 0 0 28px;
+    }
+    blockquote {
+      position: relative;
+      margin: 0 0 20px;
+      padding: 14px 24px;
+      border: 2px solid var(--text);
+      border-radius: 32px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    blockquote::after {
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      margin-left: -9px;
+      background: var(--bg);
+      border: solid var(--text);
+      border-width: 0 2px 2px 0;
+      content: '';
+      transform: rotate(45deg);
+    }
+    blockquote span {
+      display: block;
+      margin-top: 4px;
+      font-size: 15px;
+      font-style: italic;
+      font-weight: 400;
+    }
+    figcaption {
+      font-size: 15px;
+    }
     a {
       display: inline-block;
       padding: 10px 22px;
@@ -93,15 +128,23 @@
 <body>
   <main>
     <img src="/icons/icon-192.png" alt="">
-    <h1>Pas de connexion</h1>
+    <h1>Le fil est coupé</h1>
     <p>
-      Le Fil des Chapitres a besoin du réseau pour afficher ta liste et enregistrer ta
+      Pas de connexion. Le Fil des Chapitres a besoin du réseau pour afficher ta liste et enregistrer ta
       progression. Rien n'a été modifié pendant que tu étais hors ligne.
     </p>
     <p lang="en">
       No connection. Le Fil des Chapitres needs the network to show your list and save your
       progress. Nothing was changed while you were offline.
     </p>
+    <!-- Replique : https://www.animecharactersdatabase.com/quotesby.php?cid=50684 -->
+    <figure>
+      <blockquote>
+        Dépêche-toi de faire ton travail, Navigator !
+        <span lang="en">Hurry up and do your job, Navigator!</span>
+      </blockquote>
+      <figcaption>Ha Yuri Zahard, <cite>Tower of God</cite> (anime, épisode 1)</figcaption>
+    </figure>
     <a href="/liste">Réessayer / <span lang="en">Try again</span></a>
   </main>
 </body>
