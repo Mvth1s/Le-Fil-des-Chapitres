@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .app-modal:focus-visible {
@@ -142,7 +142,7 @@ onBeforeUnmount(() => {
 .app-modal__title {
   margin: 0 0 var(--spacing-md);
   font-family: var(--font-body);
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 
 .app-modal__actions {

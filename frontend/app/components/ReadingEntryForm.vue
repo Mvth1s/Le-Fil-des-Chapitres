@@ -262,7 +262,7 @@ details[open] > .reading-entry-form__more {
 
 .reading-entry-form__textarea {
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   padding: var(--spacing-sm) var(--spacing-md);
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-md);

@@ -75,7 +75,7 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
 </script>
 
 <template>
-  <main class="page">
+  <main class="page page--form">
     <NuxtLink :to="`/catalogue/${webtoonId}`" class="back-link text-secondary">
       {{ t('← Retour à la fiche') }}
     </NuxtLink>

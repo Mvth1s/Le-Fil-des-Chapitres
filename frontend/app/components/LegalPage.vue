@@ -5,7 +5,7 @@ const updated = partialDateLabel(LEGAL_UPDATED)
 </script>
 
 <template>
-  <main class="page legal">
+  <main class="page page--narrow legal">
     <AppPageHeader
       :eyebrow="t('Le site')"
       :title="title"
@@ -17,7 +17,6 @@ const updated = partialDateLabel(LEGAL_UPDATED)
 
 <style scoped>
 .legal :deep(section) {
-  max-width: 760px;
   margin-bottom: var(--space-6);
 }
 

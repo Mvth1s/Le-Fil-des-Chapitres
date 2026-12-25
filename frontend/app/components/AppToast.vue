@@ -108,7 +108,7 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
   border-left-width: 6px;
   border-radius: var(--radius-md);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   pointer-events: auto;
 }
 
@@ -139,7 +139,7 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
   border: none;
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 20px;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
 }
@@ -154,7 +154,7 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
      contraste AA garanti par le texte, pas par la couleur d'accent. */
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   text-decoration: underline;
   text-decoration-color: var(--color-accent);

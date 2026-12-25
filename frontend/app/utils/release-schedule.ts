@@ -1,5 +1,4 @@
 import type { PublicationStatus, ReleaseFrequency, Webtoon } from '~/types/webtoon'
-import type { UserWebtoon } from '~/types/user-webtoon'
 
 /*
  * Rythme de parution (roadmap etape 17) : libelles francais et textes de la
@@ -45,17 +44,4 @@ export function releaseScheduleLabel(
   if (!day || releaseFrequency === 'irregular') return frequency
   if (releaseFrequency === 'monthly') return t('{0}, le premier {1} du mois', [frequency, day])
   return t('{0}, le {1}', [frequency, day])
-}
-
-// Section "A lire cette semaine" de l'accueil : entrees avec un nouveau
-// chapitre probable, par jour de parution (lundi d'abord) puis par titre.
-// Meme tri que GET /api/user/list/to-read-this-week.
-export function toReadThisWeek(entries: UserWebtoon[]): UserWebtoon[] {
-  return entries
-    .filter((entry) => entry.newChapterLikely)
-    .sort(
-      (a, b) =>
-        (a.webtoon.releaseDay ?? 7) - (b.webtoon.releaseDay ?? 7) ||
-        a.webtoon.title.localeCompare(b.webtoon.title, 'fr')
-    )
 }

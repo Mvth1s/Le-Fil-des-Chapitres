@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="200 45 280 260">
+  <title>Le Fil des Chapitres - icone sans fond, pour les deux themes</title>
+  <rect x="240" y="90" width="200" height="44" rx="6" fill="#8B9B6A"/>
+  <rect x="220" y="138" width="240" height="44" rx="6" fill="#8FAEC5"/>
+  <rect x="228" y="186" width="224" height="44" rx="6" fill="#C89BA5"/>
+  <rect x="208" y="234" width="264" height="44" rx="6" fill="#D4C4A0"/>
+
+  <rect x="240" y="90" width="9" height="44" rx="0" fill="#7A8A59" opacity="0.6"/>
+  <rect x="220" y="138" width="9" height="44" rx="0" fill="#7E9DB4" opacity="0.6"/>
+  <rect x="228" y="186" width="9" height="44" rx="0" fill="#B78A94" opacity="0.6"/>
+  <rect x="208" y="234" width="9" height="44" rx="0" fill="#C3B38F" opacity="0.6"/>
+
+  <rect x="240" y="90" width="6" height="44" rx="3" fill="#7A8A59" opacity="0.35"/>
+  <rect x="220" y="138" width="6" height="44" rx="3" fill="#7E9DB4" opacity="0.35"/>
+  <rect x="228" y="186" width="6" height="44" rx="3" fill="#B78A94" opacity="0.35"/>
+  <rect x="208" y="234" width="6" height="44" rx="3" fill="#C3B38F" opacity="0.35"/>
+
+  <path d="M 352 55 C 382 78, 418 102, 418 137 C 418 168, 272 162, 272 185 C 272 208, 424 218, 424 233 C 424 258, 362 276, 352 295" fill="none" stroke="#C9A96E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <circle cx="352" cy="55" r="3.5" fill="#C9A96E"/>
+  <circle cx="352" cy="295" r="3.5" fill="#C9A96E"/>
+</svg>

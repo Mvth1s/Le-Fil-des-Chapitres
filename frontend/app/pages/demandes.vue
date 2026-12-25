@@ -57,7 +57,7 @@ function dateLabel(value: string) {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page page--narrow">
     <AppPageHeader
       :eyebrow="t('Le site')"
       :title="t('Demandes d\'inscription')"
@@ -116,7 +116,6 @@ function dateLabel(value: string) {
 
 <style scoped>
 .requests {
-  max-width: 720px;
   margin: 0;
   padding: 0 var(--space-4);
   list-style: none;

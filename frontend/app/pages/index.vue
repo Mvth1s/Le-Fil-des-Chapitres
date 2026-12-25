@@ -3,7 +3,6 @@ import type { Stats } from '~/types/stats'
 import type { UserWebtoon } from '~/types/user-webtoon'
 import type { CataloguePage } from '~/utils/catalogue'
 import { countLabel, formatCount, greetingFor, readingCountLine } from '~/utils/home'
-import { toReadThisWeek } from '~/utils/release-schedule'
 
 const apiBase = useApiBase()
 // Memes cles que /statistiques et /liste : les pages partagent le
@@ -38,19 +37,16 @@ const listIsEmpty = computed(() => stats.value?.totalWebtoons === 0)
 
 // GET /api/user/list trie deja par updatedAt desc (voir user_list_controller.ts)
 // : les 4 premiers webtoons "en cours" sont donc les plus recemment repris.
+// Ceux de "Nouveaux chapitres", juste au-dessus, ne sont pas repetes.
 const readingEntries = computed(() =>
-  (entries.value ?? []).filter((entry) => entry.status === 'reading').slice(0, 4)
+  (entries.value ?? [])
+    .filter((entry) => entry.status === 'reading' && !newChapterIds.value.has(entry.id))
+    .slice(0, 4)
 )
-// "A lire cette semaine" (roadmap etape 17) : drapeau newChapterLikely
-// calcule par le backend sur GET /api/user/list. On filtre la liste deja
-// chargee (cle 'user-list' partagee) plutot que d'appeler
-// /user/list/to-read-this-week : un +1 met ainsi a jour les deux sections.
-const weekEntries = computed(() => toReadThisWeek(entries.value ?? []))
-const hasScheduledReading = computed(() =>
-  (entries.value ?? []).some(
-    (entry) => entry.status === 'reading' && entry.webtoon.releaseFrequency !== null
-  )
-)
+// Series en cours dont le releve de nuit connait des chapitres non lus.
+const newChapters = computed(() => withNewChapters(entries.value ?? []))
+const shownNewChapters = computed(() => newChapters.value.slice(0, 4))
+const newChapterIds = computed(() => new Set(shownNewChapters.value.map((entry) => entry.id)))
 
 const planCount = computed(
   () => (entries.value ?? []).filter((entry) => entry.status === 'plan_to_read').length
@@ -157,37 +153,33 @@ async function moveFocusAfterRemoval(index: number, title: string) {
           </div>
         </div>
         <div class="hero__logo">
-          <img src="/logo-square.png" alt="" width="200" height="200">
+          <img src="/logo-hero.svg" alt="" width="190" height="190">
+          <p class="hero__name" aria-hidden="true">{{ t('Le Fil des Chapitres') }}</p>
         </div>
       </div>
 
-      <section v-if="!listIsEmpty && !listError" class="section" aria-labelledby="week-title">
+      <section v-if="!listIsEmpty && !listError" class="section" aria-labelledby="new-title">
         <div class="section__head">
-          <h2 id="week-title" class="section__title">{{ t('À lire cette semaine') }}</h2>
+          <h2 id="new-title" class="section__title">{{ t('Nouveaux chapitres') }}</h2>
+          <NuxtLink v-if="newChapters.length > shownNewChapters.length" to="/liste" class="section__link">
+            {{ t('{0} séries ont des chapitres à lire →', [formatCount(newChapters.length)]) }}
+          </NuxtLink>
         </div>
 
-        <template v-if="weekEntries.length > 0">
-          <p class="section__lead">
-            {{ t('Un nouveau chapitre est probablement paru depuis ta dernière lecture : ajoute-le avec +1 chapitre une fois lu.') }}
-          </p>
-          <div class="wt-grid">
-            <WebtoonCard
-              v-for="entry in weekEntries"
-              :key="entry.id"
-              :item="entry"
-              :busy="pendingIds.has(entry.id)"
-              @increment="handleIncrement(entry)"
-            />
-          </div>
-        </template>
+        <div v-if="shownNewChapters.length > 0" class="wt-grid">
+          <WebtoonCard
+            v-for="entry in shownNewChapters"
+            :key="entry.id"
+            :item="entry"
+            :busy="pendingIds.has(entry.id)"
+            @increment="handleIncrement(entry)"
+          />
+        </div>
 
         <div v-else class="empty">
-          <h3>{{ t("Rien de neuf pour l'instant") }}</h3>
-          <p v-if="hasScheduledReading">
-            {{ t("Aucune de tes séries en cours n'a de nouveau chapitre probable depuis ta dernière lecture.") }}
-          </p>
-          <p v-else>
-            {{ t('Renseigne le jour et la fréquence de parution de tes séries en cours sur leur fiche pour voir ici celles qui ont un nouveau chapitre.') }}
+          <h3>{{ t('Tu es à jour') }}</h3>
+          <p>
+            {{ t('Les chapitres parus sont relevés chaque nuit. Dès qu\'une de tes séries en cours avance, elle apparaît ici.') }}
           </p>
         </div>
       </section>
@@ -317,7 +309,7 @@ async function moveFocusAfterRemoval(index: number, title: string) {
 
 .hero__title {
   margin: 0 0 var(--space-2);
-  font-size: 38px;
+  font-size: 2.375rem;
   line-height: var(--lh-tight);
 }
 
@@ -346,18 +338,21 @@ async function moveFocusAfterRemoval(index: number, title: string) {
   color: var(--color-on-accent);
 }
 
+/* Le nom est du texte, pas une image : il suit la couleur du theme. */
 .hero__logo {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
-.hero__logo img {
-  max-height: 200px;
-  width: auto;
-  /* Theme sombre : le nom ecrit dans le PNG est en encre foncee, illisible
-     sur la carte sombre sans cette plaque creme (--color-logo-plate). */
-  background-color: var(--color-logo-plate);
-  border-radius: var(--radius-lg);
+.hero__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  text-align: center;
 }
 
 .section {
@@ -378,13 +373,6 @@ async function moveFocusAfterRemoval(index: number, title: string) {
 .section__title {
   margin: 0;
   font-size: var(--fs-h2);
-}
-
-.section__lead {
-  max-width: 65ch;
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--color-text-soft);
 }
 
 /* Le dore du UI kit en texte (~2.6:1) echoue : texte encre, dore en soulignement. */
@@ -435,7 +423,7 @@ async function moveFocusAfterRemoval(index: number, title: string) {
   }
 
   .hero__title {
-    font-size: 32px;
+    font-size: 2rem;
   }
 
   .hero__logo {

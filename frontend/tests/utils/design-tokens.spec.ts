@@ -52,6 +52,9 @@ function contrast(a: string, b: string): number {
 
 // Seuils WCAG 2.x AA : texte courant, grand texte et composants d'interface.
 const TEXT = 4.5
+// Seuil AAA, vise pour les textes courants et les etiquettes : les traits fins
+// de Playfair se lisent mal a 4.5:1.
+const READING = 7
 const NON_TEXT = 3
 
 // Nom de token tire d'un "var(--x)" (constantes TS des composants).
@@ -74,8 +77,8 @@ const SURFACES = ['color-bg', 'color-surface', 'color-bg-sunken']
 // tokens hors liste sont decoratifs (lignes, teintes de pastilles).
 const PAIRS: Pair[] = [
   ...SURFACES.flatMap((bg) => [
-    { fg: 'color-text', bg, min: TEXT, usage: 'texte principal' },
-    { fg: 'color-text-soft', bg, min: TEXT, usage: 'texte secondaire' },
+    { fg: 'color-text', bg, min: READING, usage: 'texte principal' },
+    { fg: 'color-text-soft', bg, min: READING, usage: 'texte secondaire' },
     { fg: 'color-focus', bg, min: NON_TEXT, usage: 'contour de focus' },
     { fg: 'color-field-border', bg, min: NON_TEXT, usage: 'bordure des champs' },
     { fg: 'color-text-muted', bg, min: NON_TEXT, usage: 'icone de recherche, pastille "a lire"' },
@@ -92,10 +95,10 @@ const PAIRS: Pair[] = [
   // Rang des mieux notes (statistiques), en texte dore sur les cartes.
   { fg: 'color-focus', bg: 'color-surface', min: TEXT, usage: 'rang des mieux notes' },
   { fg: 'color-focus', bg: 'color-bg', min: TEXT, usage: 'texte dore' },
-  { fg: 'color-on-accent', bg: 'color-accent', min: TEXT, usage: 'bouton +1, filtre actif, theme coche' },
+  { fg: 'color-on-accent', bg: 'color-accent', min: READING, usage: 'bouton +1, filtre actif, theme coche' },
   // Bouton principal aussi utilise en 14px (page "Mes donnees") : seuil texte.
   { fg: 'color-on-primary', bg: 'color-primary', min: TEXT, usage: 'bouton principal' },
-  { fg: 'color-on-beige', bg: 'color-beige', min: TEXT, usage: 'bouton secondaire' },
+  { fg: 'color-on-beige', bg: 'color-beige', min: READING, usage: 'bouton secondaire' },
   // Contour des cases lues du calendrier d'activite, sur la carte.
   { fg: 'color-primary-shade', bg: 'color-surface', min: NON_TEXT, usage: 'calendrier d\'activite' },
   // Les barres des statistiques et la pastille de statut ne sont pas dans
@@ -118,9 +121,9 @@ describe.each(['light', 'dark'] as const)('design tokens contrast, %s theme (WCA
     }
   )
 
-  it.each(Object.keys(GENRE_TONE_COLORS) as GenreTone[])('%s genre tag text reaches 4.5:1', (tone) => {
+  it.each(Object.keys(GENRE_TONE_COLORS) as GenreTone[])('%s genre tag text reaches 7:1', (tone) => {
     const { fg, bg } = GENRE_TONE_COLORS[tone]
-    expect(contrast(token(theme, varName(fg)), token(theme, varName(bg)))).toBeGreaterThanOrEqual(TEXT)
+    expect(contrast(token(theme, varName(fg)), token(theme, varName(bg)))).toBeGreaterThanOrEqual(READING)
   })
 
   it('theme-color meta equals --color-bg', () => {
@@ -130,10 +133,6 @@ describe.each(['light', 'dark'] as const)('design tokens contrast, %s theme (WCA
 
 // Valeurs historiques du theme clair, documentees dans la charte.
 describe('light theme reference values', () => {
-  it('--color-on-accent on --color-accent reaches 5.03:1', () => {
-    expect(contrast(token('light', 'color-on-accent'), token('light', 'color-accent'))).toBeCloseTo(5.03, 2)
-  })
-
   it('--color-field-border reaches 3:1 on white', () => {
     expect(contrast(token('light', 'color-field-border'), '#ffffff')).toBeGreaterThanOrEqual(NON_TEXT)
   })
@@ -186,9 +185,9 @@ describe('tag pills', () => {
 })
 
 describe('minimum font size', () => {
-  it.each(['fs-tag', 'fs-small'])('--%s is at least 14px', (name) => {
+  it.each(['fs-tag', 'fs-small'])('--%s suit la taille du navigateur, 15px au moins', (name) => {
     const value = token('light', name)
-    expect(value).toMatch(/^\d+(\.\d+)?px$/)
-    expect(parseFloat(value)).toBeGreaterThanOrEqual(14)
+    expect(value).toMatch(/^\d+(\.\d+)?rem$/)
+    expect(parseFloat(value) * 16).toBeGreaterThanOrEqual(15)
   })
 })

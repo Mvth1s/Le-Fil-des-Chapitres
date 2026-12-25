@@ -111,7 +111,6 @@ async function pick(result: LookupResult) {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 720px;
   margin-bottom: var(--space-6);
   padding: var(--space-5);
   background-color: var(--color-surface);

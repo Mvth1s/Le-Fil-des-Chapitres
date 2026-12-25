@@ -42,7 +42,7 @@ const selectId = useId()
 .app-select__field {
   min-height: 44px;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   padding: var(--spacing-sm) var(--spacing-md);
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-md);

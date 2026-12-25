@@ -78,9 +78,9 @@ test('serie en cours : a jour puis +1 au-dela des chapitres parus, reste En cour
   const webtoon = await page.request.get(`/api/webtoons/${id}`)
   expect(((await webtoon.json()) as { chaptersTotal: number }).chaptersTotal).toBe(1)
 
-  // L'accueil affiche la section, vide : la progression date d'aujourd'hui.
+  // A jour : la serie n'est pas annoncee sur l'accueil.
   await gotoHydrated(page, '/')
-  const week = page.locator('section[aria-labelledby="week-title"]')
-  await expect(week.getByRole('heading', { name: 'À lire cette semaine' })).toBeVisible()
-  await expect(week).not.toContainText(title)
+  const news = page.locator('section[aria-labelledby="new-title"]')
+  await expect(news.getByRole('heading', { name: 'Nouveaux chapitres' })).toBeVisible()
+  await expect(news).not.toContainText(title)
 })
