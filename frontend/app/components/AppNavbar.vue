@@ -25,7 +25,10 @@ const loginTarget = computed(() =>
 )
 const pendingSignups = computed(() => user.value?.pendingSignups ?? 0)
 const accountLabel = computed(() => {
-  const label = t('Menu du compte de {0}', [user.value?.username ?? ''])
+  const label = t('Menu du compte de {0}, {1}', [
+    user.value?.username ?? '',
+    initials(user.value?.username ?? ''),
+  ])
   return pendingSignups.value
     ? `${label}, ${countLabel(pendingSignups.value, 'demande', 'demandes')} ${t("d'inscription à traiter")}`
     : label
@@ -172,7 +175,8 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       <template #button>
         <span class="nav__avatar" aria-hidden="true">
           {{ initials(user.username) }}
-          <span v-if="pendingSignups" class="nav__badge">{{ pendingSignups }}</span>
+          <!-- Nombre en CSS : le nom du bouton le dit deja. -->
+          <span v-if="pendingSignups" class="nav__badge" :data-count="pendingSignups" />
         </span>
       </template>
       <div class="nav__identity">
@@ -388,6 +392,10 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   position: absolute;
   top: -8px;
   right: -8px;
+}
+
+.nav__badge::before {
+  content: attr(data-count);
 }
 
 .nav__identity {

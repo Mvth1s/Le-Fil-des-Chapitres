@@ -786,7 +786,7 @@ const dictionary: Dictionary = {
     'Ce mot de passe est trop facile à deviner. Essaie plutôt trois ou quatre mots sans rapport.': 'This password is too easy to guess. Try three or four unrelated words instead.',
     'Langue du site : {0}': 'Site language: {0}',
     'Langue': 'Language',
-    'Menu du compte de {0}': 'Account menu for {0}',
+    'Menu du compte de {0}, {1}': 'Account menu for {0}, {1}',
     // Genres (backend/database/seeders/genre_seeder.ts).
     'Arts martiaux': 'Martial arts',
     'Aventure': 'Adventure',

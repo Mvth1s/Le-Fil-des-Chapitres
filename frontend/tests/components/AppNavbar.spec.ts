@@ -166,7 +166,7 @@ describe('AppNavbar - compte (etape 24)', () => {
 
     const avatar = wrapper.find('.nav__account button')
     expect(avatar.text()).toBe('LE')
-    expect(avatar.attributes('aria-label')).toBe('Menu du compte de lectrice')
+    expect(avatar.attributes('aria-label')).toBe('Menu du compte de lectrice, LE')
     expect(avatar.attributes('aria-expanded')).toBe('false')
     expect(buttonByText(wrapper, 'Se déconnecter')).toBeUndefined()
 
@@ -192,7 +192,7 @@ describe('AppNavbar - compte (etape 24)', () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
     const avatar = wrapper.find('.nav__account button')
     expect(avatar.attributes('aria-label')).toBe(
-      "Menu du compte de lou.martin, 2 demandes d'inscription à traiter"
+      "Menu du compte de lou.martin, LM, 2 demandes d'inscription à traiter"
     )
     expect(avatar.text()).toContain('LM')
     await openAccount(wrapper)

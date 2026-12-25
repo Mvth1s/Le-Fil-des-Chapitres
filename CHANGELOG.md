@@ -24,6 +24,7 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 - Drapeaux dans le menu de langue.
 - Mentions légales, cookies, conditions d'utilisation et signalement d'un contenu, liés en bas de chaque page. Page Confidentialité complétée (bases légales, Discord, transferts hors d'Europe).
 - Lire le catalogue sans compte ne dépose plus de cookie de session.
+- Contrôle d'accessibilité axe en CI (`@axe-core/playwright`), en clair et en sombre.
 - Lisibilité : textes d'un cran plus grands, boutons et champs d'au moins 44px, titres dans l'ordre, zones de recherche nommées. Un test E2E le vérifie sur 17 pages.
 - Page « Mon compte » centrée, en trois cartes : sécurité, préférences, données. Le formulaire de mot de passe s'ouvre sur place.
 - Langue du site dans un menu, à la place des deux drapeaux.

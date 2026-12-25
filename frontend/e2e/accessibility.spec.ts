@@ -1,13 +1,15 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { gotoHydrated } from './helpers'
 
 /*
-| Controle d'accessibilite sans dependance (lot accessibilite) : ordre des
+| Controle d'accessibilite : regles WCAG A et AA d'axe, dans les deux themes,
+| et regles propres au projet : ordre des
 | titres, zones de meme type nommees differemment, texte d'au moins 14px,
 | boutons et champs d'au moins 40px de haut, champs avec un nom, rien qui
-| deborde sur telephone. Il ne remplace ni axe ni un essai au lecteur d'ecran.
+| deborde sur telephone. Il ne remplace pas un essai au lecteur d'ecran.
 */
-function audit(page: Page) {
+function ownRules(page: Page) {
   return page.evaluate(() => {
     const problems: string[] = []
     const visible = (el: Element) =>
@@ -61,6 +63,23 @@ function audit(page: Page) {
   })
 }
 
+/** Regles du projet, puis axe en clair et en sombre (contrastes). */
+async function audit(page: Page) {
+  const problems = await ownRules(page)
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value
+    }, theme)
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze()
+    for (const { id, nodes } of violations) {
+      problems.push(`axe ${id} (${theme}) : ${nodes.map((node) => node.target.join(' ')).join(', ')}`)
+    }
+  }
+  return problems
+}
+
 const MEMBER_PAGES = [
   '/',
   '/catalogue',
@@ -85,6 +104,7 @@ const VISITOR_PAGES = [
   '/cookies',
   '/conditions',
   '/signalement',
+  '/nulle-part',
 ]
 
 for (const width of [390, 1280]) {
@@ -92,6 +112,7 @@ for (const width of [390, 1280]) {
     test.use({ viewport: { width, height: 900 } })
 
     test('pages du membre', async ({ page }) => {
+      test.slow()
       for (const path of MEMBER_PAGES) {
         await gotoHydrated(page, path)
         expect.soft(await audit(page), path).toEqual([])
@@ -107,6 +128,7 @@ for (const width of [390, 1280]) {
     test.describe('visiteur', () => {
       test.use({ storageState: { cookies: [], origins: [] } })
       test('pages publiques', async ({ page }) => {
+        test.slow()
         for (const path of VISITOR_PAGES) {
           await gotoHydrated(page, path)
           expect.soft(await audit(page), path).toEqual([])
