@@ -673,6 +673,7 @@ function handleSubmit() {
         <p v-if="errors.genreIds && groupIndex === 0" id="webtoon-genres-error" class="webtoon-form__error">{{ errors.genreIds }}</p>
       </fieldset>
 
+      <slot name="before-submit" />
       <div>
         <AppButton type="submit" :disabled="submitting">{{ submitLabel }}</AppButton>
       </div>

@@ -9,7 +9,13 @@ import { createUser } from '#tests/helpers/auth'
 
 const SERIES_ID = Number.parseInt('abc1234', 36)
 const record = (id: number, title: string, type = 'Manhwa') => ({
-  record: { series_id: id, title, type, year: '2019' },
+  record: {
+    series_id: id,
+    title,
+    type,
+    year: '2019',
+    image: { url: { thumb: 'https://cdn.example.test/t.jpg' } },
+  },
 })
 
 test.group('Recherche a l ajout', (group) => {
@@ -67,9 +73,17 @@ test.group('Recherche a l ajout', (group) => {
         title: "L'Aube & moi",
         type: 'Manhwa',
         year: '2019',
+        coverUrl: 'https://cdn.example.test/t.jpg',
         webtoonId: null,
       },
-      { sourceId: '17', title: 'Autre', type: 'Manhwa', year: '2019', webtoonId: known.id },
+      {
+        sourceId: '17',
+        title: 'Autre',
+        type: 'Manhwa',
+        year: '2019',
+        coverUrl: 'https://cdn.example.test/t.jpg',
+        webtoonId: known.id,
+      },
     ])
 
     const details = await client.get('/api/catalogue-lookup/abc1234').loginAs(user)

@@ -50,7 +50,7 @@ function gradientPng(width: number, height: number): Buffer {
 test('ajouter un webtoon avec un fichier de couverture, puis la voir sur la fiche', async ({
   page,
 }) => {
-  await gotoHydrated(page, '/catalogue/new')
+  await gotoHydrated(page, '/catalogue/new?manuel=1')
   await page.getByLabel('Titre', { exact: true }).fill(title)
   await page.getByLabel('Auteur', { exact: true }).fill('Auteur E2E')
 

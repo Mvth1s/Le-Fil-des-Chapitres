@@ -18,7 +18,7 @@ test('titre alternatif : creation, recherche sans accents, alerte de doublon', a
   page,
 }) => {
   // 1. Creation par le formulaire, avec un titre alternatif coreen.
-  await gotoHydrated(page, '/catalogue/new')
+  await gotoHydrated(page, '/catalogue/new?manuel=1')
   await page.getByRole('textbox', { name: 'Titre', exact: true }).fill(title)
   await page.getByLabel('Auteur').fill('Auteur E2E')
   await page.getByRole('button', { name: 'Ajouter un titre alternatif' }).click()
@@ -41,7 +41,7 @@ test('titre alternatif : creation, recherche sans accents, alerte de doublon', a
 
   // 3. Saisie du titre existant avec une autre casse : alerte non bloquante
   // avec un lien vers la fiche existante.
-  await gotoHydrated(page, '/catalogue/new')
+  await gotoHydrated(page, '/catalogue/new?manuel=1')
   await page.getByRole('textbox', { name: 'Titre', exact: true }).fill(title.toUpperCase())
   const alert = page.getByRole('status').filter({ hasText: 'Ce webtoon existe peut-être déjà' })
   await expect(alert).toBeVisible()

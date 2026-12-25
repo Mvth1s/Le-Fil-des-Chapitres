@@ -37,6 +37,7 @@ export async function searchSources(title: string) {
       title: decodeEntities(String(record.title)).slice(0, 255),
       type: String(record.type),
       year: String(record.year ?? '') || null,
+      coverUrl: httpsUrl(record.image?.url?.thumb),
     }))
   const known: { id: string; mangaupdates_id: string }[] = await db
     .from('webtoons')
@@ -64,7 +65,6 @@ export async function lookupDetails(sourceId: string) {
   const authors: string[] = (series.authors ?? [])
     .filter((row: any) => row.type === 'Author')
     .map((row: any) => String(row.name))
-  const cover = series.image?.url?.original
   const genres = await Genre.query().whereIn('slug', details?.genreSlugs ?? [])
   return {
     title,
@@ -77,10 +77,7 @@ export async function lookupDetails(sourceId: string) {
     publicationStatus: publicationStatusOf(series, manga),
     latestChapterFr: fr,
     latestChapterEn: en,
-    coverUrl:
-      typeof cover === 'string' && cover.startsWith('https://') && cover.length <= 500
-        ? cover
-        : null,
+    coverUrl: httpsUrl(series.image?.url?.original),
     mangaupdatesId: sourceId,
     mangadexId: (manga?.id as string | undefined) ?? null,
     genres: genres.map((genre) => genre.serialize()),
@@ -106,6 +103,13 @@ function publicationStatusOf(series: any, manga: any): PublicationStatus {
   if (/hiatus/i.test(text)) return 'hiatus'
   if (/discontinue|cancell?ed|dropped|axed/i.test(text)) return 'cancelled'
   return /\(completed?\)/i.test(text) ? 'finished' : 'ongoing'
+}
+
+/** Adresse acceptee par la colonne cover_url, null sinon. */
+function httpsUrl(value: unknown) {
+  return typeof value === 'string' && value.startsWith('https://') && value.length <= 500
+    ? value
+    : null
 }
 
 /** MangaUpdates renvoie "&#039;" ou "&amp;" dans ses titres. */

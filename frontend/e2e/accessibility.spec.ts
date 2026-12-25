@@ -87,6 +87,7 @@ const MEMBER_PAGES = [
   '/',
   '/catalogue',
   '/catalogue/new',
+  '/catalogue/new?manuel=1',
   '/catalogue/corbeille',
   '/liste',
   '/liste/tags',

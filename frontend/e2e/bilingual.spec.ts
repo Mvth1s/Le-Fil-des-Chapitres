@@ -26,11 +26,11 @@ test('resume dans les deux langues, puis lien personnel et changement de domaine
   await page.getByRole('button', { name: 'Anglais' }).click()
   await expect(page.getByText('A story in English.')).toBeVisible()
 
-  // Lien personnel, note en modifiant sa lecture.
+  // Lien personnel, a cote des liens officiels.
   await page.getByRole('button', { name: 'Ajouter à ma liste' }).click()
-  await page.getByText('Commentaire, lien, dates et tags').click()
+  await page.getByRole('button', { name: 'Ajouter mon lien de lecture' }).click()
   await page.getByLabel('Mon lien de lecture').fill(`https://${host}/manga/1`)
-  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await page.getByLabel('Mon lien de lecture').press('Enter')
   await expect(page.getByRole('link', { name: `${host} (ton lien)` })).toBeVisible()
 
   await gotoHydrated(page, '/liste')
