@@ -11,6 +11,7 @@ import {
   NOT_IN_LIST,
   catalogueEntries,
   catalogueQuery,
+  cataloguePageKey,
   queryValue,
   type CatalogueParam,
   type CataloguePage,
@@ -24,10 +25,14 @@ const { user, isAdmin } = useAuth()
 const signedOut = computed(() => user.value === null)
 
 // Une page de fiches, filtree par le serveur. La requete suit l'adresse.
+// Une cle par recherche : avec une cle fixe, Nuxt garderait la requete de la
+// premiere page ouverte. Au retour rapide depuis une fiche, l'ancienne page
+// peut encore exister, et la nouvelle ne suivrait plus ses propres filtres.
 const apiQuery = computed(() => catalogueQuery(route.query))
+const catalogueKey = computed(() => cataloguePageKey(apiQuery.value))
 const { data: catalogue, status: loadStatus, error, refresh } = await useFetch<CataloguePage>(
   `${apiBase}/catalogue`,
-  { key: 'catalogue', query: apiQuery }
+  { key: catalogueKey, query: apiQuery, watch: false }
 )
 const loading = computed(() => loadStatus.value === 'pending')
 const results = computed(() => catalogue.value?.data ?? [])
