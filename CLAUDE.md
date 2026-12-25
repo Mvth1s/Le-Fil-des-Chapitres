@@ -281,7 +281,7 @@ vérifiés dans `frontend/tests/utils/design-tokens.spec.ts`.
 pastilles décoratives seulement). Texte sur le bouton principal : `--color-on-primary`
 (`#25231B` en clair, plus profond que `--color-text`, 5,24:1 sur l'olive).
 
-Taille de texte minimum : 14px. Contrastes conformes WCAG AA, dans les deux thèmes.
+Taille de texte minimum : 14px (tags et badges), 15px ailleurs (`--fs-small`). Boutons et champs : 44px de haut. `e2e/accessibility.spec.ts` contrôle titres, zones, tailles et débordements. Contrastes conformes WCAG AA, dans les deux thèmes.
 
 Ne jamais introduire une couleur ou une police hors de cette liste sans validation explicite.
 

@@ -16,6 +16,7 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 ### Modifié
 
 - En-tête sur une seule ligne, du téléphone au grand écran. Liens, recherche et réglages repliés dans un menu sous 1 024 px de large.
+- Lisibilité : textes d'un cran plus grands, boutons et champs d'au moins 44px, titres dans l'ordre, zones de recherche nommées. Un test E2E le vérifie sur 17 pages.
 - Page « Mon compte » centrée, en trois cartes : sécurité, préférences, données. Le formulaire de mot de passe s'ouvre sur place.
 - Langue du site dans un menu, à la place des deux drapeaux.
 - Chiffres alignés partout : le « 1 » de « Mvth1s » ne se lit plus comme un « i ».

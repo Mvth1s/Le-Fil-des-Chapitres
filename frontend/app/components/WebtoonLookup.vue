@@ -66,7 +66,7 @@ async function pick(result: LookupResult) {
   <section class="lookup" aria-labelledby="lookup-title">
     <h2 id="lookup-title">{{ t('Remplir automatiquement') }}</h2>
     <p>{{ t('Cherche un titre : la fiche se remplit toute seule, et ses chapitres seront suivis.') }}</p>
-    <form class="lookup__form" role="search" @submit.prevent="search">
+    <form class="lookup__form" role="search" aria-labelledby="lookup-title" @submit.prevent="search">
       <AppInput v-model="query" :label="t('Titre à chercher')" type="search" autocomplete="off" />
       <AppButton type="submit" variant="outline" size="sm" :disabled="searching">
         {{ searching ? t('Recherche...') : t('Chercher') }}

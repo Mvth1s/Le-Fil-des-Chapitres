@@ -316,15 +316,15 @@ const canIncrement = computed(
   white-space: nowrap;
 }
 
-/* 40px : cible confortable au doigt, sur la couverture. */
+/* 44px : cible confortable au doigt, sur la couverture. */
 .wt-card__edit {
   position: absolute;
   top: 6px;
   right: 6px;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 50%;
   cursor: pointer;

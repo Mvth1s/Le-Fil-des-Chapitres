@@ -267,6 +267,8 @@ const dictionary: Dictionary = {
     "La suppression a échoué : ton compte n'a pas été touché.": 'Deletion failed: your account was not touched.',
     'Ton fil': 'Your thread',
     'Mon compte': 'My account',
+    'Recherche du site': 'Site search',
+    'Titres': 'Titles',
     'Sécurité': 'Security',
     'Préférences': 'Preferences',
     'Le changer déconnecte tes autres appareils.': 'Changing it signs out your other devices.',

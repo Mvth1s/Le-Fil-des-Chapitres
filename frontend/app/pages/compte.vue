@@ -384,7 +384,7 @@ async function deleteAccount() {
 
 .account__card p {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--fs-body);
   color: var(--color-text-soft);
 }
 

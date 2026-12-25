@@ -96,7 +96,7 @@ async function handleSubmit() {
 .auth-missing {
   margin: 0;
   padding: var(--spacing-sm) var(--spacing-md);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--color-text);
   background-color: var(--color-bg);
@@ -105,7 +105,7 @@ async function handleSubmit() {
 
 .auth-note {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   color: var(--color-text-soft);
 }
 </style>

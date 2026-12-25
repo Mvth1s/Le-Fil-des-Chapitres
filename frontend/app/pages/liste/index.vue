@@ -310,6 +310,7 @@ async function handleRemove() {
       </div>
       <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
+      <h2 v-if="filteredEntries.length" class="sr-only">{{ t('Titres') }}</h2>
       <div v-if="!tabCounts[statusFilter]" class="empty">
         <h2>{{ activeTab.empty }}</h2>
         <p>{{ t("Aucun webtoon de ta liste n'a ce statut pour le moment.") }}</p>
@@ -425,7 +426,8 @@ async function handleRemove() {
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
@@ -444,6 +446,8 @@ async function handleRemove() {
 /* 16px : evite le zoom automatique de Safari iOS au focus. */
 .search__field {
   flex: 1;
+  align-self: stretch;
+  min-height: 42px;
   min-width: 0;
   border: 0;
   background: none;

@@ -57,7 +57,7 @@ const dotColor = computed(() => {
   gap: var(--spacing-xs);
   font-family: var(--font-body);
   font-style: italic;
-  font-size: 14px;
+  font-size: var(--fs-tag);
   padding: 2px var(--spacing-sm);
   border-radius: 999px;
   color: var(--color-text);

@@ -35,11 +35,12 @@ const selectId = useId()
 
 .app-select__label {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
 .app-select__field {
+  min-height: 44px;
   font-family: var(--font-body);
   font-size: 16px;
   padding: var(--spacing-sm) var(--spacing-md);
