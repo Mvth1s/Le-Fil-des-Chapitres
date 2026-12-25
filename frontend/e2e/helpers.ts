@@ -122,3 +122,8 @@ export async function registerThroughUi(page: Page, account: E2EAccount) {
   await page.getByLabel('Confirme le mot de passe').fill(account.password)
   await page.getByRole('button', { name: 'Créer mon compte' }).click()
 }
+
+/** Ouvre le menu du compte (rond de profil du header). */
+export async function openAccountMenu(page: Page) {
+  await page.getByRole('button', { name: /^Menu du compte de / }).click()
+}

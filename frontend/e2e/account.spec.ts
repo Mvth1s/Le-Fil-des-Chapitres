@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated, newAccount, registerThroughUi } from './helpers'
+import { gotoHydrated, newAccount, openAccountMenu, registerThroughUi } from './helpers'
 
 // Compte (roadmap etapes 26 et 27), dans un contexte sans session : jamais
 // avec le compte partage des autres tests, qui serait supprime.
@@ -11,7 +11,8 @@ test('changer de mot de passe, deconnecter les autres appareils, supprimer le co
 }) => {
   const account = newAccount('e2e-compte')
   await registerThroughUi(page, account)
-  await page.getByRole('link', { name: account.username }).click()
+  await openAccountMenu(page)
+  await page.getByRole('link', { name: 'Mon compte' }).click()
   await expect(page).toHaveTitle('Mon compte - Le Fil des Chapitres')
   await expect(page.getByText(account.email)).toBeVisible()
 

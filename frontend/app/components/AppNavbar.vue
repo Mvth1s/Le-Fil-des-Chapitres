@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Header du UI kit (Maquette/ui-kit/nav.jsx). Pas d'avatar (decision V3).
+// Header sur une seule ligne. Rond de profil aux initiales, sans photo
+// (decision du 25/12/2026, qui remplace la V3 "pas d'avatar").
 const allLinks = [
   { to: '/', label: t('Accueil') },
   { to: '/catalogue', label: t('Catalogue') },
@@ -13,7 +14,7 @@ const route = useRoute()
 // lisible : les autres liens meneraient a la connexion. null = aucune
 // session ; undefined (etat pas encore resolu, tests de composant) garde la
 // barre complete.
-const { user, logout } = useAuth()
+const { user, isAdmin, logout } = useAuth()
 const signedOut = computed(() => user.value === null)
 const links = computed(() =>
   signedOut.value ? allLinks.filter((link) => isPublicPage(link.to)) : allLinks
@@ -23,11 +24,16 @@ const loginTarget = computed(() =>
   signedOut.value && !isAuthPage(route.path) ? loginLocation(route.fullPath) : null
 )
 const pendingSignups = computed(() => user.value?.pendingSignups ?? 0)
+const accountLabel = computed(() => {
+  const label = t('Menu du compte de {0}', [user.value?.username ?? ''])
+  return pendingSignups.value
+    ? `${label}, ${countLabel(pendingSignups.value, 'demande', 'demandes')} ${t("d'inscription à traiter")}`
+    : label
+})
 const loggingOut = ref(false)
 async function handleLogout() {
   if (loggingOut.value) return
   loggingOut.value = true
-  closeMenu()
   try {
     await logout()
   } finally {
@@ -54,7 +60,7 @@ function submitSearch() {
   void navigateTo({ path: '/catalogue', query: q ? { q } : {} })
 }
 
-// Menu mobile (< 640px). Le panneau suit le bouton dans le DOM : Tab y entre
+// Menu replie (< 1024px). Le panneau suit le bouton dans le DOM : Tab y entre
 // naturellement, sans deplacer le focus de force ni le pieger.
 const menuOpen = ref(false)
 const toggleRef = ref<HTMLButtonElement | null>(null)
@@ -127,31 +133,65 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           v-model="query"
           type="search"
           name="q"
-          :placeholder="t('Rechercher un titre...')"
+          :placeholder="t('Rechercher...')"
           autocomplete="off"
         >
       </form>
 
-      <ThemeSwitcher class="nav__theme" />
-      <LanguageSwitcher />
-
-      <div v-if="user" class="nav__account">
-        <NuxtLink v-if="pendingSignups" to="/demandes" class="nav__requests" @click="closeMenu()">
-          {{ countLabel(pendingSignups, 'demande', 'demandes') }}
-          <span class="sr-only">{{ t("d'inscription à traiter") }}</span>
-        </NuxtLink>
-        <NuxtLink to="/compte" class="nav__user" @click="closeMenu()">
-          <span class="sr-only">{{ `${t('Mon compte, connecté en tant que')} ` }}</span>{{ user.username }}
-        </NuxtLink>
-        <AppButton variant="ghost" size="sm" :disabled="loggingOut" @click="handleLogout">
-          {{ t('Se déconnecter') }}
-        </AppButton>
+      <div class="nav__setting">
+        <span class="nav__setting-name" aria-hidden="true">{{ t('Langue') }}</span>
+        <LanguageSwitcher />
       </div>
-      <div v-else-if="loginTarget" class="nav__account">
+
+      <!-- Theme : dans le menu replie, sinon dans le menu du compte ou, sans
+           compte, dans son propre menu. -->
+      <div class="nav__setting nav__setting--compact">
+        <span class="nav__setting-name" aria-hidden="true">{{ t('Thème') }}</span>
+        <ThemeSwitcher />
+      </div>
+      <AppMenu v-if="!user" class="nav__theme-menu" :label="t('Thème')">
+        <template #button>
+          <svg
+            width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.75" stroke-linecap="round" aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </svg>
+        </template>
+        <ThemeSwitcher />
+      </AppMenu>
+
+      <div v-if="loginTarget" class="nav__guest">
         <AppButton :to="loginTarget" variant="outline" size="sm">{{ t('Se connecter') }}</AppButton>
         <AppButton :to="SIGNUP_PATH" size="sm">{{ t('Créer un compte') }}</AppButton>
       </div>
     </div>
+
+    <AppMenu v-if="user" class="nav__account" :label="accountLabel">
+      <template #button>
+        <span class="nav__avatar" aria-hidden="true">
+          {{ initials(user.username) }}
+          <span v-if="pendingSignups" class="nav__badge">{{ pendingSignups }}</span>
+        </span>
+      </template>
+      <div class="nav__identity">
+        <strong>{{ user.username }}</strong>
+        <span>{{ isAdmin ? t('Administrateur') : t('Membre') }}</span>
+      </div>
+      <NuxtLink to="/compte" class="menu-item">{{ t('Mon compte') }}</NuxtLink>
+      <NuxtLink v-if="isAdmin" to="/demandes" class="menu-item">
+        {{ t("Demandes d'inscription") }}
+        <span v-if="pendingSignups" class="nav__count">{{ pendingSignups }}</span>
+      </NuxtLink>
+      <div class="nav__account-theme">
+        <span aria-hidden="true">{{ t('Thème') }}</span>
+        <ThemeSwitcher />
+      </div>
+      <button type="button" class="menu-item" :disabled="loggingOut" @click="handleLogout">
+        {{ t('Se déconnecter') }}
+      </button>
+    </AppMenu>
   </header>
 </template>
 
@@ -161,10 +201,9 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   top: 0;
   z-index: 10;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 28px;
-  min-height: 68px;
+  gap: var(--space-5);
+  height: 68px;
   padding: 0 28px;
   background-color: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
@@ -172,6 +211,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 .nav__brand {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   font-family: var(--font-display);
@@ -195,7 +235,8 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   display: flex;
   flex: 1;
   align-items: center;
-  gap: 28px;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .nav__links-wrapper {
@@ -205,7 +246,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 .nav__links {
   display: flex;
   justify-content: center;
-  gap: 26px;
+  gap: var(--space-1);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -215,29 +256,29 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
    4.5:1 sur le fond creme. Le dore reste dans le soulignement. */
 .nav__link {
   position: relative;
-  display: block;
-  padding: 22px 4px;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 10px;
   font-family: var(--font-body);
-  font-size: 14px;
-  letter-spacing: 0.01em;
+  font-size: 16px;
   color: var(--color-text);
   text-decoration: none;
   white-space: nowrap;
 }
 
-.nav__link:hover,
 .nav__link[aria-current] {
-  color: var(--color-text);
+  font-weight: 700;
 }
 
 .nav__link[aria-current]::after,
 .nav__link:hover::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 18px;
-  height: 1.5px;
+  left: 10px;
+  right: 10px;
+  bottom: 6px;
+  height: 2px;
   background-color: var(--color-accent);
 }
 
@@ -247,14 +288,20 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 .nav__search {
   display: flex;
+  flex: 0 1 210px;
   align-items: center;
-  gap: 8px;
-  min-width: 220px;
-  padding: 6px 14px;
-  color: var(--color-text-muted);
+  gap: var(--space-2);
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  color: var(--color-text-soft);
   background-color: var(--color-surface);
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-pill);
+}
+
+.nav__search svg {
+  flex-shrink: 0;
 }
 
 /* Contour porte par la pilule entiere ; un champ texte affiche de toute
@@ -271,7 +318,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   border: 0;
   background: none;
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: 16px;
   color: var(--color-text);
 }
 
@@ -279,84 +326,117 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   outline: none;
 }
 
-.nav__theme {
-  flex-shrink: 0;
+.nav__setting-name,
+.nav__setting--compact {
+  display: none;
 }
 
-.nav__account {
+.nav__guest {
   display: flex;
   flex-shrink: 0;
-  align-items: center;
   gap: var(--space-2);
 }
 
-.nav__requests {
-  padding: 2px var(--space-2);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--color-text);
-  text-decoration: none;
+.nav__guest .app-button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
   white-space: nowrap;
-  border: 1px solid var(--color-accent);
+}
+
+.nav__avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-weight: 700;
+  color: var(--color-primary-ink);
+  background-color: var(--color-primary-tint);
+  border: 2px solid var(--color-primary);
+  border-radius: 50%;
+}
+
+.nav__account :deep(.app-menu__button) {
+  border: 0;
+  border-radius: 50%;
+}
+
+.nav__account :deep(.app-menu__panel) {
+  width: 300px;
+}
+
+.nav__theme-menu :deep(.app-menu__panel) {
+  min-width: 0;
+}
+
+.nav__badge,
+.nav__count {
+  min-width: 20px;
+  padding: 0 5px;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: var(--color-on-accent);
+  background-color: var(--color-accent);
   border-radius: var(--radius-pill);
 }
 
-.nav__user {
-  font-family: var(--font-body);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text);
-  text-decoration-color: var(--color-accent);
-  text-underline-offset: var(--space-1);
-  white-space: nowrap;
+.nav__badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
 }
 
-/* Tablette : liens sur une seconde ligne, la premiere ne tient pas. */
-@media (min-width: 640px) and (max-width: 1499px) {
-  .nav__panel {
-    display: contents;
-  }
-
-  .nav__links-wrapper {
-    order: 3;
-    flex-basis: 100%;
-  }
-
-  .nav__search {
-    margin-left: auto;
-  }
-
-  .nav__link {
-    padding: 10px 4px 14px;
-  }
-
-  .nav__link[aria-current]::after,
-  .nav__link:hover::after {
-    bottom: 8px;
-  }
+.nav__identity {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin-bottom: var(--space-1);
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--color-border);
 }
 
-/* Mobile : bouton menu et panneau deroulant, sans animation. */
-@media (max-width: 639px) {
+.nav__identity span {
+  font-size: var(--fs-small);
+  color: var(--color-text-soft);
+}
+
+.nav__account-theme {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: 0 var(--space-3);
+}
+
+.nav__account-theme + .menu-item {
+  margin-top: var(--space-1);
+}
+
+/* Liens, recherche et reglages replies derriere le bouton menu. Panneau en
+   position absolue : la barre garde sa hauteur, sans animation. */
+@media (max-width: 1023px) {
   .nav {
-    justify-content: space-between;
+    gap: var(--space-3);
     padding: 0 var(--space-4);
   }
 
   .nav__brand {
-    font-size: 22px;
+    margin-right: auto;
   }
 
   .nav__toggle {
     display: grid;
+    flex-shrink: 0;
     place-items: center;
     width: 44px;
     height: 44px;
     padding: 0;
     color: var(--color-text);
     background: none;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-field-border);
+    border-radius: var(--radius-md);
     cursor: pointer;
   }
 
@@ -365,12 +445,24 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   }
 
   .nav__panel.is-open {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
     display: flex;
-    flex-basis: 100%;
     flex-direction: column;
     align-items: stretch;
-    gap: var(--space-3);
-    padding: var(--space-2) 0 var(--space-4);
+    max-height: calc(100vh - 68px);
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    overflow-y: auto;
+    background-color: var(--color-bg);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: var(--shadow-lift);
+  }
+
+  .nav__links-wrapper,
+  .nav__search {
+    flex: none;
   }
 
   .nav__links {
@@ -379,23 +471,59 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   }
 
   .nav__link {
-    padding: var(--space-3) var(--space-1);
-    font-size: 16px;
+    height: 48px;
+    padding: 0 var(--space-3);
+    font-size: 18px;
+    border-radius: var(--radius-sm);
+  }
+
+  .nav__link[aria-current] {
+    background-color: var(--color-bg-sunken);
   }
 
   .nav__link[aria-current]::after,
   .nav__link:hover::after {
-    right: auto;
-    width: 48px;
-    bottom: 6px;
+    display: none;
   }
 
-  .nav__search {
-    min-width: 0;
-  }
-
-  .nav__account {
+  .nav__setting {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
+    min-height: 56px;
+    padding: 0 var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .nav__setting--compact {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    padding-block: var(--space-2);
+  }
+
+  .nav__setting-name {
+    display: inline;
+  }
+
+  .nav__theme-menu,
+  .nav__account-theme {
+    display: none;
+  }
+
+  .nav__guest .app-button {
+    flex: 1;
+  }
+}
+
+@media (max-width: 639px) {
+  .nav__brand {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 359px) {
+  .nav__logo {
+    display: none;
   }
 }
 </style>

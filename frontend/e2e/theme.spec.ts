@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { gotoHydrated } from './helpers'
+import { gotoHydrated, openAccountMenu } from './helpers'
 import { THEME_COLORS, THEME_STORAGE_KEY } from '../app/utils/theme'
 
 // Etape 22 : theme clair par defaut, choix "Sombre" memorise et reapplique
@@ -43,6 +43,7 @@ test('le theme clair est applique par defaut', async ({ page }) => {
   await gotoHydrated(page, '/')
   expect(await themeAtBody(page)).toBe('light')
   await expect(html(page)).toHaveAttribute('data-theme', 'light')
+  await openAccountMenu(page)
   await expect(header(page).getByRole('radio', { name: 'Clair' })).toBeChecked()
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', THEME_COLORS.light)
 })
@@ -55,6 +56,7 @@ test('le choix Sombre persiste apres rechargement, sans flash', async ({ page })
   const first = await page.goto('/')
   expect(first?.headers()['content-security-policy']).toContain("script-src 'self' 'unsafe-inline'")
   await gotoHydrated(page, '/')
+  await openAccountMenu(page)
   await header(page).getByRole('radio', { name: 'Sombre' }).check()
   await expect(html(page)).toHaveAttribute('data-theme', 'dark')
   expect(await page.evaluate((key) => localStorage.getItem(key), THEME_STORAGE_KEY)).toBe('dark')
@@ -64,6 +66,7 @@ test('le choix Sombre persiste apres rechargement, sans flash', async ({ page })
   expect(await themeAtBody(page)).toBe('dark')
   await page.waitForFunction(() => !!document.querySelector<Element & { __vue_app__?: unknown }>('#__nuxt')?.__vue_app__)
   await expect(html(page)).toHaveAttribute('data-theme', 'dark')
+  await openAccountMenu(page)
   await expect(header(page).getByRole('radio', { name: 'Sombre' })).toBeChecked()
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', THEME_COLORS.dark)
   // Les tokens sombres sont bien appliques (fond --color-bg sombre).
@@ -82,8 +85,10 @@ test('un autre onglet suit le changement de theme', async ({ page, context }) =>
   await gotoHydrated(page, '/')
   const other = await context.newPage()
   await gotoHydrated(other, '/')
+  await openAccountMenu(page)
   await header(page).getByRole('radio', { name: 'Sombre' }).check()
   await expect(html(other)).toHaveAttribute('data-theme', 'dark')
+  await openAccountMenu(other)
   await expect(header(other).getByRole('radio', { name: 'Sombre' })).toBeChecked()
 })
 
@@ -102,6 +107,7 @@ test('le script de theme est le premier script execute du head', async ({ page }
 test('le mode Systeme suit prefers-color-scheme en direct', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   await gotoHydrated(page, '/')
+  await openAccountMenu(page)
   await header(page).getByRole('radio', { name: 'Système' }).check()
   await expect(html(page)).toHaveAttribute('data-theme', 'light')
 
@@ -116,6 +122,7 @@ test('le mode Systeme suit prefers-color-scheme en direct', async ({ page }) => 
 
 test('le selecteur est utilisable au clavier', async ({ page }) => {
   await gotoHydrated(page, '/')
+  await openAccountMenu(page)
   await header(page).getByRole('radio', { name: 'Clair' }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(header(page).getByRole('radio', { name: 'Sombre' })).toBeChecked()

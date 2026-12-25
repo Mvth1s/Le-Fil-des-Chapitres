@@ -91,7 +91,7 @@ describe('AppNavbar', () => {
 
   it('le bouton menu bascule aria-expanded et son libelle, et pointe vers le panneau', async () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
-    const toggle = wrapper.find('button[aria-controls]')
+    const toggle = wrapper.find('.nav__toggle')
     const panelId = toggle.attributes('aria-controls')
     expect(panelId).toBeTruthy()
     const panel = wrapper.find(`[id="${String(panelId)}"]`)
@@ -113,7 +113,7 @@ describe('AppNavbar', () => {
 
   it('Echap ferme le menu et rend le focus au bouton', async () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/', attachTo: document.body })
-    const toggle = wrapper.find('button[aria-controls]')
+    const toggle = wrapper.find('.nav__toggle')
     await toggle.trigger('click')
     const input = wrapper.find('form[role="search"] input')
     ;(input.element as HTMLInputElement).focus()
@@ -126,7 +126,7 @@ describe('AppNavbar', () => {
 
   it('un clic sur un lien ferme le menu', async () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
-    const toggle = wrapper.find('button[aria-controls]')
+    const toggle = wrapper.find('.nav__toggle')
     await toggle.trigger('click')
     await linkByLabel(wrapper, 'Ma liste').trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('false')
@@ -134,7 +134,7 @@ describe('AppNavbar', () => {
 
   it('un changement de route ferme le menu', async () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
-    const toggle = wrapper.find('button[aria-controls]')
+    const toggle = wrapper.find('.nav__toggle')
     await toggle.trigger('click')
     expect(toggle.attributes('aria-expanded')).toBe('true')
 
@@ -143,30 +143,68 @@ describe('AppNavbar', () => {
     expect(toggle.attributes('aria-expanded')).toBe('false')
   })
 
-  it("n'affiche aucun avatar", async () => {
+  it('images decoratives seulement : le logo, sans photo de profil', async () => {
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
-    expect(wrapper.html().toLowerCase()).not.toContain('avatar')
-    // Seules images : le logo et les drapeaux des langues, decoratifs.
-    const images = wrapper.findAll('img').filter((img) => !img.classes('app-flag'))
-    expect(images.map((img) => img.attributes('alt'))).toEqual([''])
+    expect(wrapper.findAll('img').map((img) => img.attributes('alt'))).toEqual([''])
   })
 })
 
+/** Ouvre le menu du compte. */
+async function openAccount(wrapper: Wrapper) {
+  await wrapper.find('.nav__account button').trigger('click')
+}
+
+function buttonByText(wrapper: Wrapper, text: string) {
+  return wrapper.findAll('button').find((button) => button.text() === text)
+}
+
 describe('AppNavbar - compte (etape 24)', () => {
-  it('affiche le pseudo et deconnecte', async () => {
+  it('rond de profil aux initiales, menu ferme au depart, puis deconnexion', async () => {
     fetchMock.mockReset()
     fetchMock.mockResolvedValue(undefined)
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
 
-    expect(wrapper.text()).toContain('lectrice')
-    const button = wrapper.findAll('button').find((b) => b.text() === 'Se déconnecter')
-    expect(button).toBeDefined()
-    await button!.trigger('click')
+    const avatar = wrapper.find('.nav__account button')
+    expect(avatar.text()).toBe('LE')
+    expect(avatar.attributes('aria-label')).toBe('Menu du compte de lectrice')
+    expect(avatar.attributes('aria-expanded')).toBe('false')
+    expect(buttonByText(wrapper, 'Se déconnecter')).toBeUndefined()
+
+    await openAccount(wrapper)
+    expect(avatar.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find('.nav__account').text()).toContain('lectrice')
+    expect(wrapper.find('.nav__account a[href="/compte"]').exists()).toBe(true)
+    await buttonByText(wrapper, 'Se déconnecter')!.trigger('click')
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' })
     expect(useState('auth-user').value).toBeNull()
     expect(navigateToMock).toHaveBeenCalledWith('/connexion')
+  })
+
+  it('administrateur : demandes en attente sur le rond et dans le menu', async () => {
+    useState('auth-user').value = {
+      id: '1',
+      username: 'lou.martin',
+      role: 'admin',
+      pendingSignups: 2,
+    }
+    const wrapper = await mountSuspended(AppNavbar, { route: '/' })
+    const avatar = wrapper.find('.nav__account button')
+    expect(avatar.attributes('aria-label')).toBe(
+      "Menu du compte de lou.martin, 2 demandes d'inscription à traiter"
+    )
+    expect(avatar.text()).toContain('LM')
+    await openAccount(wrapper)
+    expect(wrapper.find('a[href="/demandes"]').text()).toContain('2')
+  })
+
+  it('membre : pas de lien vers les demandes', async () => {
+    useState('auth-user').value = { id: '2', username: 'lectrice', role: 'user' }
+    const wrapper = await mountSuspended(AppNavbar, { route: '/' })
+    await openAccount(wrapper)
+    expect(wrapper.find('.nav__identity').text()).toContain('Membre')
+    expect(wrapper.find('a[href="/demandes"]').exists()).toBe(false)
   })
 
   it('deconnexion en echec : le compte reste affiche, avec un message', async () => {
@@ -177,10 +215,8 @@ describe('AppNavbar - compte (etape 24)', () => {
     fetchMock.mockRejectedValue(Object.assign(new Error('HTTP'), { statusCode: 502 }))
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })
 
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text() === 'Se déconnecter')!
-      .trigger('click')
+    await openAccount(wrapper)
+    await buttonByText(wrapper, 'Se déconnecter')!.trigger('click')
     await flushPromises()
 
     expect(useState('auth-user').value).not.toBeNull()
@@ -196,7 +232,7 @@ describe('AppNavbar - compte (etape 24)', () => {
 
     expect(navLinks(wrapper).map((link) => link.text())).toEqual(['Catalogue'])
     expect(wrapper.find('form[role="search"]').exists()).toBe(true)
-    expect(wrapper.text()).not.toContain('Se déconnecter')
+    expect(wrapper.find('.nav__account').exists()).toBe(false)
     const login = wrapper.findAll('a').find((link) => link.text() === 'Se connecter')
     expect(decodeURIComponent(login!.attributes('href')!)).toBe(
       '/connexion?redirect=/catalogue?q=solo'
