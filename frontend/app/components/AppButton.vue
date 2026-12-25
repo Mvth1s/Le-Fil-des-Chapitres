@@ -92,7 +92,7 @@ const tagAttrs = computed(() => {
 /* 19px + gras = "grand texte" au sens WCAG (>= 14pt/18.66px en gras). */
 .is-md {
   padding: var(--spacing-sm) var(--spacing-lg);
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 
 /*

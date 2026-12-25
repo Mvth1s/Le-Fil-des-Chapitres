@@ -43,7 +43,7 @@ function ownRules(page: Page) {
       const parent = walker.currentNode.parentElement
       if (!walker.currentNode.textContent?.trim() || !parent || !visible(parent)) continue
       const size = Number.parseFloat(getComputedStyle(parent).fontSize)
-      if (size < 14) problems.push(`texte de ${String(size)}px : ${describe(parent)}`)
+      if (size < 15) problems.push(`texte de ${String(size)}px : ${describe(parent)}`)
     }
 
     const controls =
@@ -138,5 +138,27 @@ for (const width of [390, 1280]) {
         }
       })
     })
+  })
+}
+
+// WCAG 1.4.4 et 1.4.12 : police du navigateur agrandie, puis texte espace.
+for (const [label, width, css] of [
+  ['police a 200 %', 1366, 'html{font-size:200%}'],
+  ['police a 150 % sur telephone', 390, 'html{font-size:150%}'],
+  [
+    'texte espace sur telephone',
+    390,
+    '*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}',
+  ],
+] as const) {
+  test(`${label} : aucun debordement`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    for (const path of ['/', '/catalogue', '/liste', '/compte', '/mentions-legales']) {
+      await gotoHydrated(page, path)
+      await page.addStyleTag({ content: css })
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), { message: path })
+        .toBeLessThanOrEqual(0)
+    }
   })
 }

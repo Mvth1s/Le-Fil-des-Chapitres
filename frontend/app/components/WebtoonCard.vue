@@ -212,7 +212,7 @@ const canIncrement = computed(
   margin: 0;
   font-family: var(--font-body);
   font-weight: 600;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: var(--lh-snug);
   overflow-wrap: anywhere;
 }

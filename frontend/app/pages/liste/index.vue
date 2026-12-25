@@ -453,7 +453,7 @@ async function handleRemove() {
   border: 0;
   background: none;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--color-text);
 }
 

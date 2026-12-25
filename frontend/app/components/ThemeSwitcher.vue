@@ -149,7 +149,10 @@ const options: { value: ThemeChoice; label: string }[] = THEME_CHOICES.map((valu
 /* Mobile (menu deroulant) : libelles visibles, cibles de 44px. */
 @media (max-width: 639px) {
   .theme-switcher {
+    flex-wrap: wrap;
     align-self: flex-start;
+    max-width: 100%;
+    border-radius: var(--radius-lg);
   }
 
   .theme-switcher__option {

@@ -70,7 +70,7 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
 </script>
 
 <template>
-  <main class="page">
+  <main class="page page--form">
     <NuxtLink to="/catalogue" class="back-link text-secondary">{{ t('← Retour au catalogue') }}</NuxtLink>
     <AppPageHeader
       :eyebrow="t('Catalogue')"

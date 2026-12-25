@@ -29,7 +29,7 @@ const facts = computed(() => {
   if (!value) return []
   return [
     { label: t('Artiste'), value: value.artist },
-    { label: t('Pays'), value: value.originCountry ? t(COUNTRY_LABELS[value.originCountry]) : null },
+    { label: t('Pays'), value: value.originCountry },
     { label: t('Publication'), value: releasePeriodLabel(value) },
     { label: t('Dernier chapitre en français'), value: value.latestChapterFr },
     { label: t('Dernier chapitre en anglais'), value: value.latestChapterEn },
@@ -215,6 +215,30 @@ async function handleAddToList() {
           </template>
         </AppPageHeader>
 
+        <div v-if="webtoon.genres.length > 0" class="detail__genres">
+          <AppGenreTag v-for="genre in webtoon.genres" :key="genre.id" :name="genre.name" />
+        </div>
+
+        <div class="detail__meta">
+          <!-- Rythme de parution (roadmap etape 17). -->
+          <p class="text-secondary detail__publication">
+            {{ t(PUBLICATION_STATUS_LABELS[webtoon.publicationStatus]) }}
+            <template v-if="releaseScheduleLabel(webtoon)">
+              <br>{{ releaseScheduleLabel(webtoon) }}
+            </template>
+          </p>
+          <!-- Serie non terminee : le total = chapitres parus a ce jour. -->
+          <p v-if="webtoon.chaptersTotal" class="text-secondary">
+            {{
+              webtoon.publicationStatus === 'finished'
+                ? t('{0} chapitres au total', [webtoon.chaptersTotal])
+                : t('{0} chapitres parus', [webtoon.chaptersTotal])
+            }}
+          </p>
+        </div>
+
+        <WebtoonSummary :webtoon="webtoon" />
+
         <section class="my-list" aria-labelledby="my-list-title">
           <h2 id="my-list-title" ref="listTitle" tabindex="-1" class="my-list__title">{{ t('Ma liste') }}</h2>
           <template v-if="signedOut">
@@ -302,9 +326,15 @@ async function handleAddToList() {
           </ul>
         </section>
 
-        <div v-if="webtoon.genres.length > 0" class="detail__genres">
-          <AppGenreTag v-for="genre in webtoon.genres" :key="genre.id" :name="genre.name" />
-        </div>
+        <dl v-if="facts.length > 0" class="detail__facts">
+          <div v-for="fact in facts" :key="fact.label">
+            <dt>{{ fact.label }}</dt>
+            <dd v-if="fact.label === t('Pays') && webtoon.originCountry">
+              <CountryFlag :country="webtoon.originCountry" />
+            </dd>
+            <dd v-else>{{ fact.value }}</dd>
+          </div>
+        </dl>
 
         <section
           v-if="webtoon.alternativeTitles?.length"
@@ -322,33 +352,6 @@ async function handleAddToList() {
             </li>
           </ul>
         </section>
-
-        <div class="detail__meta">
-          <!-- Rythme de parution (roadmap etape 17). -->
-          <p class="text-secondary detail__publication">
-            {{ t(PUBLICATION_STATUS_LABELS[webtoon.publicationStatus]) }}
-            <template v-if="releaseScheduleLabel(webtoon)">
-              <br>{{ releaseScheduleLabel(webtoon) }}
-            </template>
-          </p>
-          <!-- Serie non terminee : le total = chapitres parus a ce jour. -->
-          <p v-if="webtoon.chaptersTotal" class="text-secondary">
-            {{
-              webtoon.publicationStatus === 'finished'
-                ? t('{0} chapitres au total', [webtoon.chaptersTotal])
-                : t('{0} chapitres parus', [webtoon.chaptersTotal])
-            }}
-          </p>
-        </div>
-
-        <dl v-if="facts.length > 0" class="detail__facts">
-          <div v-for="fact in facts" :key="fact.label">
-            <dt>{{ fact.label }}</dt>
-            <dd>{{ fact.value }}</dd>
-          </div>
-        </dl>
-
-        <WebtoonSummary :webtoon="webtoon" />
 
         <ReadingHistory
           v-if="listEntry"
@@ -483,7 +486,6 @@ async function handleAddToList() {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 720px;
   padding: var(--space-5);
   background-color: var(--color-surface);
   border-radius: var(--radius-lg);

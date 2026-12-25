@@ -27,7 +27,7 @@ test.describe('navigateur en anglais', () => {
     await page.getByRole('button', { name: 'Français', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Ma liste' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
-    await page.getByRole('link', { name: 'Statistiques' }).click()
+    await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Statistiques' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Statistiques' })).toBeVisible()
     await page.reload()
     await expect(page.getByRole('heading', { level: 1, name: 'Statistiques' })).toBeVisible()

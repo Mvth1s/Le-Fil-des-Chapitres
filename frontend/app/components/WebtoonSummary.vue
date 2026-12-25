@@ -73,7 +73,7 @@ const cover = computed(() => coverSource(props.webtoon.coverUrl))
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-width: 65ch;
+  max-width: 75ch;
 }
 
 .summary__head {

@@ -363,7 +363,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 > En tant qu'utilisateur, je veux que ma liste, ma progression, mon historique, mes tags et mes statistiques ne soient visibles que par moi afin de partager l'instance sans rien exposer.
 
 **Règles :**
-- Toutes les données de lecture sont filtrées par le compte connecté : liste, « À lire cette semaine », progression, historique, tags (et leurs associations), export, import, statistiques et activité
+- Toutes les données de lecture sont filtrées par le compte connecté : liste, « Nouveaux chapitres », progression, historique, tags (et leurs associations), export, import, statistiques et activité
 - L'identifiant d'une donnée d'un autre compte répond 404, exactement comme un identifiant inconnu (jamais 403) : rien n'est révélé de son existence
 - Le catalogue reste partagé : une fiche de webtoon (`GET /api/webtoons/:id`) ne contient aucune donnée de liste
 - L'administrateur n'a pas accès aux listes des autres comptes
@@ -675,7 +675,7 @@ réservé aux icônes et pastilles décoratives.
 
 | Token | Hex | Rôle |
 |---|---|---|
-| `--color-text-soft` | `#5C5A4D` | Encre douce |
+| `--color-text-soft` | `#4F4D41` | Encre douce |
 | `--color-line` | `#E6E1D4` | Lignes et bordures décoratives |
 | `--color-line-soft` | `#EFEAE0` | Lignes discrètes |
 | `--color-bg-sunken` | `#F4EFE5` | Fond en creux |
@@ -685,7 +685,7 @@ réservé aux icônes et pastilles décoratives.
 
 | Token | Hex | Ratio | Usage |
 |---|---|---|---|
-| `--color-on-accent` | `#3D3B2F` | 5,03:1 sur `--color-accent` | Texte sur fond doré |
+| `--color-on-accent` | `#25231B` | 7,03:1 sur `--color-accent` | Texte sur fond doré |
 | `--color-focus` | `#8C6E35` | 4,5:1 sur `--color-bg` | Contour de focus (2 px) |
 | `--color-field-border` | `#8B8B7A` | 3,26:1 sur `--color-bg` | Bordure des champs |
 | `--color-on-primary` | `#25231B` | 5,24:1 sur `--color-primary` | Texte du bouton principal (toutes tailles) |
@@ -695,10 +695,10 @@ réservé aux icônes et pastilles décoratives.
 
 | Token | Hex clair |
 |---|---|
-| `--color-primary-ink` | `#4F5E2F` |
-| `--color-blue-ink` | `#3D5970` |
-| `--color-rose-ink` | `#7A4855` |
-| `--color-beige-ink` | `#725F33` |
+| `--color-primary-ink` | `#3F4C24` |
+| `--color-blue-ink` | `#334B5F` |
+| `--color-rose-ink` | `#673A46` |
+| `--color-beige-ink` | `#594922` |
 
 ### Thème sombre (étape 22)
 
@@ -778,9 +778,9 @@ Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dég
 | Titres de section (H2) | Playfair Display | Bold 700 | 24–28px |
 | Titres de carte (H3) | Playfair Display | SemiBold 600 | 18–20px |
 | Corps de texte, labels | Playfair Display | Regular 400 | 14–16px |
-| Badges, tags, statuts | Playfair Display | Italic 400 | 14px |
+| Badges, tags, statuts | Playfair Display | Italic 400 | 15px |
 
-Échelle des tokens (valeurs de référence du UI kit ; les titres `h1` et `h2` restent fluides dans `main.css`) : affichage 52px, H1 44px, H2 26px, H3 19px, corps 16px, petit texte 15px, tags et badges 14px (corps et petit texte un cran au-dessus du UI kit depuis le lot accessibilité). La taille minimale est 14px partout, tags et badges compris (le UI kit prévoit 12 et 13px).
+Échelle des tokens (valeurs de référence du UI kit ; les titres `h1` et `h2` restent fluides dans `main.css`) : écrites en `rem` pour suivre le réglage du navigateur, soit par défaut : affichage 52px, H1 44px, H2 26px, H3 20px, corps 17px, petit texte 16px, tags et badges 15px (au-dessus du UI kit, pour la lisibilité). La taille minimale est 15px partout, tags et badges compris (le UI kit prévoit 12 et 13px).
 
 ### Polices auto-hébergées
 
@@ -1014,7 +1014,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 ### Accessibilité
 
 - L'interface doit être utilisable sur **desktop et mobile** (design responsive)
-- Les tailles de texte minimum sont de **14px** pour garantir la lisibilité
+- Les tailles de texte minimum sont de **15px** pour garantir la lisibilité
 - Les contrastes de couleurs respectent les recommandations WCAG AA
 
 ### Sécurité

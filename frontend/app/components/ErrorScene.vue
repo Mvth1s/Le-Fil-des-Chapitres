@@ -66,7 +66,7 @@ const french = currentLocale() === 'fr'
 .error-scene__status {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 150px;
+  font-size: 9.375rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -154,7 +154,7 @@ const french = currentLocale() === 'fr'
   }
 
   .error-scene__status {
-    font-size: 110px;
+    font-size: 6.875rem;
   }
 }
 </style>

@@ -84,7 +84,7 @@ watch(
   height: 44px;
   padding: 0;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--color-text);
   background: none;
   border: 1px solid transparent;
@@ -121,7 +121,7 @@ watch(
   min-height: 44px;
   padding: 0 var(--space-3);
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   text-align: left;
   color: var(--color-text);
   text-decoration: none;

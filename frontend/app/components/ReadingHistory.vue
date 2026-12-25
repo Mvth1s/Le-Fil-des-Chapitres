@@ -116,7 +116,6 @@ watch(
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 560px;
   padding: var(--space-5);
   background-color: var(--color-surface);
   border-radius: var(--radius-lg);

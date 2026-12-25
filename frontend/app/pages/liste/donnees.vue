@@ -112,7 +112,7 @@ const sections = computed(() => {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page page--narrow">
     <AppPageHeader
       :eyebrow="t('Ton fil')"
       :title="t('Mes données')"
@@ -249,6 +249,7 @@ const sections = computed(() => {
 <style scoped>
 .back {
   margin: calc(-1 * var(--space-4)) 0 var(--space-5);
+  text-align: center;
 }
 
 .back__link {

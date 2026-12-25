@@ -282,10 +282,11 @@ vérifiés dans `frontend/tests/utils/design-tokens.spec.ts`.
 `--color-text-muted` n'est jamais utilisé pour du texte, dans aucun des deux thèmes (icônes et
 pastilles décoratives seulement). Texte sur le bouton principal : `--color-on-primary`
 (`#25231B` en clair, plus profond que `--color-text`, 5,24:1 sur l'olive).
+Textes courants, texte secondaire et étiquettes : 7:1 au moins (`READING` dans le test des tokens).
 
 Pages d'erreur : `app/error.vue`, répliques et sources dans `utils/error-scenes.ts` (jamais de réplique sans source).
 
-Taille de texte minimum : 14px (tags et badges), 15px ailleurs (`--fs-small`). Boutons et champs : 44px de haut. `e2e/accessibility.spec.ts` lance axe (WCAG A et AA) dans les deux thèmes et contrôle titres, zones, tailles et débordements. Contrastes conformes WCAG AA, dans les deux thèmes.
+Tailles en `rem`, jamais en px, pour suivre le réglage du navigateur. Minimum : 15px (tags, badges, notes), 16px ailleurs (`--fs-small`). Page au contenu étroit : `page--narrow` ou `page--form`, colonne centrée. Boutons et champs : 44px de haut. `e2e/accessibility.spec.ts` lance axe (WCAG A et AA) dans les deux thèmes et contrôle titres, zones, tailles et débordements. Contrastes conformes WCAG AA, dans les deux thèmes.
 
 Ne jamais introduire une couleur ou une police hors de cette liste sans validation explicite.
 

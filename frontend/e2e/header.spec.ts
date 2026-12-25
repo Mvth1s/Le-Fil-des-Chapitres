@@ -64,7 +64,7 @@ test('telephone : navigation, langue et theme dans le menu', async ({ page }) =>
   // Un Echap par niveau : la langue, puis le menu.
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'English', exact: true })).toBeHidden()
-  await page.getByRole('link', { name: 'Ma liste' }).click()
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Ma liste' }).click()
   await expect(page).toHaveURL(/\/liste$/)
   await expect(page.getByRole('radio', { name: 'Sombre' })).toBeHidden()
 })

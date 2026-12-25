@@ -50,7 +50,7 @@ async function save() {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page page--narrow">
     <NuxtLink to="/liste" class="back-link text-secondary">{{ t('← Retour à ma liste') }}</NuxtLink>
     <AppPageHeader
       :eyebrow="t('Ton fil')"
@@ -107,7 +107,6 @@ async function save() {
 }
 
 .sites {
-  max-width: 720px;
   margin: 0;
   padding: 0 var(--space-4);
   list-style: none;

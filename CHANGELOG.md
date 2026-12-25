@@ -6,6 +6,19 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Accueil : « Nouveaux chapitres », les séries en cours où le relevé de nuit a trouvé des chapitres non lus. Remplace « À lire cette semaine », qui restait vide faute de jour de parution sur les fiches.
+- Pied de page complet : présentation, navigation, sources des fiches créditées avec un lien, pages légales, contact, version.
+- Fiche : drapeau du pays, nom au survol, au clavier ou au toucher.
+
+### Modifié
+
+- Pages au contenu étroit centrées au lieu d'être collées à gauche (pages légales, demandes, sites de lecture, données, formulaire de fiche).
+- Fiche : résumé avant « Ma liste ».
+- Accueil : logo dessiné sans fond, lisible dans les deux thèmes.
+- Accessibilité : textes plus grands, tailles qui suivent le réglage du navigateur, contraste d'au moins 7:1 pour les textes et les étiquettes. Plus de débordement avec un texte agrandi ou espacé.
+
 ### Retiré
 
 - `GET /api/webtoons` (liste complète du catalogue) : remplacée par `GET /api/catalogue`, par pages, depuis la 0.13.0.

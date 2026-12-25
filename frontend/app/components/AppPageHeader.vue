@@ -96,7 +96,7 @@ useHead({ title: () => props.title })
 
 @media (max-width: 639px) {
   .app-page-header__title {
-    font-size: 36px;
+    font-size: 2.25rem;
   }
 }
 </style>

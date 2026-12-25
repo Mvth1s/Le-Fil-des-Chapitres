@@ -120,6 +120,14 @@ export function unreadCount(entry: UserWebtoon): number | null {
   return counts.length > 0 ? Math.max(...counts) : null
 }
 
+// Accueil : lectures en cours avec des chapitres non lus. Le plus petit retard
+// d'abord : ce sont les series suivies au fil des sorties.
+export function withNewChapters(entries: UserWebtoon[]): UserWebtoon[] {
+  return entries
+    .filter((entry) => entry.status === 'reading' && unreadCount(entry) !== null)
+    .sort((a, b) => (unreadCount(a) ?? 0) - (unreadCount(b) ?? 0))
+}
+
 // "12 à lire en FR, 20 en EN", null si rien de plus n'est connu.
 export function remainingChaptersLabel(
   entry: Pick<UserWebtoon, 'status' | 'chaptersRead'>,

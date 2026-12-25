@@ -283,7 +283,7 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
   width: 28px;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 24px;
+  font-size: 1.5rem;
   color: var(--color-focus);
 }
 
@@ -323,7 +323,7 @@ const genres = computed(() => (stats.value ? genreBars(stats.value.topGenres) : 
 .rated__rating {
   flex-shrink: 0;
   font-weight: 700;
-  font-size: 18px;
+  font-size: 1.125rem;
   white-space: nowrap;
 }
 
