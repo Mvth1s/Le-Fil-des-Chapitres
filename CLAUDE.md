@@ -271,8 +271,8 @@ variables, redéfinis sous `:root[data-theme='dark']` dans `frontend/app/assets/
 | `--color-bg` | `#1E1B15` | Fond brun chaud |
 
 Nuances, teintes, neutres, encres de genre, couvertures et ombres sombres : tableau complet dans
-`CAHIER_DES_CHARGES.md` section 9 ("Thème sombre"). Choix "Clair / Sombre / Système" dans la
-navbar, Clair par défaut, mémorisé dans `localStorage` (`lfdc-theme`, suivi entre onglets) ; attribut `data-theme`
+`CAHIER_DES_CHARGES.md` section 9 ("Thème sombre"). Choix "Clair / Sombre / Système" dans le
+menu du compte (ou son propre menu sans compte), Clair par défaut, mémorisé dans `localStorage` (`lfdc-theme`, suivi entre onglets) ; attribut `data-theme`
 posé avant le rendu par un script inline du head (`app/utils/theme.ts`). Composants : jamais de
 hex, rgba, `white` ni `black` en dur, uniquement des `var(--...)`. Ratios AA des deux thèmes
 vérifiés dans `frontend/tests/utils/design-tokens.spec.ts`.

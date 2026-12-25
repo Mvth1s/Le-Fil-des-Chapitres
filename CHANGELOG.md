@@ -6,6 +6,16 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Rond de profil aux initiales du pseudo dans l'en-tête. Il ouvre un menu : compte, demandes d'inscription (administrateur), thème, déconnexion.
+
+### Modifié
+
+- En-tête sur une seule ligne, du téléphone au grand écran. Liens, recherche et réglages repliés dans un menu sous 1 024 px de large.
+- Langue du site dans un menu, à la place des deux drapeaux.
+- Chiffres alignés partout : le « 1 » de « Mvth1s » ne se lit plus comme un « i ».
+
 ## [0.12.1] - 2026-12-24
 
 ### Modifié

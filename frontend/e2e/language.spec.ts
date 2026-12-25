@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test'
 import { gotoHydrated } from './helpers'
 
 // Site en deux langues : langue du navigateur a la premiere visite, puis
-// choix par drapeau, retenu par un cookie.
+// choix dans le menu, retenu par un cookie.
 test.describe('navigateur en anglais', () => {
   test.use({ locale: 'en-US' })
 
-  test('page en anglais des le rendu serveur, puis français au clic sur le drapeau', async ({
+  test('page en anglais des le rendu serveur, puis français choisi dans le menu', async ({
     page,
   }) => {
     const errors: string[] = []
@@ -23,7 +23,8 @@ test.describe('navigateur en anglais', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'My list' })).toBeVisible()
     expect(errors).toEqual([])
 
-    await page.getByRole('button', { name: 'Français' }).click()
+    await page.getByRole('button', { name: 'Site language: English' }).click()
+    await page.getByRole('button', { name: 'Français', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Ma liste' })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
     await page.getByRole('link', { name: 'Statistiques' }).click()

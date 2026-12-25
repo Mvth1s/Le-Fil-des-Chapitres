@@ -20,7 +20,9 @@ setup('compte E2E connecte', async ({ page }) => {
   const account = newAccount()
   await registerThroughUi(page, account)
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByText(account.username)).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: `Menu du compte de ${account.username}` })
+  ).toBeVisible()
   setRole(account.username, 'admin')
 
   mkdirSync(dirname(STORAGE_STATE), { recursive: true })

@@ -319,7 +319,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 > En tant que visiteur, je veux lire le site en français ou en anglais.
 
 **Fonctionnalités :**
-- Choix par drapeau dans l'en-tête, mémorisé dans un cookie ; à la première visite, langue du navigateur (français, sinon anglais)
+- Choix dans un menu de l'en-tête, mémorisé dans un cookie ; à la première visite, langue du navigateur (français, sinon anglais)
 - Interface, genres, dates et messages d'erreur traduits
 
 ### 6.7 Comptes (Phase 3)
@@ -344,7 +344,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - La session dure 14 jours sans activité (expiration glissante), 90 jours au plus, y compris dans l'application installée
 - Le catalogue et ses fiches se lisent sans compte, sans le lien de lecture ni aucune action ; l'accueil renvoie alors vers le catalogue
 - Toute autre page demande une session : sans session, redirection vers la connexion puis retour sur la page demandée (chemin interne uniquement)
-- Pseudo et bouton « Se déconnecter » dans l'en-tête ; après déconnexion, plus aucune donnée n'est accessible
+- Rond de profil aux initiales du pseudo dans l'en-tête, qui ouvre un menu (compte, demandes d'inscription pour l'administrateur, thème, « Se déconnecter ») ; après déconnexion, plus aucune donnée n'est accessible
 
 #### US-17 - Réinitialiser mon mot de passe
 

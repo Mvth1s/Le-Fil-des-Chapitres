@@ -2,7 +2,7 @@
 // Page publique (roadmap etape 26). Tout changement de donnee gardee, de
 // duree ou d'hebergeur doit etre repris ici : docs/SECURITE.md section 2.8.
 const CONTACT = 'mag.d3v+lefildeschapitres@pm.me'
-const UPDATED = partialDateLabel('2026-12-24')
+const UPDATED = partialDateLabel('2026-12-25')
 
 const kept = [
   {
@@ -103,7 +103,7 @@ const kept = [
     <section>
       <h2>{{ t('Cookies et sites extérieurs') }}</h2>
       <p>
-        {{ t('Un cookie,') }} <code>lfdc_session</code>{{ t(", pour rester connecté. Un second retient ta langue, seulement si tu cliques sur un drapeau. Ton choix de thème est retenu dans ton navigateur et n'est pas envoyé.") }}
+        {{ t('Un cookie,') }} <code>lfdc_session</code>{{ t(", pour rester connecté. Un second retient ta langue, seulement si tu en choisis une dans le menu. Ton choix de thème est retenu dans ton navigateur et n'est pas envoyé.") }}
       </p>
       <p>
         {{ t("Certaines couvertures viennent d'autres sites : ton navigateur les y télécharge directement, et ces sites voient ton adresse IP. Les liens de lecture mènent aussi à des sites tiers, avec leurs propres règles.") }}

@@ -550,9 +550,9 @@ Lancer le déploiement (**Deploy**). Chaque push sur `main` redéploie ensuite.
 | Backend sans clé | `curl -i https://<compte>.alwaysdata.net/api/genres` | `401` `{"message":"Unauthorized"}` |
 | Backend avec clé, sans session | `curl -i -H "X-Api-Key: <API_KEY>" https://<compte>.alwaysdata.net/api/user/list` | `401` `{"message":"Unauthorized"}` (session exigée) |
 | Page sans session | Ouvrir `https://<url-vercel>/liste` | Redirection vers `/connexion?redirect=/liste` |
-| Connexion | Se connecter avec le compte du propriétaire (section 8.3) | Retour sur la page demandée, pseudo et « Se déconnecter » dans l'en-tête ; cookie `lfdc_session` `HttpOnly`, `Secure`, `SameSite=Lax` (outils de développement du navigateur) |
+| Connexion | Se connecter avec le compte du propriétaire (section 8.3) | Retour sur la page demandée, rond de profil aux initiales dans l'en-tête ; cookie `lfdc_session` `HttpOnly`, `Secure`, `SameSite=Lax` (outils de développement du navigateur) |
 | Rôle du propriétaire | Une fois connecté, ouvrir `https://<url-vercel>/api/auth/me` | `"role":"admin"` ; le bouton « Corbeille » est visible sur le catalogue (section 8.4) |
-| Déconnexion | Bouton « Se déconnecter » | Retour sur `/connexion` ; `/liste` redirige de nouveau vers la connexion |
+| Déconnexion | Rond de profil, puis « Se déconnecter » | Retour sur `/connexion` ; `/liste` redirige de nouveau vers la connexion |
 | En-têtes de sécurité | `curl -sI https://<url-vercel>/catalogue` | `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY` |
 
 Parcours fonctionnel complet, dans le navigateur, une fois connecté (section 8.3) :

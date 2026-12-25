@@ -4,6 +4,7 @@ import {
   deleteWebtoonForever,
   gotoHydrated,
   newAccount,
+  openAccountMenu,
   registerThroughUi,
   type E2EAccount,
 } from './helpers'
@@ -54,7 +55,9 @@ test.describe('parcours complet', () => {
     // 1. Inscription sur invitation : le compte est connecte aussitot.
     await registerThroughUi(page, account)
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByText(account.username)).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: `Menu du compte de ${account.username}` })
+    ).toBeVisible()
 
     // 2. Ajout d'un titre a la liste de ce compte.
     const title = `E2E auth ${String(Date.now())}`
@@ -69,6 +72,7 @@ test.describe('parcours complet', () => {
     await expect(page.locator('.my-list__summary')).toContainText('Ch. 0')
 
     // 3. Deconnexion depuis la navbar : retour a la connexion, plus d'acces.
+    await openAccountMenu(page)
     await page.getByRole('button', { name: 'Se déconnecter' }).click()
     await expect(page).toHaveURL(/\/connexion$/)
     expect((await page.request.get('/api/user/list')).status()).toBe(401)
@@ -96,6 +100,7 @@ test('redirect externe ignore apres connexion', async ({ page }) => {
   const account = newAccount('e2e-redirect')
   await registerThroughUi(page, account)
   await expect(page).toHaveURL(/\/$/)
+  await openAccountMenu(page)
   await page.getByRole('button', { name: 'Se déconnecter' }).click()
   await expect(page).toHaveURL(/\/connexion$/)
 
@@ -125,13 +130,19 @@ test('demande de compte : attente, accord de l administrateur, connexion', async
   const admin = await browser.newContext({ storageState: STORAGE_STATE })
   const adminPage = await admin.newPage()
   await gotoHydrated(adminPage, '/catalogue')
-  await adminPage.getByRole('link', { name: /demandes? d'inscription à traiter/ }).click()
+  await expect(
+    adminPage.getByRole('button', { name: /demandes? d'inscription à traiter/ })
+  ).toBeVisible()
+  await openAccountMenu(adminPage)
+  await adminPage.getByRole('link', { name: /^Demandes d'inscription/ }).click()
   await adminPage.getByRole('button', { name: `Accepter ${account.username}` }).click()
   await expect(adminPage.getByText(`${account.username} peut maintenant se connecter.`)).toBeVisible()
   await admin.close()
 
   await login(page, account.username, account.password)
-  await expect(page.getByRole('link', { name: account.username })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: `Menu du compte de ${account.username}` })
+  ).toBeVisible()
   // Compte ordinaire : la page des demandes lui est fermée.
   await page.goto('/demandes')
   await expect(page).toHaveURL(/\/catalogue$/)
