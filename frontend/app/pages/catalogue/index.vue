@@ -32,7 +32,7 @@ const apiQuery = computed(() => catalogueQuery(route.query))
 const catalogueKey = computed(() => cataloguePageKey(apiQuery.value))
 const { data: catalogue, status: loadStatus, error, refresh } = await useFetch<CataloguePage>(
   `${apiBase}/catalogue`,
-  { key: catalogueKey, query: apiQuery, watch: false }
+  { key: catalogueKey, query: apiQuery }
 )
 const loading = computed(() => loadStatus.value === 'pending')
 const results = computed(() => catalogue.value?.data ?? [])
