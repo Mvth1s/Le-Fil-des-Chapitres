@@ -67,8 +67,11 @@ function ownRules(page: Page) {
 async function audit(page: Page) {
   const problems = await ownRules(page)
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((value) => {
+    // Contrastes mesures une fois les transitions de couleur finies.
+    await page.evaluate(async (value) => {
       document.documentElement.dataset.theme = value
+      await new Promise(requestAnimationFrame)
+      await Promise.allSettled(document.getAnimations().map((animation) => animation.finished))
     }, theme)
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
