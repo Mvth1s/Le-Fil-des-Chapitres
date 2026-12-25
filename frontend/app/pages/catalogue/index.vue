@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ORIGIN_COUNTRIES, type GenreKind, type OriginCountry, type Webtoon } from '~/types/webtoon'
-import { USER_WEBTOON_STATUSES, type UserWebtoon } from '~/types/user-webtoon'
+import { USER_WEBTOON_STATUSES } from '~/types/user-webtoon'
+import type { GenreKind } from '~/types/webtoon'
 import { STATUS_LABELS } from '~/utils/status-labels'
 import {
   CATALOGUE_INCREMENT_STATUSES,
@@ -9,44 +9,40 @@ import {
 } from '~/utils/chapter-increment'
 import {
   NOT_IN_LIST,
-  filterAndSortWebtoons,
-  type CatalogueCriteria,
-  type CatalogueSort,
+  catalogueEntries,
+  catalogueQuery,
+  queryValue,
+  type CatalogueParam,
+  type CataloguePage,
 } from '~/utils/catalogue'
 
 const apiBase = useApiBase()
+const route = useRoute()
+const router = useRouter()
 // Visiteur sans session : catalogue en lecture seule, ni liste ni ajout.
 const { user, isAdmin } = useAuth()
 const signedOut = computed(() => user.value === null)
-// Les deux appels sont lances en parallele (Promise.all) plutot qu'en serie.
-const [
-  { data: webtoons, pending, error, refresh },
-  // Statut de lecture par webtoon, pour le filtre "statut". Un echec de cet
-  // appel ne bloque pas le catalogue : seul le filtre de statut est desactive.
-  { data: entries, error: listError },
-] = await Promise.all([
-  useFetch<Webtoon[]>(`${apiBase}/webtoons`, {
-    // Cle explicite : par defaut useFetch derive sa cle de l'URL. L'URL est
-    // aujourd'hui identique en SSR et dans le navigateur ("/api", voir
-    // useApiBase()), mais une cle stable garantit que le client retrouve
-    // toujours les donnees transferees par le SSR (sinon "Hydration node
-    // mismatch").
-    key: 'webtoons-list',
-  }),
-  useFetch<UserWebtoon[]>(`${apiBase}/user/list`, {
-    key: 'user-list',
-    immediate: !signedOut.value,
-  }),
-])
-const statusByWebtoonId = computed(
-  () => new Map((entries.value ?? []).map((entry) => [entry.webtoonId, entry.status]))
+
+// Une page de fiches, filtree par le serveur. La requete suit l'adresse.
+const apiQuery = computed(() => catalogueQuery(route.query))
+const { data: catalogue, status: loadStatus, error, refresh } = await useFetch<CataloguePage>(
+  `${apiBase}/catalogue`,
+  { key: 'catalogue', query: apiQuery }
 )
-// Entree de liste par webtoon : carte de la vue grille (chip de statut,
-// progression, +1) et colonne "Chapitres" de la vue liste. Le +1 est propose
-// sur les titres "a lire" et "en cours" (issue #76), sans appel backend
-// supplementaire : catalogue et liste sont croises ici via webtoonId.
+const loading = computed(() => loadStatus.value === 'pending')
+const results = computed(() => catalogue.value?.data ?? [])
+const total = computed(() => catalogue.value?.meta.total ?? 0)
+
+// Entrees de liste des fiches affichees : chip de statut, progression et +1
+// (sur "a lire" et "en cours", issue #76).
+const entries = computed({
+  get: () => catalogueEntries(catalogue.value),
+  set: (next) => {
+    if (catalogue.value) catalogue.value = { ...catalogue.value, entries: next }
+  },
+})
 const entryByWebtoonId = computed(
-  () => new Map((entries.value ?? []).map((entry) => [entry.webtoonId, entry]))
+  () => new Map(entries.value.map((entry) => [entry.webtoonId, entry]))
 )
 // Lignes de la vue liste : l'entree est lue une seule fois par titre.
 const tableRows = computed(() =>
@@ -58,58 +54,71 @@ function handleIncrement(webtoonId: string) {
   if (entry) void increment(entry)
 }
 
-// Filtrage cote client : le catalogue est petit (usage personnel), un
-// filtrage serveur n'apporterait rien.
-const route = useRoute()
-const router = useRouter()
-
-// Recherche lue dans ?q= (recherche globale du header, decision V8) au
-// chargement et a chaque changement d'URL ; en retour, la saisie (debouncee)
-// est recopiee dans l'URL par replace, sans empiler d'historique.
-function queryText(): string {
-  return typeof route.query.q === 'string' ? route.query.q : ''
-}
-const search = ref(queryText())
-const debouncedSearch = useDebouncedRef(search, 300)
-// Derniere valeur de q ecrite (ou recue) par la page. Le retour de notre
-// propre replace porte cette valeur : on l'ignore, sans ecraser la saisie en
-// cours. Comparer a queryText() ne suffit pas : tant que replace n'a pas
-// abouti, l'URL porte encore l'ancienne valeur (ex. "abc" tape puis efface
-// avant la fin de la navigation : l'effacement etait perdu). Un replace
-// interrompu par le suivant est annule par vue-router : pas de retour perime.
-let lastQ = queryText()
+// Derniere adresse demandee : deux changements rapproches s'ajoutent, meme si
+// la premiere navigation n'a pas encore abouti. Remplacee, pas empilee dans
+// l'historique ; seul un changement de page y ajoute une etape (AppPagination).
+let wanted = { ...route.query }
 watch(
-  () => route.query.q,
-  () => {
-    const q = queryText()
-    if (q === lastQ) return
-    lastQ = q
-    search.value = q
+  () => route.query,
+  (query) => {
+    wanted = { ...query }
   }
 )
-watch(debouncedSearch, (value) => {
-  if (value === lastQ) return
-  lastQ = value
-  void router.replace({ query: { ...route.query, q: value || undefined } })
-})
-const genreId = ref('')
-const themeId = ref('')
-const audienceId = ref('')
-const country = ref<OriginCountry | ''>('')
-const status = ref<CatalogueCriteria['status']>('')
-const author = ref('')
-const sort = ref<CatalogueSort>('title')
+function setParams(changes: Partial<Record<CatalogueParam | 'vue', string>>, keepPage = false) {
+  wanted = { ...wanted }
+  if (!keepPage) delete wanted.page
+  for (const [name, value] of Object.entries(changes)) {
+    if (value) wanted[name] = value
+    else Reflect.deleteProperty(wanted, name)
+  }
+  void router.replace({ query: wanted })
+}
+
+// Champ de texte lie a l'adresse (?q= vient aussi de la recherche du header).
+// La saisie est recopiee apres 300 ms. Le retour de notre propre navigation
+// porte la derniere valeur ecrite : il est ignore, sinon il ecraserait la
+// saisie en cours.
+function textParam(name: 'q' | 'auteur') {
+  const text = ref(queryValue(route.query, name))
+  let last = text.value
+  watch(
+    () => queryValue(route.query, name),
+    (value) => {
+      if (value === last) return
+      last = value
+      text.value = value
+    }
+  )
+  watch(useDebouncedRef(text, 300), (value) => {
+    if (value === last) return
+    last = value
+    setParams({ [name]: value })
+  })
+  return text
+}
+const search = textParam('q')
+const author = textParam('auteur')
+
+function choiceParam(name: CatalogueParam) {
+  return computed({
+    get: () => queryValue(route.query, name),
+    set: (value) => {
+      setParams({ [name]: value })
+    },
+  })
+}
+const genre = choiceParam('genre')
+const theme = choiceParam('theme')
+const audience = choiceParam('public')
+const country = choiceParam('pays')
+const status = choiceParam('statut')
+const sort = choiceParam('tri')
 
 // Seuls les genres, themes, publics et pays presents dans le catalogue.
 function optionsOfKind(kind: GenreKind) {
-  const genres = new Map<string, string>()
-  for (const webtoon of webtoons.value ?? []) {
-    for (const genre of webtoon.genres) {
-      if (genre.kind === kind) genres.set(genre.id, t(genre.name))
-    }
-  }
-  const options = [...genres]
-    .map(([value, label]) => ({ value, label }))
+  const options = (catalogue.value?.options.genres ?? [])
+    .filter((option) => option.kind === kind)
+    .map((option) => ({ value: option.slug, label: t(option.name) }))
     .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
   return [{ value: '', label: t('Tous') }, ...options]
 }
@@ -118,19 +127,11 @@ const themeOptions = computed(() => optionsOfKind('theme'))
 const audienceOptions = computed(() => optionsOfKind('public'))
 const countryOptions = computed(() => [
   { value: '', label: t('Tous') },
-  ...ORIGIN_COUNTRIES.filter((code) =>
-    webtoons.value?.some((webtoon) => webtoon.originCountry === code)
-  ).map((code) => ({ value: code, label: t(COUNTRY_LABELS[code]) })),
+  ...(catalogue.value?.options.countries ?? []).map((code) => ({
+    value: code,
+    label: t(COUNTRY_LABELS[code]),
+  })),
 ])
-
-const authorOptions = computed(() => {
-  const authors = [...new Set((webtoons.value ?? []).map((webtoon) => webtoon.author))]
-  authors.sort((a, b) => a.localeCompare(b, 'fr'))
-  return [
-    { value: '', label: t('Tous les auteurs') },
-    ...authors.map((name) => ({ value: name, label: name })),
-  ]
-})
 
 const statusOptions = [
   { value: '', label: t('Tous les statuts') },
@@ -139,62 +140,45 @@ const statusOptions = [
 ]
 
 const sortOptions = [
-  { value: 'title', label: t('Titre (A-Z)') },
+  { value: '', label: t('Titre (A-Z)') },
   { value: 'recent', label: t("Date d'ajout (plus récent)") },
   { value: 'chapters', label: t('Nombre de chapitres') },
 ]
 
-const results = computed(() =>
-  filterAndSortWebtoons(
-    webtoons.value ?? [],
-    {
-      search: debouncedSearch.value,
-      genreId: genreId.value,
-      themeId: themeId.value,
-      audienceId: audienceId.value,
-      country: country.value,
-      status: status.value,
-      author: author.value,
-      sort: sort.value,
-    },
-    statusByWebtoonId.value
-  )
-)
-
-const hasActiveFilters = computed(
+// Filtres replies sur telephone : leur nombre s'affiche sur le bouton.
+const activeFilters = computed(
   () =>
-    !!(
-      search.value ||
-      genreId.value ||
-      themeId.value ||
-      audienceId.value ||
-      country.value ||
-      status.value ||
-      author.value ||
-      sort.value !== 'title'
-    )
+    [author, theme, audience, country, status, sort].filter((param) => param.value !== '').length
+)
+const filtersOpen = ref(activeFilters.value > 0)
+const hasActiveFilters = computed(
+  () => search.value !== '' || genre.value !== '' || activeFilters.value > 0
 )
 
 function resetFilters() {
   search.value = ''
-  genreId.value = ''
-  themeId.value = ''
-  audienceId.value = ''
-  country.value = ''
-  status.value = ''
   author.value = ''
-  sort.value = 'title'
+  setParams({ q: '', auteur: '', genre: '', theme: '', public: '', pays: '', statut: '', tri: '' })
 }
 
 // Vue grille / liste memorisee dans l'URL (?vue=liste) : survit au
 // rechargement et au partage du lien, sans souci d'hydratation SSR.
 const view = computed(() => (route.query.vue === 'liste' ? 'list' : 'grid'))
 function setView(next: 'grid' | 'list') {
-  // q depuis lastQ : un replace de recherche encore en cours n'est pas perdu.
-  void router.replace({
-    query: { ...route.query, q: lastQ || undefined, vue: next === 'list' ? 'liste' : undefined },
-  })
+  setParams({ vue: next === 'list' ? 'liste' : '' }, true)
 }
+
+// Changement de page : retour en haut des resultats, clavier compris.
+const resultsTitle = ref<HTMLElement | null>(null)
+watch(
+  () => catalogue.value?.meta.page,
+  async (page, previous) => {
+    if (page === undefined || previous === undefined) return
+    await nextTick()
+    resultsTitle.value?.focus({ preventScroll: true })
+    resultsTitle.value?.scrollIntoView({ block: 'start' })
+  }
+)
 </script>
 
 <template>
@@ -218,14 +202,14 @@ function setView(next: 'grid' | 'list') {
       </template>
     </AppPageHeader>
 
-    <p v-if="pending" class="text-secondary">{{ t('Chargement du catalogue...') }}</p>
+    <p v-if="loading && !catalogue" class="text-secondary">{{ t('Chargement du catalogue...') }}</p>
 
     <div v-else-if="error" class="error-box">
       <p>{{ t('Impossible de charger le catalogue pour le moment.') }}</p>
       <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
 
-    <div v-else-if="webtoons?.length === 0" class="empty">
+    <div v-else-if="total === 0 && !hasActiveFilters" class="empty">
       <h2>{{ t('Le catalogue est vide') }}</h2>
       <template v-if="!signedOut">
         <p>{{ t('Ajoute un premier webtoon pour commencer à construire ta bibliothèque.') }}</p>
@@ -260,43 +244,52 @@ function setView(next: 'grid' | 'list') {
               :placeholder="t('Titre ou auteur...')"
             >
           </div>
-          <span class="filters__divider" aria-hidden="true" />
           <div class="chips chips--genres" role="group" :aria-label="t('Genre')">
             <button
               v-for="option in genreOptions"
               :key="option.value"
               type="button"
               class="chip"
-              :aria-pressed="genreId === option.value"
-              @click="genreId = option.value"
+              :aria-pressed="genre === option.value"
+              @click="genre = option.value"
             >
               {{ option.label }}
             </button>
           </div>
         </div>
 
-        <div class="filters__selects">
+        <button
+          type="button"
+          class="filters__toggle"
+          :aria-expanded="filtersOpen"
+          aria-controls="catalogue-filters"
+          @click="filtersOpen = !filtersOpen"
+        >
+          {{ activeFilters > 0 ? t('Filtres et tri ({0})', [activeFilters]) : t('Filtres et tri') }}
+        </button>
+        <div id="catalogue-filters" class="filters__selects" :class="{ 'is-open': filtersOpen }">
           <AppSelect
             v-if="!signedOut"
             v-model="status"
             :label="t('Statut dans ma liste')"
             :options="statusOptions"
-            :disabled="!!listError"
           />
-          <AppSelect v-model="themeId" :label="t('Thème')" :options="themeOptions" />
-          <AppSelect v-model="audienceId" :label="t('Public')" :options="audienceOptions" />
+          <AppSelect v-model="theme" :label="t('Thème')" :options="themeOptions" />
+          <AppSelect v-model="audience" :label="t('Public')" :options="audienceOptions" />
           <AppSelect v-model="country" :label="t('Pays')" :options="countryOptions" />
-          <AppSelect v-model="author" :label="t('Auteur')" :options="authorOptions" />
+          <AppInput
+            v-model="author"
+            :label="t('Auteur')"
+            type="search"
+            autocomplete="off"
+            :placeholder="t('Tous les auteurs')"
+          />
           <AppSelect v-model="sort" :label="t('Trier par')" :options="sortOptions" />
         </div>
       </section>
-      <p v-if="listError" class="text-secondary" role="status">
-        {{ t('Liste de lecture indisponible : le filtre par statut est désactivé.') }}
-      </p>
-
       <div class="toolbar">
         <p class="toolbar__count" aria-live="polite">
-          {{ countLabel(results.length, 'titre', 'titres') }}
+          {{ countLabel(total, 'titre', 'titres') }}
         </p>
         <div class="toolbar__actions">
           <AppButton v-if="hasActiveFilters" variant="ghost" size="sm" @click="resetFilters">
@@ -323,7 +316,7 @@ function setView(next: 'grid' | 'list') {
         </div>
       </div>
 
-      <h2 v-if="results.length" class="sr-only">{{ t('Titres') }}</h2>
+      <h2 v-if="results.length" ref="resultsTitle" class="sr-only" tabindex="-1">{{ t('Titres') }}</h2>
       <div v-if="results.length === 0" class="empty">
         <h2>{{ t('Aucun résultat') }}</h2>
         <p>{{ t('Aucun titre ne correspond à ces critères. Essaie un autre terme ou un autre filtre.') }}</p>
@@ -332,7 +325,7 @@ function setView(next: 'grid' | 'list') {
         </AppButton>
       </div>
 
-      <div v-else-if="view === 'grid'" class="wt-grid">
+      <div v-else-if="view === 'grid'" class="wt-grid" :aria-busy="loading">
         <WebtoonCard
           v-for="webtoon in results"
           :key="webtoon.id"
@@ -393,25 +386,25 @@ function setView(next: 'grid' | 'list') {
               <td>
                 <span class="table__tags">
                   <AppGenreTag
-                    v-for="genre in webtoon.genres.slice(0, 4)"
-                    :key="genre.id"
-                    :name="genre.name"
+                    v-for="tag in webtoon.genres.slice(0, 4)"
+                    :key="tag.id"
+                    :name="tag.name"
                   />
                 </span>
               </td>
               <td v-if="!signedOut">
-                <AppStatusChip
-                  v-if="statusByWebtoonId.get(webtoon.id)"
-                  :status="statusByWebtoonId.get(webtoon.id)!"
-                />
-                <!-- Liste non chargee : statut inconnu, pas "hors liste". -->
-                <span v-else-if="listError" class="table__none">-</span>
+                <AppStatusChip v-if="entry" :status="entry.status" />
                 <span v-else class="table__none">{{ t('Pas dans ma liste') }}</span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
+      <AppPagination
+        v-if="catalogue"
+        :page="catalogue.meta.page"
+        :last-page="catalogue.meta.lastPage"
+      />
     </template>
   </main>
 </template>
@@ -429,7 +422,7 @@ function setView(next: 'grid' | 'list') {
   gap: var(--space-4);
 }
 
-/* .filter-rail du UI kit : recherche, filet, puces de genre ; retour a la
+/* .filter-rail du UI kit : recherche, puces de genre ; retour a la
    ligne. Sur mobile, une seule rangee qui defile : une vingtaine de genres
    repousseraient les resultats hors de l'ecran. */
 .filters__rail {
@@ -480,12 +473,23 @@ function setView(next: 'grid' | 'list') {
   outline: none;
 }
 
-.filters__divider {
-  width: 1px;
-  height: 22px;
-  margin: 0 6px;
-  background-color: var(--color-line);
+/* Telephone seulement : les filtres repousseraient les resultats hors de l'ecran. */
+.filters__toggle {
+  display: none;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
 }
+
 
 .chips {
   display: flex;
@@ -521,7 +525,7 @@ function setView(next: 'grid' | 'list') {
 
 .filters__selects {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: var(--space-3) var(--space-4);
 }
 
@@ -655,12 +659,17 @@ function setView(next: 'grid' | 'list') {
 }
 
 @media (max-width: 639px) {
-  .filters__divider {
-    display: none;
-  }
 
   .search {
     flex-basis: 100%;
+  }
+
+  .filters__toggle {
+    display: inline-flex;
+  }
+
+  .filters__selects:not(.is-open) {
+    display: none;
   }
 
   /* Deux colonnes : six listes empilees cacheraient les resultats. */

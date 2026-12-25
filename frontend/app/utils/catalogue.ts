@@ -1,77 +1,55 @@
-import type { OriginCountry, Webtoon } from '~/types/webtoon'
-import type { UserWebtoonStatus } from '~/types/user-webtoon'
-import { normalizeSearch } from './search'
-
-export type CatalogueSort = 'title' | 'recent' | 'chapters'
+import type { LocationQuery } from 'vue-router'
+import type { GenreKind, OriginCountry, Webtoon } from '~/types/webtoon'
+import type { UserWebtoon } from '~/types/user-webtoon'
 
 // Valeur speciale du filtre de statut : titres absents de la liste de lecture.
 export const NOT_IN_LIST = 'none'
 
-export interface CatalogueCriteria {
-  search: string
-  genreId: string // '' = tous
-  themeId: string // '' = tous
-  audienceId: string // '' = tous
-  country: OriginCountry | '' // '' = tous
-  status: UserWebtoonStatus | typeof NOT_IN_LIST | '' // '' = tous
-  author: string // '' = tous
-  sort: CatalogueSort
+// Reponse de GET /api/catalogue (backend/app/controllers/catalogue_controller.ts).
+export interface CataloguePage {
+  data: Webtoon[]
+  entries: Omit<UserWebtoon, 'webtoon'>[]
+  options: {
+    genres: { slug: string; name: string; kind: GenreKind }[]
+    countries: OriginCountry[]
+  }
+  meta: { total: number; page: number; perPage: number; lastPage: number }
 }
 
-// Fonction pure (testable sans Nuxt) : filtre puis trie le catalogue.
-// statusByWebtoonId : statut de lecture de chaque webtoon present dans la liste.
-export function filterAndSortWebtoons(
-  webtoons: Webtoon[],
-  criteria: CatalogueCriteria,
-  statusByWebtoonId: Map<string, UserWebtoonStatus>
-): Webtoon[] {
-  const query = normalizeSearch(criteria.search)
+// Adresse de la page -> parametres de l'API. Tout l'etat vit dans l'adresse :
+// il survit au rechargement, au bouton Precedent et au partage.
+export const CATALOGUE_PARAMS = {
+  q: 'q',
+  auteur: 'author',
+  genre: 'genre',
+  theme: 'theme',
+  public: 'audience',
+  pays: 'country',
+  statut: 'status',
+  tri: 'sort',
+  page: 'page',
+} as const
+export type CatalogueParam = keyof typeof CATALOGUE_PARAMS
 
-  const filtered = webtoons.filter((webtoon) => {
-    // Titre principal, auteur, artiste et titres alternatifs (roadmap etape 16).
-    if (
-      query &&
-      ![webtoon.title, webtoon.author, webtoon.artist ?? '', ...(webtoon.alternativeTitles ?? []).map((t) => t.title)].some(
-        (text) => normalizeSearch(text).includes(query)
-      )
-    ) {
-      return false
-    }
-    // Genre, theme et public se cumulent (ET).
-    const wanted = [criteria.genreId, criteria.themeId, criteria.audienceId].filter(Boolean)
-    if (!wanted.every((id) => webtoon.genres.some((genre) => genre.id === id))) {
-      return false
-    }
-    if (criteria.country && webtoon.originCountry !== criteria.country) {
-      return false
-    }
-    if (criteria.author && webtoon.author !== criteria.author) {
-      return false
-    }
-    if (criteria.status) {
-      const status = statusByWebtoonId.get(webtoon.id)
-      if (criteria.status === NOT_IN_LIST ? status !== undefined : status !== criteria.status) {
-        return false
-      }
-    }
-    return true
-  })
+export function queryValue(query: LocationQuery, name: string): string {
+  const value = query[name]
+  return typeof value === 'string' ? value : ''
+}
 
-  // slice() : sort() trie en place, on ne modifie pas le tableau d'entree.
-  const byTitle = (a: Webtoon, b: Webtoon) =>
-    a.title.localeCompare(b.title, 'fr', { sensitivity: 'base' })
+export function catalogueQuery(query: LocationQuery): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(CATALOGUE_PARAMS)
+      .map(([name, param]) => [param, queryValue(query, name)] as const)
+      .filter(([, value]) => value !== '')
+  )
+}
 
-  // En cas d'egalite sur le critere principal, on departage par titre.
-  return filtered.slice().sort((a, b) => {
-    if (criteria.sort === 'recent') {
-      return b.createdAt.localeCompare(a.createdAt) || byTitle(a, b)
-    }
-    if (criteria.sort === 'chapters') {
-      // null en fin de liste, puis ordre decroissant (les plus longs d'abord).
-      if (a.chaptersTotal === null) return b.chaptersTotal === null ? byTitle(a, b) : 1
-      if (b.chaptersTotal === null) return -1
-      return b.chaptersTotal - a.chaptersTotal || byTitle(a, b)
-    }
-    return byTitle(a, b)
+/** Entrees de liste avec leur fiche, forme attendue par les cartes et le +1. */
+export function catalogueEntries(page: CataloguePage | null | undefined): UserWebtoon[] {
+  if (!page) return []
+  const byId = new Map(page.data.map((webtoon) => [webtoon.id, webtoon]))
+  return page.entries.flatMap((entry) => {
+    const webtoon = byId.get(entry.webtoonId)
+    return webtoon ? [{ ...entry, webtoon }] : []
   })
 }

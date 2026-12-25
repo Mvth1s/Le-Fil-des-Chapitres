@@ -197,7 +197,7 @@ test('visiteur : catalogue et fiche lisibles, sans lien de lecture ni action', a
 
     // Ni dans la page rendue par le serveur, ni dans l'API.
     expect(await (await page.request.get(`/catalogue/${id}`)).text()).not.toContain(link)
-    expect(await (await page.request.get('/api/webtoons')).text()).not.toContain(link)
+    expect(await (await page.request.get('/api/catalogue')).text()).not.toContain(link)
 
     await page.locator('main').getByRole('link', { name: 'Se connecter' }).click()
     await expectLoginRedirect(page, `/catalogue/${id}`)

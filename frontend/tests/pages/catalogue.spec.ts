@@ -38,17 +38,33 @@ const WEBTOON_1_ACTION: Webtoon = {
 const fetched = vi.hoisted(() => ({
   catalogue: [] as Webtoon[],
   list: [] as UserWebtoon[],
+  total: undefined as number | undefined,
+  lastPage: 1,
 }))
 
-// useFetch remplace : par defaut le catalogue contient un titre, la liste est vide.
-mockNuxtImport('useFetch', () => (url: string) =>
-  Promise.resolve({
-    data: ref(url.endsWith('/webtoons') ? fetched.catalogue : fetched.list),
-    pending: ref(false),
+// useFetch remplace : le serveur filtre et pagine, la page affiche ce qu'il
+// renvoie. query : parametres envoyes a l'API.
+const request = vi.hoisted(() => ({ query: null as null | { value: Record<string, string> } }))
+mockNuxtImport('useFetch', () => (_url: string, options: { query: { value: Record<string, string> } }) => {
+  request.query = options.query
+  return Promise.resolve({
+    data: ref({
+      data: fetched.catalogue,
+      entries: fetched.list,
+      options: {
+        genres: [
+          { slug: 'action', name: 'Action', kind: 'genre' },
+          { slug: 'romance', name: 'Romance', kind: 'genre' },
+        ],
+        countries: ['KR'],
+      },
+      meta: { total: fetched.total ?? fetched.catalogue.length, page: 1, perPage: 48, lastPage: fetched.lastPage },
+    }),
+    status: ref('success'),
     error: ref(null),
     refresh: vi.fn(),
   })
-)
+})
 
 // $fetch (PATCH du +1) : auto-import Nuxt remplace, aucune requete reseau.
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }))
@@ -57,6 +73,8 @@ mockNuxtImport('$fetch', () => fetchMock)
 beforeEach(() => {
   fetched.catalogue = [WEBTOON]
   fetched.list = []
+  fetched.total = undefined
+  fetched.lastPage = 1
   fetchMock.mockReset()
 })
 
@@ -112,7 +130,7 @@ describe('page catalogue : recherche et ?q=', () => {
     await searchInput(wrapper).setValue('')
     await flushPromises()
     expect(replace).toHaveBeenCalledTimes(1)
-    expect(replace).toHaveBeenCalledWith({ query: { q: undefined, vue: 'liste' } })
+    expect(replace).toHaveBeenCalledWith({ query: { vue: 'liste' } })
     expect(push).not.toHaveBeenCalled()
   })
 })
@@ -146,7 +164,7 @@ describe('page catalogue : course entre saisie et URL', () => {
     await flushPromises()
 
     expect(searchInput(wrapper).element.value).toBe('')
-    expect(replace).toHaveBeenLastCalledWith({ query: { q: undefined } })
+    expect(replace).toHaveBeenLastCalledWith({ query: {} })
   })
 
   it('une navigation externe vers ?q=foo remplit le champ sans replace', async () => {
@@ -164,6 +182,14 @@ describe('page catalogue : course entre saisie et URL', () => {
   })
 })
 
+/** La navigation du routeur aboutit apres quelques tours de boucle. */
+async function expectQuery(expected: Record<string, string>) {
+  vi.useRealTimers()
+  await vi.waitFor(() => {
+    expect(request.query?.value).toEqual(expected)
+  })
+}
+
 function count(wrapper: Wrapper) {
   return wrapper.get('.toolbar__count').text()
 }
@@ -177,22 +203,40 @@ function chip(wrapper: Wrapper, group: string, label: string) {
 }
 
 describe('page catalogue : filtres et affichage', () => {
-  it('une puce de genre filtre et "Tous" annule le filtre', async () => {
-    fetched.catalogue = [WEBTOON_1_ACTION, WEBTOON_2]
-    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue' })
-    expect(count(wrapper)).toBe('2 titres')
+  it('une puce de genre passe dans l adresse, puis dans la requete', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?page=3' })
+    await expectQuery({ page: '3' })
 
     await chip(wrapper, 'Genre', 'Romance').trigger('click')
+    // Un filtre change : retour a la premiere page.
+    await expectQuery({ genre: 'romance' })
     expect(chip(wrapper, 'Genre', 'Romance').attributes('aria-pressed')).toBe('true')
-    expect(chip(wrapper, 'Genre', 'Tous').attributes('aria-pressed')).toBe('false')
-    expect(count(wrapper)).toBe('1 titre')
-    expect(wrapper.text()).toContain('True Beauty')
-    expect(wrapper.text()).not.toContain('Solo Leveling')
 
     await chip(wrapper, 'Genre', 'Tous').trigger('click')
+    await expectQuery({})
     expect(chip(wrapper, 'Genre', 'Tous').attributes('aria-pressed')).toBe('true')
-    expect(chip(wrapper, 'Genre', 'Romance').attributes('aria-pressed')).toBe('false')
-    expect(count(wrapper)).toBe('2 titres')
+  })
+
+  it('auteur : champ de recherche, recopie dans l adresse', async () => {
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?tri=recent' })
+    vi.useFakeTimers()
+    await wrapper.get('#catalogue-filters input[type="search"]').setValue('chugong')
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+    await flushPromises()
+    await expectQuery({ author: 'chugong', sort: 'recent' })
+    expect(wrapper.get('.filters__toggle').text()).toBe('Filtres et tri (2)')
+  })
+
+  it('pages : liens qui gardent les filtres, page courante annoncee', async () => {
+    fetched.total = 500
+    fetched.lastPage = 11
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?genre=action' })
+    expect(count(wrapper)).toBe('500 titres')
+    const nav = wrapper.get('nav[aria-label="Pages"]')
+    expect(nav.findAll('[aria-current="page"]').map((item) => item.text())).toEqual(['1'])
+    expect(nav.get('a[rel="next"]').attributes('href')).toBe('/catalogue?genre=action&page=2')
+    expect(nav.findAll('li').map((item) => item.text())).toEqual(['1', '2', '...', '11'])
   })
 
   it('la bascule de vue conserve q', async () => {
@@ -210,23 +254,21 @@ describe('page catalogue : filtres et affichage', () => {
     expect(wrapper.find('.empty a[href="/catalogue/new"]').exists()).toBe(true)
   })
 
-  it('un filtre sans resultat propose une reinitialisation qui retablit le compteur', async () => {
-    fetched.catalogue = [WEBTOON_1_ACTION, WEBTOON_2]
-    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?q=introuvable' })
+  it('un filtre sans resultat propose une reinitialisation complete', async () => {
+    fetched.catalogue = []
+    const wrapper = await mountSuspended(CataloguePage, { route: '/catalogue?q=introuvable&genre=action' })
     expect(count(wrapper)).toBe('0 titre')
     expect(wrapper.text()).toContain('Aucun résultat')
-    vi.useFakeTimers()
 
     const reset = wrapper
       .findAll('.empty button')
       .find((b) => b.text() === 'Réinitialiser les filtres')
     expect(reset).toBeDefined()
     await reset!.trigger('click')
-    vi.advanceTimersByTime(300)
     await flushPromises()
 
     expect(searchInput(wrapper).element.value).toBe('')
-    expect(count(wrapper)).toBe('2 titres')
+    await expectQuery({})
   })
 
   it('la vue liste affiche le statut d un titre suivi, "Pas dans ma liste" sinon', async () => {

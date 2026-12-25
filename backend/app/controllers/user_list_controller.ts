@@ -1,15 +1,15 @@
 import { DateTime } from 'luxon'
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
-import type { ModelAttributes, ModelQueryBuilderContract } from '@adonisjs/lucid/types/model'
+import type { ModelAttributes } from '@adonisjs/lucid/types/model'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import UserWebtoon from '#models/user_webtoon'
 import Webtoon from '#models/webtoon'
 import ReadingLog from '#models/reading_log'
 import Tag from '#models/tag'
-import { listWebtoons, type ListedWebtoon } from '#services/catalogue_list'
+import { listWebtoons } from '#services/catalogue_list'
 import { getCurrentUser } from '#services/current_user'
-import { isNewChapterLikely } from '#services/new_chapter_likely'
+import { orderTagsByName, withNewChapterLikely } from '#services/list_entries'
 import { createUserWebtoonValidator } from '#validators/create_user_webtoon'
 import { updateUserWebtoonValidator } from '#validators/update_user_webtoon'
 import { updateProgressValidator } from '#validators/update_progress'
@@ -203,15 +203,6 @@ async function findOwnEntryOrFail(ctx: HttpContext, id: string) {
     .firstOrFail()
 }
 
-/**
- * Tags d'une entree tries par nom sans casse, comme GET /api/user/tags.
- * Precharges en une requete pour toute la liste (preload Lucid : WHERE
- * user_webtoon_id IN (...), pas une requete par entree).
- */
-function orderTagsByName(query: ModelQueryBuilderContract<typeof Tag>) {
-  query.orderByRaw('lower(name) asc')
-}
-
 /** Relations renvoyees avec une entree seule (POST, PUT, PATCH). */
 async function loadForResponse(entry: UserWebtoon) {
   await entry.load('webtoon')
@@ -235,60 +226,6 @@ async function assertOwnTags(userId: string, tagIds: string[], trx: TransactionC
   if (owned.length !== tagIds.length) {
     throw new InvalidTagIdsException()
   }
-}
-
-/**
- * Serialise les entrees (webtoon precharge) en ajoutant newChapterLikely
- * (services/new_chapter_likely.ts). Derniere progression = dernier
- * reading_logs de l'entree, sinon updated_at de l'entree (entree jamais
- * avancee depuis l'etape 14). Une seule requete groupee pour toute la liste.
- */
-async function withNewChapterLikely(
-  entries: UserWebtoon[],
-  webtoons: Map<string, Webtoon | ListedWebtoon>
-) {
-  const lastLogs = new Map<string, DateTime>()
-  if (entries.length > 0) {
-    const rows: { user_webtoon_id: string; last_at: Date | string }[] = await db
-      .from('reading_logs')
-      .whereIn(
-        'user_webtoon_id',
-        entries.map((entry) => entry.id)
-      )
-      .groupBy('user_webtoon_id')
-      .select('user_webtoon_id')
-      .max('created_at as last_at')
-    for (const row of rows) {
-      const lastAt =
-        row.last_at instanceof Date
-          ? DateTime.fromJSDate(row.last_at)
-          : DateTime.fromSQL(String(row.last_at))
-      lastLogs.set(row.user_webtoon_id, lastAt)
-    }
-  }
-
-  const now = DateTime.now()
-  return entries.flatMap((entry) => {
-    const webtoon = webtoons.get(entry.webtoonId)
-    // Mise en corbeille entre les deux lectures : l'entree est deja masquee.
-    if (!webtoon) return []
-    return {
-      ...entry.serialize(),
-      webtoon,
-      newChapterLikely: isNewChapterLikely(
-        {
-          status: entry.status,
-          chaptersRead: entry.chaptersRead,
-          chaptersTotal: webtoon.chaptersTotal,
-          publicationStatus: webtoon.publicationStatus,
-          releaseDay: webtoon.releaseDay,
-          releaseFrequency: webtoon.releaseFrequency,
-          lastProgressAt: lastLogs.get(entry.id) ?? entry.updatedAt,
-        },
-        now
-      ),
-    }
-  })
 }
 
 /** Fiches des entrees visibles (services/catalogue_list.ts : pas de modeles). */

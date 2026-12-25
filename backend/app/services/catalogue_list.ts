@@ -92,8 +92,10 @@ export async function listWebtoons(
     .orderBy('kind', 'asc')
     .orderBy('name', 'asc')
     .select('id', 'name', 'slug', 'kind')
+  // Relations limitees aux fiches demandees (page du catalogue, liste).
   const pivots: { genre_id: string; webtoon_ids: string[] }[] = await db
     .from('webtoon_genres')
+    .if(ids, (relation) => relation.whereIn('webtoon_id', ids!))
     .groupBy('genre_id')
     .select('genre_id')
     .select(db.raw('array_agg(webtoon_id) AS webtoon_ids'))
@@ -105,6 +107,7 @@ export async function listWebtoons(
   if (titles) {
     const rows: NonNullable<ListedWebtoon['alternativeTitles']> = await db
       .from('webtoon_titles')
+      .if(ids, (relation) => relation.whereIn('webtoon_id', ids!))
       .orderBy('title', 'asc')
       .select({
         id: 'id',
@@ -119,6 +122,7 @@ export async function listWebtoons(
   if (links) {
     const rows: { webtoon_id: string; url: string; language: LinkLanguage }[] = await db
       .from('webtoon_links')
+      .if(ids, (relation) => relation.whereIn('webtoon_id', ids!))
       .orderBy('position', 'asc')
       .select('webtoon_id', 'url', 'language')
     for (const { webtoon_id: id, url, language } of rows) {

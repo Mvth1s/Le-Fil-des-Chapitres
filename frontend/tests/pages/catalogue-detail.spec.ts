@@ -332,7 +332,7 @@ describe('page detail : suppression (corbeille)', () => {
     await runAction(toast!.id)
     await flushPromises()
     expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/webtoon-1/restore', { method: 'POST' })
-    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['webtoons-list', 'user-list'])
+    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['catalogue', 'user-list'])
     expect(toasts.value.map((t) => t.message)).toContain('Solo Leveling a été restauré.')
   })
 

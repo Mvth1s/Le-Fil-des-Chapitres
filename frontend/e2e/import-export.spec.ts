@@ -33,12 +33,12 @@ async function listEntries(page: Page) {
 
 // Nettoyage : webtoons de ce test (crees ou reimportes) et son tag.
 test.afterEach(async ({ page }) => {
-  const webtoons = (await (await page.request.get('/api/webtoons')).json()) as Array<{
-    id: string
-    title: string
-  }>
-  for (const webtoon of webtoons.filter((item) => titles.includes(item.title))) {
-    await deleteWebtoonForever(page, webtoon.id)
+  for (const title of titles) {
+    const response = await page.request.get('/api/catalogue', { params: { q: title } })
+    const { data } = (await response.json()) as { data: { id: string; title: string }[] }
+    for (const webtoon of data.filter((item) => item.title === title)) {
+      await deleteWebtoonForever(page, webtoon.id)
+    }
   }
   const tags = (await (await page.request.get('/api/user/tags')).json()) as Array<{
     id: string

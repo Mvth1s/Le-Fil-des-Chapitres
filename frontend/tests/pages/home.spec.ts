@@ -72,7 +72,7 @@ mockNuxtImport('useFetch', () => (url: string) => {
     ? state.stats
     : url.endsWith('/user/list')
       ? state.entries
-      : state.webtoons
+      : { data: state.webtoons }
   return Promise.resolve({ data: ref(data), pending: ref(false), error: ref(null), refresh: vi.fn() })
 })
 mockNuxtImport('$fetch', () => fetchMock)
@@ -126,8 +126,8 @@ describe('page accueil', () => {
     expect(cardTitles(wrapper, READING)).toEqual(['Titre 1', 'Titre 2', 'Titre 3', 'Titre 4'])
   })
 
-  it('catalogue de 6 titres : 4 récents au plus, createdAt décroissant', async () => {
-    const webtoons = [3, 6, 1, 5, 2, 4].map((n) =>
+  it("titres récents : dans l'ordre du serveur (tri et limite faits par l'API)", async () => {
+    const webtoons = [6, 5, 4, 3].map((n) =>
       makeWebtoon(n, `2026-01-0${String(n)}T00:00:00.000Z`)
     )
     setData([], webtoons)
