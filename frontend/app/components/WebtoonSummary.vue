@@ -4,7 +4,7 @@ import type { Webtoon } from '~/types/webtoon'
 // Resume de la fiche : francais d'abord, anglais au choix quand les deux
 // existent, et mention claire quand seul l'anglais existe.
 const props = defineProps<{
-  webtoon: Pick<Webtoon, 'descriptionFr' | 'descriptionEn' | 'mangaupdatesId' | 'mangadexId' | 'coverUrl'>
+  webtoon: Pick<Webtoon, 'descriptionFr' | 'descriptionFrBySite' | 'descriptionEn' | 'mangaupdatesId' | 'mangadexId' | 'coverUrl'>
 }>()
 
 type Language = 'fr' | 'en'
@@ -55,6 +55,9 @@ const cover = computed(() => coverSource(props.webtoon.coverUrl))
       </span>
     </div>
     <p v-if="text" :lang="language" class="summary__text">{{ text }}</p>
+    <p v-if="text && language === 'fr' && webtoon.descriptionFrBySite" class="summary__note">
+      {{ t("Résumé rédigé pour ce site d'après le texte anglais, faute de version française publiée.") }}
+    </p>
     <p v-if="sources.length" class="summary__note">
       {{ t('Fiche suivie sur') }}
       <template v-for="(source, index) in sources" :key="source.name">

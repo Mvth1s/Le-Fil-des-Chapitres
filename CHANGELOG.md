@@ -16,6 +16,7 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 - Pages au contenu étroit centrées au lieu d'être collées à gauche (pages légales, demandes, sites de lecture, données, formulaire de fiche).
 - Fiche : résumé avant « Ma liste ».
+- Résumés français : ceux de MangaDex remplacent les textes rédigés pour le site, dès le relevé de nuit suivant. Les autres portent la mention « Résumé rédigé pour ce site ».
 - Pages légales réduites de cinq à trois et raccourcies : les cookies rejoignent Confidentialité, le signalement rejoint les Mentions légales. Les anciennes adresses redirigent.
 - Accueil : logo dessiné sans fond, lisible dans les deux thèmes.
 - Accessibilité : textes plus grands, tailles qui suivent le réglage du navigateur, contraste d'au moins 7:1 pour les textes et les étiquettes. Plus de débordement avec un texte agrandi ou espacé.

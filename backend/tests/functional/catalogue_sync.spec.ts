@@ -131,6 +131,29 @@ test.group('Synchronisation du catalogue', (group) => {
     assert.equal(webtoon.latestChapterEn, 60)
   })
 
+  test('resume redige pour le site : remplace par celui de MangaDex', async ({ assert }) => {
+    const written = { ...SOURCE, author: 'Auteur', descriptionFr: 'Texte du site' }
+    const bySite = await Webtoon.create({
+      title: 'Sync site',
+      ...written,
+      descriptionFrBySite: true,
+    })
+    // Deja completee : le remplacement ne depend pas du premier passage.
+    await Webtoon.query().where('id', bySite.id).update({ synced_at: new Date() })
+    await run([], [])
+    await bySite.refresh()
+    assert.equal(bySite.descriptionFr, 'Un chasseur se réveille.')
+    assert.isFalse(bySite.descriptionFrBySite)
+
+    // Saisi a la main : garde, et la mention disparait.
+    await bySite.merge({ descriptionFrBySite: true }).save()
+    await bySite.merge({ descriptionFr: 'Texte saisi' }).save()
+    assert.isFalse(bySite.descriptionFrBySite)
+    await run([], [])
+    await bySite.refresh()
+    assert.equal(bySite.descriptionFr, 'Texte saisi')
+  })
+
   test('source MangaDex : MangaUpdates est retrouve par son identifiant', async ({ assert }) => {
     const webtoon = await Webtoon.create({
       title: 'Sync F',

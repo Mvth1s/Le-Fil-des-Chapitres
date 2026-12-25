@@ -4,7 +4,7 @@ import WebtoonSummary from '~/components/WebtoonSummary.vue'
 import { siteHost, sourceIdFrom } from '~/utils/webtoon-details'
 import { isPublicPage } from '~/utils/auth'
 
-const mountSummary = (webtoon: Record<string, string | null>) =>
+const mountSummary = (webtoon: Record<string, string | boolean | null>) =>
   mount(WebtoonSummary, { props: { webtoon: { coverUrl: null, ...webtoon } } })
 
 describe('WebtoonSummary', () => {
@@ -24,6 +24,17 @@ describe('WebtoonSummary', () => {
     expect(wrapper.get('a').attributes('href')).toBe(
       'https://www.mangaupdates.com/series/abc1234'
     )
+  })
+
+  it('resume redige pour le site : signale, en francais seulement', async () => {
+    const wrapper = mountSummary({
+      descriptionFr: 'Bonjour',
+      descriptionFrBySite: true,
+      descriptionEn: 'Hello',
+    })
+    expect(wrapper.text()).toContain('Résumé rédigé pour ce site')
+    await wrapper.findAll('button')[1]!.trigger('click')
+    expect(wrapper.text()).not.toContain('Résumé rédigé pour ce site')
   })
 
   it('rien a afficher sans resume ni source', () => {

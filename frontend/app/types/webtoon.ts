@@ -38,6 +38,8 @@ export type OriginCountry = (typeof ORIGIN_COUNTRIES)[number]
 // Informations facultatives d'une fiche. null = inconnu.
 export interface WebtoonDetails {
   // Resumes : absents de GET /api/webtoons, qui ne sert pas a les lire.
+  // Resume francais redige pour le site, faute de mieux.
+  descriptionFrBySite?: boolean
   descriptionFr?: string | null
   descriptionEn?: string | null
   // Sources suivies par le releve de nuit.
