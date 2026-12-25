@@ -74,9 +74,9 @@ async function handleSubmit() {
         type="password"
         name="new-password"
         autocomplete="new-password"
-        :hint="t('{0} caractères minimum.', [PASSWORD_MIN_LENGTH])"
         :error="errors.password"
       />
+      <PasswordRules :password="password" />
       <AppInput
         v-model="confirmation"
         :label="t('Confirme le mot de passe')"

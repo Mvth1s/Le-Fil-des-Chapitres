@@ -1,5 +1,5 @@
 <script setup lang="ts">
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label?: string
     type?: string
@@ -44,29 +44,70 @@ const model = defineModel<string | number>()
 // id stable pour lier <label for> et <input id> sans que l'appelant ait a
 // le fournir lui-meme.
 const inputId = useId()
+
+// Mot de passe : bouton pour l'afficher pendant la saisie. Masque de nouveau a
+// l'envoi du formulaire, pour que le navigateur le reconnaisse comme un mot de
+// passe a enregistrer.
+const isPassword = computed(() => props.type === 'password')
+const revealed = ref(false)
+const inputRef = ref<HTMLInputElement | null>(null)
+const hide = () => {
+  revealed.value = false
+}
+let form: HTMLFormElement | null = null
+onMounted(() => {
+  if (!isPassword.value) return
+  form = inputRef.value?.form ?? null
+  form?.addEventListener('submit', hide)
+})
+onBeforeUnmount(() => form?.removeEventListener('submit', hide))
 </script>
 
 <template>
   <div class="app-input">
     <label v-if="label" :for="inputId" class="app-input__label">{{ label }}</label>
-    <input
-      :id="inputId"
-      v-model="model"
-      :type="type"
-      :placeholder="placeholder"
-      :disabled="disabled"
-      :min="min"
-      :max="max"
-      :step="step"
-      :autocomplete="autocomplete"
-      :name="name"
-      class="app-input__field"
-      :aria-invalid="!!error"
-      :aria-describedby="
-        [hint && `${inputId}-hint`, error && `${inputId}-error`].filter(Boolean).join(' ') ||
-          undefined
-      "
-    >
+    <div class="app-input__control">
+      <input
+        :id="inputId"
+        ref="inputRef"
+        v-model="model"
+        :type="isPassword && revealed ? 'text' : type"
+        :placeholder="placeholder"
+        :disabled="disabled"
+        :min="min"
+        :max="max"
+        :step="step"
+        :autocomplete="autocomplete"
+        :name="name"
+        class="app-input__field"
+        :spellcheck="isPassword ? false : undefined"
+        :autocapitalize="isPassword ? 'none' : undefined"
+        :aria-invalid="!!error"
+        :aria-describedby="
+          [hint && `${inputId}-hint`, error && `${inputId}-error`].filter(Boolean).join(' ') ||
+            undefined
+        "
+      >
+      <button
+        v-if="isPassword"
+        type="button"
+        class="app-input__reveal"
+        :aria-label="t('Afficher le mot de passe')"
+        :aria-pressed="revealed"
+        :aria-controls="inputId"
+        :disabled="disabled"
+        @click="revealed = !revealed"
+      >
+        <svg
+          width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+        >
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+          <circle cx="12" cy="12" r="3" />
+          <path v-if="revealed" d="m4 4 16 16" />
+        </svg>
+      </button>
+    </div>
     <p v-if="hint" :id="`${inputId}-hint`" class="app-input__hint">{{ hint }}</p>
     <p v-if="error" :id="`${inputId}-error`" class="app-input__error">{{ error }}</p>
   </div>
@@ -85,7 +126,40 @@ const inputId = useId()
   font-weight: 600;
 }
 
+.app-input__control {
+  position: relative;
+  display: flex;
+}
+
+.app-input__reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.app-input__field:has(+ .app-input__reveal) {
+  padding-right: 48px;
+}
+
+/* Edge ajoute son propre oeil. */
+.app-input__field::-ms-reveal {
+  display: none;
+}
+
 .app-input__field {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
   font-family: var(--font-body);
   font-size: 16px;
   padding: var(--spacing-sm) var(--spacing-md);

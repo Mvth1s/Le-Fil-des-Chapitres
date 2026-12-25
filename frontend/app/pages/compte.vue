@@ -34,7 +34,7 @@ const passwordForm = ref<FormHandle>(null)
 
 async function changePassword() {
   passwordFailure.value = ''
-  passwordErrors.value = newPasswordErrors(password.value, confirmation.value)
+  passwordErrors.value = newPasswordErrors(password.value, confirmation.value, user.value ?? {})
   if (!currentPassword.value) {
     passwordErrors.value.currentPassword = t('Indique ton mot de passe actuel.')
   }
@@ -181,8 +181,13 @@ async function deleteAccount() {
           type="password"
           name="new-password"
           autocomplete="new-password"
-          :hint="t('{0} caractères minimum, par exemple plusieurs mots sans rapport.', [PASSWORD_MIN_LENGTH])"
+          :hint="t('Par exemple trois ou quatre mots sans rapport.')"
           :error="passwordErrors.password"
+        />
+        <PasswordRules
+          :password="password"
+          :username="user?.username"
+          :email="user?.email ?? undefined"
         />
         <AppInput
           v-model="confirmation"

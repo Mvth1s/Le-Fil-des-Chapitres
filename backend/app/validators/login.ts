@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
-import { accountMessages, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '#validators/account_rules'
+import { accountMessages, EMAIL_MAX_LENGTH } from '#validators/account_rules'
+import { PASSWORD_MAX_LENGTH } from '#services/password_rules'
 
 /**
  * POST /api/auth/login : pseudo ou e-mail, et mot de passe. Aucune regle de
