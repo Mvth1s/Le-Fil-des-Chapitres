@@ -74,7 +74,18 @@ const MEMBER_PAGES = [
   '/demandes',
   '/catalogue/sites',
 ]
-const VISITOR_PAGES = ['/', '/catalogue', '/connexion', '/inscription', '/reinitialisation', '/confidentialite']
+const VISITOR_PAGES = [
+  '/',
+  '/catalogue',
+  '/connexion',
+  '/inscription',
+  '/reinitialisation',
+  '/mentions-legales',
+  '/confidentialite',
+  '/cookies',
+  '/conditions',
+  '/signalement',
+]
 
 for (const width of [390, 1280]) {
   test.describe(`${String(width)}px`, () => {

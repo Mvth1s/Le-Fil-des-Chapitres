@@ -804,6 +804,10 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/catalogue/sites` | Sites de lecture | Domaines des liens et changement de domaine en une fois. Administrateur seulement |
 | `/compte` | Mon compte | Identité, sécurité (mot de passe, autres appareils), préférences (langue, thème), données (export, suppression du compte) |
 | `/confidentialite` | Confidentialité | Données collectées, durées et hébergeurs. Publique |
+| `/mentions-legales` | Mentions légales | Éditeur sous pseudo, hébergeurs, droits sur les contenus. Publique |
+| `/cookies` | Cookies | Liste de tout ce que le site range dans le navigateur. Publique |
+| `/conditions` | Conditions d'utilisation | Règles du catalogue, compte, modération. Publique |
+| `/signalement` | Signaler un contenu | Modèle d'e-mail et suite donnée. Publique |
 | `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
 | `/inscription` | Inscription | Demande de compte, ou inscription directe avec `?token=` (invitation). Publique |
 | `/demandes` | Demandes d'inscription | Accepter ou refuser les comptes en attente. Administrateur seulement |

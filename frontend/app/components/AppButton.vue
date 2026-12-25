@@ -38,6 +38,7 @@ const tag = computed(() => (props.to ? NuxtLink : props.href ? 'a' : 'button'))
 const tagAttrs = computed(() => {
   if (props.to) return { to: props.to }
   if (props.href && props.download) return { href: props.href, download: '' }
+  if (props.href?.startsWith('mailto:')) return { href: props.href }
   if (props.href) return { href: props.href, target: '_blank', rel: 'noopener noreferrer' }
   return { type: props.type, disabled: props.disabled, form: props.form }
 })
