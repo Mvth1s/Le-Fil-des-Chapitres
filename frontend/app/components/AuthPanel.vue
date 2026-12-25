@@ -43,14 +43,14 @@ useHead({ title: () => props.title })
 .auth-panel__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 40px;
+  font-size: 2.5rem;
   line-height: 1.1;
   color: var(--color-text);
 }
 
 .auth-panel__subtitle {
   margin: calc(-1 * var(--space-3)) 0 0;
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--color-text-soft);
 }
 

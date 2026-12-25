@@ -338,7 +338,7 @@ async function deleteAccount() {
   place-items: center;
   width: 88px;
   height: 88px;
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 700;
   color: var(--color-primary-ink);
   background-color: var(--color-primary-tint);
@@ -374,12 +374,12 @@ async function deleteAccount() {
 
 .account__card h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 
 .account__card h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
 }
 
 .account__card p {

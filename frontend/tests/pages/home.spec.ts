@@ -95,7 +95,7 @@ afterEach(() => {
 const READING = 'section[aria-labelledby="reading-title"]'
 const OVERVIEW = 'section[aria-labelledby="overview-title"]'
 const RECENT = 'section[aria-labelledby="recent-title"]'
-const WEEK = 'section[aria-labelledby="week-title"]'
+const NEW = 'section[aria-labelledby="new-title"]'
 
 function cardTitles(wrapper: VueWrapper, section: string) {
   return wrapper.findAll(`${section} .wt-card__open`).map((link) => link.text())
@@ -170,47 +170,35 @@ describe('page accueil', () => {
   })
 })
 
-// Roadmap etape 17 : section "A lire cette semaine".
-describe('page accueil : à lire cette semaine', () => {
-  function weekly(n: number, releaseDay: number, newChapterLikely: boolean): UserWebtoon {
-    const entry = makeEntry(n, 'reading', 13)
-    return {
-      ...entry,
-      newChapterLikely,
-      webtoon: { ...entry.webtoon, releaseDay, releaseFrequency: 'weekly' },
-    }
+describe('page accueil : nouveaux chapitres', () => {
+  function released(n: number, chaptersRead: number, latestChapterEn: number | null): UserWebtoon {
+    const entry = makeEntry(n, 'reading', chaptersRead)
+    return { ...entry, webtoon: { ...entry.webtoon, latestChapterEn } }
   }
 
   it('liste vide : pas de section', async () => {
     const wrapper = await mountSuspended(HomePage)
-    expect(wrapper.find(WEEK).exists()).toBe(false)
+    expect(wrapper.find(NEW).exists()).toBe(false)
   })
 
-  it('titres avec newChapterLikely, par jour de parution, lien vers la fiche', async () => {
-    setData([weekly(1, 4, true), weekly(2, 0, true), weekly(3, 1, false)])
+  it('le plus petit retard d abord, sans repetition dans En cours', async () => {
+    setData([released(1, 10, 50), released(2, 10, 11), released(3, 10, 10), released(4, 10, null)])
     const wrapper = await mountSuspended(HomePage)
-    const section = wrapper.find(WEEK)
-    expect(section.get('h2').text()).toBe('À lire cette semaine')
-    expect(cardTitles(wrapper, WEEK)).toEqual(['Titre 2', 'Titre 1'])
-    expect(section.get('.wt-card__open').attributes('href')).toBe('/catalogue/webtoon-2')
-    expect(section.text()).toContain('Nouveau chapitre probable')
-    // Lecteur a jour d'une serie en cours : le +1 reste propose (etape 17).
-    expect(section.findAll('button.chapter-plus')).toHaveLength(2)
+    expect(wrapper.find(NEW).get('h2').text()).toBe('Nouveaux chapitres')
+    expect(cardTitles(wrapper, NEW)).toEqual(['Titre 2', 'Titre 1'])
+    expect(cardTitles(wrapper, READING)).toEqual(['Titre 3', 'Titre 4'])
   })
 
-  it('aucun titre probable avec un rythme renseigne : etat vide "rien de neuf"', async () => {
-    setData([weekly(1, 4, false)])
+  it('quatre cartes au plus, puis un lien vers la liste', async () => {
+    setData([1, 2, 3, 4, 5].map((n) => released(n, 1, 1 + n)))
     const wrapper = await mountSuspended(HomePage)
-    const section = wrapper.find(WEEK)
-    expect(section.find('.empty h3').text()).toBe("Rien de neuf pour l'instant")
-    expect(section.text()).toContain('Aucune de tes séries en cours')
-    expect(section.findAll('.wt-card')).toHaveLength(0)
+    expect(cardTitles(wrapper, NEW)).toHaveLength(4)
+    expect(wrapper.find(NEW).get('.section__link').text()).toContain('5 séries')
   })
 
-  it('aucun rythme renseigne : invite a le renseigner sur la fiche', async () => {
-    setData([makeEntry(1)])
+  it('rien de nouveau : etat vide', async () => {
+    setData([released(1, 10, 10)])
     const wrapper = await mountSuspended(HomePage)
-    expect(wrapper.find(WEEK).text()).toContain('Renseigne le jour et la fréquence de parution')
+    expect(wrapper.find(NEW).find('.empty h3').text()).toBe('Tu es à jour')
   })
 })
-

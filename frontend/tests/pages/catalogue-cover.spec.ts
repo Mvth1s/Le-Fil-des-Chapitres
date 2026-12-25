@@ -40,6 +40,7 @@ function respond(url: string, options?: { method?: string }) {
   const handler = handlers[key]
   if (!handler) {
     if (url === '/api/genres') return Promise.resolve([])
+    if (key === 'POST /api/user/list') return Promise.resolve({})
     if (url === `/api/webtoons/${WEBTOON.id}`) return Promise.resolve(WEBTOON)
     return Promise.reject(new Error(`unexpected ${key}`))
   }
@@ -110,12 +111,13 @@ describe('Ajout d un webtoon avec un fichier de couverture', () => {
   it('cree le webtoon puis envoie le fichier en multipart', async () => {
     handlers['POST /api/webtoons'] = () => ({ id: WEBTOON.id })
     handlers[`POST /api/webtoons/${WEBTOON.id}/cover`] = () => WEBTOON
-    const wrapper = await mountPage(NewPage)
+    const wrapper = await mountPage(NewPage, '/catalogue/new?manuel=1')
     await submit(wrapper, { file: FILE, remove: false })
 
     const calls = actionCalls()
-    expect(calls).toHaveLength(2)
+    expect(calls).toHaveLength(3)
     expect(calls[0]![0]).toBe('/api/webtoons')
+    expect(calls[2]![0]).toBe('/api/user/list')
     const [url, options] = calls[1]! as [string, { method: string; body: FormData }]
     expect(url).toBe(`/api/webtoons/${WEBTOON.id}/cover`)
     expect(options.method).toBe('POST')
@@ -129,7 +131,7 @@ describe('Ajout d un webtoon avec un fichier de couverture', () => {
     handlers[`POST /api/webtoons/${WEBTOON.id}/cover`] = () => {
       throw httpError(422)
     }
-    const wrapper = await mountPage(NewPage)
+    const wrapper = await mountPage(NewPage, '/catalogue/new?manuel=1')
     await submit(wrapper, { file: FILE, remove: false })
 
     const toasts = useToast().toasts.value
@@ -142,9 +144,9 @@ describe('Ajout d un webtoon avec un fichier de couverture', () => {
 
   it('sans fichier : aucun envoi de couverture', async () => {
     handlers['POST /api/webtoons'] = () => ({ id: WEBTOON.id })
-    const wrapper = await mountPage(NewPage)
+    const wrapper = await mountPage(NewPage, '/catalogue/new?manuel=1')
     await submit(wrapper, { file: null, remove: false })
-    expect(actionCalls()).toHaveLength(1)
+    expect(actionCalls().map(([url]) => url as string)).toEqual(['/api/webtoons', '/api/user/list'])
   })
 })
 
@@ -181,9 +183,72 @@ describe('Modification d un webtoon : couverture', () => {
   })
 })
 
+describe('Ajout depuis une fiche trouvee', () => {
+  const LOOKUP = {
+    title: 'Trouvé',
+    author: 'Autrice',
+    coverUrl: null,
+    publicationStatus: 'ongoing',
+    mangaupdatesId: 'abc1234',
+    genres: [],
+    duplicates: [],
+  }
+  const clickAdd = async (wrapper: VueWrapper) => {
+    const button = wrapper.findAll('button').find((b) => b.text() === 'Ajouter au catalogue')
+    await button!.trigger('click')
+    await flushPromises()
+  }
+
+  it('ajoute la fiche telle quelle, puis a la liste avec le lien personnel', async () => {
+    handlers['GET /api/catalogue-lookup/abc1234'] = () => LOOKUP
+    handlers['POST /api/webtoons'] = () => ({ id: WEBTOON.id })
+    const wrapper = await mountPage(NewPage, '/catalogue/new?source=abc1234')
+    await flushPromises()
+    expect(wrapper.get('#preview-title').text()).toBe('Trouvé')
+
+    // Lien incomplet : rien n'est envoye.
+    await wrapper.get('input[type="url"]').setValue('exemple.fr')
+    await clickAdd(wrapper)
+    expect(actionCalls()).toHaveLength(0)
+    expect(wrapper.text()).toContain('commence par https://')
+
+    await wrapper.get('input[type="url"]').setValue('https://exemple.fr/1')
+    await clickAdd(wrapper)
+    expect(actionCalls()).toMatchObject([
+      ['/api/webtoons', { body: { title: 'Trouvé', mangaupdatesId: 'abc1234', genreIds: [] } }],
+      [
+        '/api/user/list',
+        {
+          body: {
+            webtoonId: WEBTOON.id,
+            status: 'plan_to_read',
+            personalLink: 'https://exemple.fr/1',
+          },
+        },
+      ],
+    ])
+    expect(push).toHaveBeenCalledWith(`/catalogue/${WEBTOON.id}`)
+  })
+
+  it('refus du serveur : le formulaire s ouvre sur le champ en cause', async () => {
+    handlers['GET /api/catalogue-lookup/abc1234'] = () => LOOKUP
+    handlers['POST /api/webtoons'] = () => {
+      throw Object.assign(new Error('422'), {
+        statusCode: 422,
+        data: { errors: [{ field: 'title', message: 'Déjà pris.' }] },
+      })
+    }
+    const wrapper = await mountPage(NewPage, '/catalogue/new?source=abc1234')
+    await flushPromises()
+    await clickAdd(wrapper)
+    expect(formOf(wrapper).props('initialValue')).toMatchObject({ title: 'Trouvé' })
+    expect(formOf(wrapper).props('errors')).toHaveProperty('title')
+  })
+})
+
 describe('Enregistrement refuse sans champ en cause (502, 504, 500)', () => {
   it.each([
-    ['creation', NewPage, undefined, 'POST /api/webtoons'],
+    ['creation', NewPage, '/catalogue/new?manuel=1', 'POST /api/webtoons'],
     ['modification', EditPage, `/catalogue/${WEBTOON.id}/edit`, `PUT /api/webtoons/${WEBTOON.id}`],
   ])('%s : un message le dit', async (_name, page, route, call) => {
     handlers[call] = () => {

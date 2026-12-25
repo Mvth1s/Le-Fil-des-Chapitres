@@ -869,3 +869,6 @@ français y est incomplet : le 24/12/2026, 92 séries sur les 270 suivies ont un
 **Fait le 24/12/2026 (0.10.0 à 0.12.0).** Création de compte ouverte avec accord de l'administrateur,
 drapeaux d'origine, site en français et en anglais, modification de la lecture sur la fiche, bouton
 « Lire », tri par chapitres à lire, alerte Discord des nouveaux chapitres, webtoons similaires.
+
+**Après la v1.** Versions automatiques avec semantic-release, Husky et commitlint. Souhait de Mvth1s du
+25/12/2026, rien à installer avant.

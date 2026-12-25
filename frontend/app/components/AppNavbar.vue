@@ -220,7 +220,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   gap: 10px;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 26px;
+  font-size: 1.625rem;
   color: var(--color-text);
   text-decoration: none;
   white-space: nowrap;
@@ -265,7 +265,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   height: 44px;
   padding: 0 10px;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--color-text);
   text-decoration: none;
   white-space: nowrap;
@@ -324,7 +324,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   border: 0;
   background: none;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--color-text);
 }
 
@@ -483,7 +483,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
   .nav__link {
     height: 48px;
     padding: 0 var(--space-3);
-    font-size: 18px;
+    font-size: 1.125rem;
     border-radius: var(--radius-sm);
   }
 
@@ -526,8 +526,14 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 }
 
 @media (max-width: 639px) {
+  /* Texte agrandi : le nom passe sur deux lignes au lieu de pousser le menu
+     hors de l'ecran. */
   .nav__brand {
-    font-size: 22px;
+    flex-shrink: 1;
+    min-width: 0;
+    font-size: 1.375rem;
+    line-height: var(--lh-tight);
+    white-space: normal;
   }
 }
 

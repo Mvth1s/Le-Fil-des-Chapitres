@@ -9,11 +9,10 @@ const UNSAFE_URLS = [
 ]
 
 test.group('Webtoons API', () => {
-  test('GET /api/webtoons renvoie 200 et un tableau', async ({ client, assert }) => {
+  test('GET /api/webtoons : liste complete retiree (404)', async ({ client }) => {
     const response = await client.get('/api/webtoons').loginAs(await testUser())
 
-    response.assertStatus(200)
-    assert.isArray(response.body())
+    response.assertStatus(404)
   })
 
   test('GET /api/webtoons/:id renvoie 404 pour un id inconnu', async ({ client }) => {

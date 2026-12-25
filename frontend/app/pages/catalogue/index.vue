@@ -102,6 +102,7 @@ function textParam(name: 'q' | 'auteur') {
   return text
 }
 const search = textParam('q')
+const currentSearch = computed(() => queryValue(route.query, 'q').trim())
 const author = textParam('auteur')
 
 function choiceParam(name: CatalogueParam) {
@@ -411,6 +412,8 @@ watch(
         :last-page="catalogue.meta.lastPage"
       />
     </template>
+
+    <CatalogueBeyond v-if="!signedOut && currentSearch.length > 1" :query="currentSearch" />
   </main>
 </template>
 
@@ -470,7 +473,7 @@ watch(
   border: 0;
   background: none;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   color: var(--color-text);
 }
 

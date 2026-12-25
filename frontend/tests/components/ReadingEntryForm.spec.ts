@@ -49,8 +49,9 @@ function mountForm(props: Record<string, unknown> = {}, entry = makeEntry()) {
 // Ordre des champs AppInput dans le formulaire.
 const CHAPTERS = 0
 const RATING = 1
-const STARTED_AT = 2
-const FINISHED_AT = 3
+// 2 : lien personnel.
+const STARTED_AT = 3
+const FINISHED_AT = 4
 
 // Acces indexe sur : echoue clairement si le champ attendu n'est pas rendu.
 function at<T>(list: T[], index: number): T {

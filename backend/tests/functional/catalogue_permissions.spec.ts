@@ -161,7 +161,7 @@ test.group('Droits du catalogue - compte non admin', (group) => {
     const reader = await createUser('lectrice.brisevent')
     const { active } = await fixtures()
 
-    await expectStatus(client.get('/api/webtoons').loginAs(reader), 200)
+    await expectStatus(client.get('/api/catalogue').loginAs(reader), 200)
     await expectStatus(client.get(`/api/webtoons/${active.id}`).loginAs(reader), 200)
     await expectStatus(client.get('/api/genres').loginAs(reader), 200)
     await expectStatus(

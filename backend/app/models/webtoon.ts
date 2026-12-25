@@ -61,6 +61,11 @@ export default class Webtoon extends BaseModel {
   @column()
   declare descriptionFr: string | null
 
+  // Resume francais redige pour le site, faute de mieux : signale sur la
+  // fiche, remplace par webtoons:sync si MangaDex en a un.
+  @column()
+  declare descriptionFrBySite: boolean
+
   @column()
   declare descriptionEn: string | null
 
@@ -155,6 +160,7 @@ export default class Webtoon extends BaseModel {
     webtoon.id = randomUUID()
     // Meme defaut que la base : l'instance creee le porte aussi (reponse JSON).
     webtoon.publicationStatus ??= 'ongoing'
+    webtoon.descriptionFrBySite ??= false
   }
 
   @beforeSave()
@@ -163,6 +169,10 @@ export default class Webtoon extends BaseModel {
     // retour arriere (defaut de la colonne) ; reparee a l'enregistrement.
     if (webtoon.$dirty.title !== undefined || webtoon.normalizedTitle === '') {
       webtoon.normalizedTitle = normalizeTitle(webtoon.title)
+    }
+    // Un resume saisi a la main n'est plus celui du site.
+    if (webtoon.$isPersisted && webtoon.$dirty.descriptionFr !== undefined) {
+      webtoon.descriptionFrBySite = false
     }
   }
 

@@ -8,9 +8,7 @@ export const LEGAL_UPDATED = '2026-12-25'
 export const LEGAL_PAGES = [
   { to: '/mentions-legales', label: 'Mentions légales' },
   { to: '/confidentialite', label: 'Confidentialité' },
-  { to: '/cookies', label: 'Cookies' },
   { to: '/conditions', label: "Conditions d'utilisation" },
-  { to: '/signalement', label: 'Signaler un contenu' },
 ] as const
 
 export function isLegalPage(path: string): boolean {

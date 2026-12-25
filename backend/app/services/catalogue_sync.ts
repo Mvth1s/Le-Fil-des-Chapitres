@@ -14,7 +14,8 @@ import { cleanSummary } from '#services/webtoon_description'
 |
 | - Au premier passage seulement : resumes, artiste, pays, annee de debut
 |   (champs vides) et genres (ajoutes, jamais retires). Ensuite les corrections
-|   faites a la main ne sont plus touchees.
+|   faites a la main ne sont plus touchees. Exception : un resume francais
+|   redige pour le site cede la place a celui de MangaDex, des qu'il existe.
 | - A chaque passage : dernier chapitre connu en FR (MangaDex, WEBTOON)
 |   et en EN (MangaUpdates, MangaDex, WEBTOON), le plus haut l'emporte. Jamais en baisse : une source en retard ou
 |   une saisie manuelle plus recente ne fait pas reculer le compteur.
@@ -461,7 +462,13 @@ export async function syncCatalogue(options: {
       const newer = changes.fr !== null || changes.en !== null
 
       if (!dryRun)
-        await save(row.id, { details: first ? details : null, synced: details !== null, fr, en })
+        await save(row.id, {
+          details: first ? details : null,
+          descriptionFr: details?.descriptionFr ?? null,
+          synced: details !== null,
+          fr,
+          en,
+        })
       report.checked++
       if (first) report.completed++
       if (newer) report.newChapters++
@@ -487,6 +494,8 @@ async function save(
   id: string,
   values: {
     details: SourceDetails | null
+    /** Lu a chaque passage : remplace le resume redige pour le site. */
+    descriptionFr: string | null
     /** Faux sans MangaUpdates ni MangaDex : une source ajoutee plus tard doit
      * encore completer la fiche. */
     synced: boolean
@@ -494,13 +503,15 @@ async function save(
     en: number | null
   }
 ) {
-  const { details, synced, fr, en } = values
+  const { details, descriptionFr, synced, fr, en } = values
   await db.transaction(async (trx) => {
     await trx.rawQuery(
       `UPDATE webtoons SET
          latest_chapter_fr = GREATEST(latest_chapter_fr, ?::int),
          latest_chapter_en = GREATEST(latest_chapter_en, ?::int),
-         description_fr = COALESCE(description_fr, ?::text),
+         description_fr = CASE WHEN description_fr_by_site THEN COALESCE(?::text, description_fr)
+           ELSE COALESCE(description_fr, ?::text) END,
+         description_fr_by_site = description_fr_by_site AND ?::text IS NULL,
          description_en = COALESCE(description_en, ?::text),
          artist = COALESCE(artist, ?::text),
          origin_country = COALESCE(origin_country, ?::text),
@@ -513,7 +524,9 @@ async function save(
       [
         fr,
         en,
+        descriptionFr,
         details?.descriptionFr ?? null,
+        descriptionFr,
         details?.descriptionEn ?? null,
         details?.artist ?? null,
         details?.country ?? null,

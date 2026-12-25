@@ -673,6 +673,7 @@ function handleSubmit() {
         <p v-if="errors.genreIds && groupIndex === 0" id="webtoon-genres-error" class="webtoon-form__error">{{ errors.genreIds }}</p>
       </fieldset>
 
+      <slot name="before-submit" />
       <div>
         <AppButton type="submit" :disabled="submitting">{{ submitLabel }}</AppButton>
       </div>
@@ -750,7 +751,7 @@ function handleSubmit() {
 
 .webtoon-form__textarea {
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: var(--lh-body);
   padding: var(--spacing-sm) var(--spacing-md);
   border: 1px solid var(--color-field-border);
@@ -936,7 +937,7 @@ function handleSubmit() {
 .webtoon-form__preview-name {
   margin: var(--space-2) 0 0;
   font-weight: 600;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: var(--lh-snug);
   overflow-wrap: anywhere;
 }

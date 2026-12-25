@@ -373,7 +373,7 @@ ul {
 }
 
 code {
-  font-size: 14px;
+  font-size: 0.9375rem;
 }
 
 .a11y,
@@ -394,7 +394,7 @@ code {
 .a11y__gold,
 .a11y__focus,
 .a11y__field {
-  font-size: 14px;
+  font-size: 0.9375rem;
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);
 }

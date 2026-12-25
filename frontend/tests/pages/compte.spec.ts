@@ -3,9 +3,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import ComptePage from '~/pages/compte.vue'
 import ConfidentialitePage from '~/pages/confidentialite.vue'
-import CookiesPage from '~/pages/cookies.vue'
 import MentionsPage from '~/pages/mentions-legales.vue'
-import SignalementPage from '~/pages/signalement.vue'
 
 const { fetchMock, navigateToMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
@@ -141,14 +139,14 @@ describe('pages legales', () => {
   })
 
   it('cookies : chaque nom utilise par le site est liste', async () => {
-    const wrapper = await mountSuspended(CookiesPage, { route: '/cookies' })
+    const wrapper = await mountSuspended(ConfidentialitePage, { route: '/confidentialite' })
     for (const name of ['lfdc_session', LOCALE_COOKIE, THEME_STORAGE_KEY]) {
       expect(wrapper.text()).toContain(name)
     }
   })
 
   it('signalement : e-mail prerempli avec les elements demandes', async () => {
-    const wrapper = await mountSuspended(SignalementPage, { route: '/signalement' })
+    const wrapper = await mountSuspended(MentionsPage, { route: '/mentions-legales' })
     const href = wrapper.get('a.app-button').attributes('href') ?? ''
     expect(href).toContain(`mailto:${CONTACT_EMAIL}?subject=`)
     expect(decodeURIComponent(href)).toContain('Je déclare de bonne foi')
