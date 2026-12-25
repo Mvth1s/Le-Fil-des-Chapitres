@@ -10,6 +10,9 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 - Rond de profil aux initiales du pseudo dans l'en-tête. Il ouvre un menu : compte, demandes d'inscription (administrateur), thème, déconnexion.
 
+- Bouton pour afficher le mot de passe pendant la saisie, sur tous les champs de mot de passe.
+- Règles d'un nouveau mot de passe suivies en direct : longueur, caractères différents, pseudo, e-mail et nom du site. Les mêmes règles sont partagées par le backend et le frontend.
+
 ### Modifié
 
 - En-tête sur une seule ligne, du téléphone au grand écran. Liens, recherche et réglages repliés dans un menu sous 1 024 px de large.

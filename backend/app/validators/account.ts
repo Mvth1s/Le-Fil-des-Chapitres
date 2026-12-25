@@ -1,5 +1,6 @@
 import vine from '@vinejs/vine'
-import { accountMessages, newPasswordSchema, PASSWORD_MAX_LENGTH } from '#validators/account_rules'
+import { accountMessages, newPasswordSchema } from '#validators/account_rules'
+import { PASSWORD_MAX_LENGTH } from '#services/password_rules'
 
 /** Mot de passe actuel, redemande avant une action sensible. */
 const currentPasswordSchema = () => vine.string().maxLength(PASSWORD_MAX_LENGTH)

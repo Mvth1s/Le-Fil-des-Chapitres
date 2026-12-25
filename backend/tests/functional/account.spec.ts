@@ -200,10 +200,10 @@ test.group('Compte (etapes 26 et 27)', (group) => {
       'Motdepasse123!',
       'Mathilde-2026',
     ]) {
-      assert.isTrue(isGuessablePassword(weak, ['mathilde']), weak)
+      assert.isTrue(isGuessablePassword(weak, 'mathilde'), weak)
     }
     for (const strong of [PASSWORD, NEW_PASSWORD, 'Mathilde lit trois webtoons le soir']) {
-      assert.isFalse(isGuessablePassword(strong, ['mathilde']), strong)
+      assert.isFalse(isGuessablePassword(strong, 'mathilde'), strong)
     }
 
     const { token } = await createInvitation(null)

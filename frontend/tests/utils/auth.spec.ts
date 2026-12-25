@@ -103,15 +103,25 @@ describe('loginLocation', () => {
 
 describe('newPasswordErrors', () => {
   it('accepte 12 caracteres identiques a la confirmation', () => {
-    expect(newPasswordErrors('a'.repeat(12), 'a'.repeat(12))).toEqual({})
+    expect(newPasswordErrors('abcdefabcdef', 'abcdefabcdef')).toEqual({})
   })
 
   it('signale un mot de passe trop court, trop long ou mal confirme', () => {
     expect(newPasswordErrors('court', 'court')).toHaveProperty('password')
     expect(newPasswordErrors('a'.repeat(129), 'a'.repeat(129))).toHaveProperty('password')
-    expect(newPasswordErrors('a'.repeat(12), 'b'.repeat(12))).toEqual({
+    expect(newPasswordErrors('abcdefabcdef', 'b'.repeat(12))).toEqual({
       confirmation: 'Les deux mots de passe ne correspondent pas.',
     })
+  })
+
+  it('signale un mot de passe facile a deviner, comme le backend', () => {
+    const errors = (password: string, owner = {}) => newPasswordErrors(password, password, owner)
+    expect(errors('a'.repeat(12)).password).toContain('trop facile')
+    expect(errors('webtoon12345').password).toContain('trop facile')
+    expect(errors('lectrice1234')).toEqual({})
+    expect(errors('lectrice1234', { username: 'lectrice', email: null }).password).toContain(
+      'trop facile'
+    )
   })
 })
 
