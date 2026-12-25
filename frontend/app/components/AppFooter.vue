@@ -61,6 +61,7 @@ const REPOSITORY = 'https://github.com/Mvth1s/Le-Fil-des-Chapitres'
           <li v-for="page in LEGAL_PAGES" :key="page.to">
             <NuxtLink :to="page.to">{{ t(page.label) }}</NuxtLink>
           </li>
+          <li><NuxtLink to="/mentions-legales#signalement">{{ t('Signaler un contenu') }}</NuxtLink></li>
           <li><a :href="`mailto:${CONTACT_EMAIL}`">{{ t('Contact') }}</a></li>
         </ul>
       </nav>

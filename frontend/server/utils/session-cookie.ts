@@ -32,7 +32,7 @@ export function frontendSetCookie(value: string): string {
  * Le backend pose un cookie de session a chaque reponse, meme a un simple
  * visiteur. Il n'est transmis qu'a un navigateur qui en a deja un, ou apres
  * un envoi (connexion, inscription) : lire le catalogue ne depose rien, comme
- * l'annonce la page /cookies.
+ * l'annonce la page Confidentialite.
  */
 export function relaysSetCookie(method: string, sessionCookie: string | undefined): boolean {
   return sessionCookie !== undefined || !['GET', 'HEAD'].includes(method)

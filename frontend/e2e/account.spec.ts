@@ -55,7 +55,7 @@ test('Confidentialite : lisible sans compte, sans debordement sur mobile', async
   await gotoHydrated(page, '/catalogue')
   await page.getByRole('link', { name: 'Confidentialité' }).click()
   await expect(page).toHaveURL(/\/confidentialite$/)
-  await expect(page.getByRole('heading', { name: 'Où sont tes données ?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Qui y a accès' })).toBeVisible()
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   )
@@ -65,7 +65,7 @@ test('Confidentialite : lisible sans compte, sans debordement sur mobile', async
 test('visiteur : aucun cookie depose en lisant le site', async ({ browser }) => {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const page = await context.newPage()
-  for (const path of ['/catalogue', '/cookies', '/connexion']) await gotoHydrated(page, path)
+  for (const path of ['/catalogue', '/confidentialite', '/connexion']) await gotoHydrated(page, path)
   await page.request.get('/api/catalogue')
   expect(await context.cookies()).toEqual([])
   await context.close()
