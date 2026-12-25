@@ -6,6 +6,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-25
+
 ### Ajouté
 
 - Accueil : « Nouveaux chapitres », les séries en cours où le relevé de nuit a trouvé des chapitres non lus. Remplace « À lire cette semaine », qui restait vide faute de jour de parution sur les fiches.
@@ -377,7 +379,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.11.0...v0.12.0
