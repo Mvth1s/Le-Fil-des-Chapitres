@@ -101,9 +101,13 @@ test.group('Corbeille - suppression douce', (group) => {
     const { webtoon } = await createListedWebtoon('Quorbelin Deux')
     await client.delete(`/api/webtoons/${webtoon.id}`).loginAs(await testUser())
 
-    const list = await client.get('/api/webtoons').loginAs(await testUser())
+    const list = await client
+      .get('/api/catalogue')
+      .qs({ q: 'Quorbelin' })
+      .loginAs(await testUser())
+    list.assertStatus(200)
     assert.notInclude(
-      (list.body() as { id: string }[]).map((item) => item.id),
+      (list.body().data as { id: string }[]).map((item) => item.id),
       webtoon.id
     )
     await expectStatus(client.get(`/api/webtoons/${webtoon.id}`).loginAs(await testUser()), 404)

@@ -2,7 +2,6 @@ import db from '@adonisjs/lucid/services/db'
 import type { OriginCountry, PublicationStatus, ReleaseFrequency } from '#models/webtoon'
 import type { GenreKind } from '#models/genre'
 import type { LinkLanguage } from '#models/webtoon_link'
-import type { WebtoonTitleLanguage } from '#models/webtoon_title'
 
 /*
 | Fiches en liste : catalogue et liste de lecture.
@@ -34,14 +33,6 @@ export interface ListedWebtoon {
   updatedAt: Date
   deletedAt: Date | null
   genres: { id: string; name: string; slug: string; kind: GenreKind }[]
-  alternativeTitles?: {
-    id: string
-    webtoonId: string
-    title: string
-    language: WebtoonTitleLanguage
-    createdAt: Date
-    updatedAt: Date
-  }[]
   links?: { url: string; language: LinkLanguage }[]
 }
 
@@ -68,21 +59,19 @@ const COLUMNS = {
 }
 
 /**
- * Fiches actives, triees par titre. ids : seulement celles-ci. titles et
- * links : relations du catalogue ; links jamais sans session (l'appelant
- * decide).
+ * Fiches actives, triees par titre. ids : seulement celles-ci. links :
+ * liens de lecture, jamais sans session (l'appelant decide).
  */
 export async function listWebtoons(
-  options: { ids?: string[]; titles?: boolean; links?: boolean } = {}
+  options: { ids?: string[]; links?: boolean } = {}
 ): Promise<ListedWebtoon[]> {
-  const { ids, titles = false, links = false } = options
+  const { ids, links = false } = options
   const query = db.from('webtoons').whereNull('deleted_at').orderBy('title', 'asc').select(COLUMNS)
   if (ids) query.whereIn('id', ids)
   const webtoons: ListedWebtoon[] = await query
   const byId = new Map(webtoons.map((webtoon) => [webtoon.id, webtoon]))
   for (const webtoon of webtoons) {
     webtoon.genres = []
-    if (titles) webtoon.alternativeTitles = []
     if (links) webtoon.links = []
   }
 
@@ -104,21 +93,6 @@ export async function listWebtoons(
     for (const id of webtoonIdsByGenre.get(genre.id) ?? []) byId.get(id)?.genres.push(genre)
   }
 
-  if (titles) {
-    const rows: NonNullable<ListedWebtoon['alternativeTitles']> = await db
-      .from('webtoon_titles')
-      .if(ids, (relation) => relation.whereIn('webtoon_id', ids!))
-      .orderBy('title', 'asc')
-      .select({
-        id: 'id',
-        webtoonId: 'webtoon_id',
-        title: 'title',
-        language: 'language',
-        createdAt: 'created_at',
-        updatedAt: 'updated_at',
-      })
-    for (const row of rows) byId.get(row.webtoonId)?.alternativeTitles?.push(row)
-  }
   if (links) {
     const rows: { webtoon_id: string; url: string; language: LinkLanguage }[] = await db
       .from('webtoon_links')

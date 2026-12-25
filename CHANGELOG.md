@@ -6,6 +6,10 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Retiré
+
+- `GET /api/webtoons` (liste complète du catalogue) : remplacée par `GET /api/catalogue`, par pages, depuis la 0.13.0.
+
 ## [0.13.0] - 2026-12-25
 
 ### Ajouté
