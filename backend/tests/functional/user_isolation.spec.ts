@@ -287,14 +287,14 @@ test.group('Isolation - catalogue partage', (group) => {
     for (const [url, user] of [
       ['/api/user/list', w.bruno],
       ['/api/user/list', admin],
-      ['/api/webtoons', w.bruno],
+      ['/api/catalogue', w.bruno],
       [`/api/webtoons/${w.shared.id}`, w.alice],
       ['/api/user/export', w.bruno],
       ['/api/reading-sites', w.bruno],
     ] as const) {
       assert.notInclude(await textOf(client.get(url).loginAs(user)), 'lecture.test', url)
     }
-    assert.notInclude(await textOf(client.get('/api/webtoons')), 'lecture.test')
+    assert.notInclude(await textOf(client.get('/api/catalogue')), 'lecture.test')
 
     const stolen = await client.put(entryUrl).json({ personalLink: null }).loginAs(w.bruno)
     stolen.assertStatus(404)
@@ -307,7 +307,10 @@ test.group('Isolation - catalogue partage', (group) => {
     assert.isNull(cleared.body().personalLink)
   })
 
-  test('GET /api/webtoons et /:id : aucune donnee de liste', async ({ client, assert }) => {
+  test('GET /api/catalogue et /api/webtoons/:id : aucune donnee de liste', async ({
+    client,
+    assert,
+  }) => {
     const w = await world()
 
     const detail = await client.get(`/api/webtoons/${w.shared.id}`).loginAs(w.bruno)
@@ -338,7 +341,7 @@ test.group('Isolation - catalogue partage', (group) => {
       'genres',
       'alternativeTitles',
     ])
-    const catalogue = await bodyOf(client.get('/api/webtoons').loginAs(w.bruno))
+    const { data: catalogue } = await bodyOf(client.get('/api/catalogue').loginAs(w.bruno))
     const shared = catalogue.find((webtoon: { id: string }) => webtoon.id === w.shared.id)
     assert.notProperty(shared, 'userWebtoons')
     assert.notProperty(shared, 'createdBy')

@@ -18,7 +18,6 @@ import { normalizeTitle } from '#services/title_normalizer'
 import { uniqueViolationErrors } from '#services/unique_violation'
 import { deleteLocalCover, isLocalCoverUrl } from '#services/cover_storage'
 import { isNormalizedTitleTaken, isTitleInTrash } from '#validators/webtoon_title_rules'
-import { listWebtoons } from '#services/catalogue_list'
 import { similarWebtoons } from '#services/similar_webtoons'
 import { canManageCatalogue } from '#services/catalogue_permissions'
 import { hasValidSession } from '#services/user_session'
@@ -26,15 +25,10 @@ import { getCurrentUser } from '#services/current_user'
 
 export default class WebtoonsController {
   /**
-   * index et show sont publics. Sans session, les liens de lecture ne sont
-   * pas charges, donc jamais renvoyes : ils menent vers des sites tiers
-   * (choix de Mvth1s, 24/12/2026).
+   * Publique. Sans session, les liens de lecture ne sont pas charges, donc
+   * jamais renvoyes : ils menent vers des sites tiers (choix de Mvth1s,
+   * 24/12/2026).
    */
-  async index(ctx: HttpContext) {
-    const { response } = ctx
-    return response.ok(await listWebtoons({ titles: true, links: await hasValidSession(ctx) }))
-  }
-
   async show(ctx: HttpContext) {
     const { params, response } = ctx
     const signedIn = await hasValidSession(ctx)

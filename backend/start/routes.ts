@@ -68,9 +68,6 @@ router
 router
   .group(() => {
     router.get('/catalogue', [CatalogueController, 'index'])
-    // Liste complete, gardee pour la version precedente du frontend pendant
-    // une mise en production. A retirer ensuite.
-    router.get('/webtoons', [WebtoonsController, 'index'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
     router.get('/webtoons/:id/similar', [WebtoonsController, 'similar'])
     router.get('/genres', [GenresController, 'index'])

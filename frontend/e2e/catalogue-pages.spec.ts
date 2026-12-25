@@ -36,6 +36,9 @@ test('catalogue pagine : suivante, filtre, retour en arriere', async ({ page }) 
   // Depuis une fiche, Precedent retrouve la recherche.
   await cards.first().getByRole('link').first().click()
   await expect(page).toHaveURL(/\/catalogue\/[0-9a-f-]{36}$/)
+  // L'adresse change avant l'affichage : sans attendre la fiche, la saisie
+  // suivante irait dans l'ancien catalogue, encore a l'ecran.
+  await expect(page.getByRole('heading', { level: 1, name: `E2E page ${id}` })).toBeVisible()
   await page.goBack()
   await expect(cards).toHaveCount(9)
 

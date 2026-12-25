@@ -189,8 +189,11 @@ test.group('Rythme de parution - champs du webtoon', (group) => {
     assert.isNull(cleared.body().releaseDay)
     assert.isNull(cleared.body().releaseFrequency)
 
-    const listed = await client.get('/api/webtoons').loginAs(await testUser())
-    const found = listed.body().find((row: { id: string }) => row.id === id)
+    const listed = await client
+      .get('/api/catalogue')
+      .qs({ q: 'Parution complete' })
+      .loginAs(await testUser())
+    const found = listed.body().data.find((row: { id: string }) => row.id === id)
     assert.equal(found.publicationStatus, 'hiatus')
   })
 

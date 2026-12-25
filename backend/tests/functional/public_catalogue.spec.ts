@@ -16,12 +16,11 @@ test.group('Catalogue public', (group) => {
     const webtoon = await Webtoon.create({ title: 'Public', author: 'Test' })
     await webtoon.related('links').create({ url: LINK, language: 'fr', position: 0 })
 
-    const list = await client.get('/api/webtoons')
+    const list = await client.get('/api/catalogue').qs({ q: 'Public' })
     list.assertStatus(200)
-    const listed = list.body().find((item: { id: string }) => item.id === webtoon.id)
+    const listed = list.body().data.find((item: { id: string }) => item.id === webtoon.id)
     assert.equal(listed.title, 'Public')
     assert.isArray(listed.genres)
-    assert.isArray(listed.alternativeTitles)
     assert.notProperty(listed, 'links')
 
     const detail = await client.get(`/api/webtoons/${webtoon.id}`)
@@ -40,8 +39,8 @@ test.group('Catalogue public', (group) => {
     await webtoon.related('links').create({ url: LINK, language: 'fr', position: 0 })
     const user = await testUser()
 
-    const list = await client.get('/api/webtoons').loginAs(user)
-    const listed = list.body().find((item: { id: string }) => item.id === webtoon.id)
+    const list = await client.get('/api/catalogue').qs({ q: 'Prive' }).loginAs(user)
+    const listed = list.body().data.find((item: { id: string }) => item.id === webtoon.id)
     assert.deepEqual(listed.links, [{ url: LINK, language: 'fr' }])
     const detail = await client.get(`/api/webtoons/${webtoon.id}`).loginAs(user)
     assert.deepEqual(detail.body().links, [{ url: LINK, language: 'fr' }])

@@ -843,7 +843,7 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 
 Règles de contrat de l'authentification :
 
-- Lecture publique, sans session : `GET /api/catalogue`, `/api/webtoons`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
+- Lecture publique, sans session : `GET /api/catalogue`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
 - Essais limités par adresse IP : 5 échecs de connexion par identifiant et 20 au total, 30 requêtes d'inscription et 30 de réinitialisation. Au-delà, `429` `{ "message": "Trop de tentatives..." }` et `Retry-After` pendant 15 minutes.
 - Toute autre route `/api/**` renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
 - Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
@@ -860,7 +860,6 @@ Règles de contrat de l'authentification :
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/catalogue` | Une page de fiches : `{ data, entries, options, meta }`. Paramètres facultatifs : `page`, `perPage` (48, 100 au plus), `q`, `author`, `genre`, `theme`, `audience` (slugs), `country`, `status` (compte connecté, `none` = hors de ma liste), `sort` (`title`, `recent`, `chapters`). `entries` : entrées du compte connecté sur ces fiches, `[]` pour un visiteur |
-| `GET` | `/api/webtoons` | Liste complète, gardée le temps d'une mise en production, puis à retirer |
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/catalogue-lookup?title=` | Chercher un titre sur MangaUpdates, 8 résultats au plus ; 40 recherches par quart d'heure et par compte |
 | `GET` | `/api/catalogue-lookup/:sourceId` | Champs du formulaire d'ajout, complétés par MangaDex ; `502` si un site ne répond pas |
@@ -882,7 +881,7 @@ Règles de contrat des droits (étape 25) :
 
 Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 
-- `GET /api/webtoons` et `GET /api/webtoons/:id` renvoient `alternativeTitles: [{ id, webtoonId, title, language, createdAt, updatedAt }]`, triés par titre. `normalizedTitle` n'est jamais exposé.
+- `GET /api/webtoons/:id` renvoie `alternativeTitles: [{ id, webtoonId, title, language, createdAt, updatedAt }]`, triés par titre. `normalizedTitle` n'est jamais exposé.
 - `POST` et `PUT` acceptent `alternativeTitles: [{ title, language }]` (20 au plus, `language` parmi `fr`, `en`, `ko`, `ja`, `other`), écrits dans la même transaction que le webtoon. `PUT` : absent = inchangé, présent (même vide) = remplacement complet.
 - Doublons au sein d'un même webtoon (titre alternatif égal au titre principal ou à un autre titre alternatif, une fois normalisé) : ignorés sans erreur, la première occurrence est gardée.
 - `422` si le titre principal (`title`) ou un titre alternatif (`alternativeTitles.<index>.title`) a la même forme normalisée qu'un titre principal ou alternatif d'un autre webtoon. En `PUT`, le titre principal n'est comparé que si sa forme normalisée change.
@@ -917,7 +916,7 @@ Règles de contrat des couvertures :
 Règles de contrat de la corbeille (étape 19) :
 
 - `DELETE /api/webtoons/:id` remplit `deleted_at` (`204`) sans rien supprimer ; `updated_at` reste inchangé. Les entrées de liste, l'historique, les tags d'entrée et les titres alternatifs restent en base. Un webtoon déjà en corbeille répond `404`.
-- Un webtoon en corbeille est invisible partout : absent de `GET /api/webtoons`, `GET /api/webtoons/:id`, `PUT` et `DELETE /api/webtoons/:id` en `404`, absent de `check-duplicate`. Ses entrées sont absentes de `GET /api/user/list` et `to-read-this-week`, et `PUT`, `PATCH .../progress`, `GET .../history` et `DELETE /api/user/list/:id` répondent `404`. `POST /api/user/list` sur un webtoon en corbeille répond `404`. `GET /api/stats`, `GET /api/stats/activity` et le nombre d'entrées des tags les ignorent, journal de lecture compris.
+- Un webtoon en corbeille est invisible partout : absent de `GET /api/catalogue`, `GET /api/webtoons/:id`, `PUT` et `DELETE /api/webtoons/:id` en `404`, absent de `check-duplicate`. Ses entrées sont absentes de `GET /api/user/list` et `to-read-this-week`, et `PUT`, `PATCH .../progress`, `GET .../history` et `DELETE /api/user/list/:id` répondent `404`. `POST /api/user/list` sur un webtoon en corbeille répond `404`. `GET /api/stats`, `GET /api/stats/activity` et le nombre d'entrées des tags les ignorent, journal de lecture compris.
 - `GET /api/trash` : chaque élément porte les champs du webtoon (genres compris), `deletedAt` et `purgeAt` (`deletedAt` + 30 jours). La purge des éléments expirés est faite avant la lecture.
 - `POST /api/webtoons/:id/restore` : `200` avec le webtoon (genres et titres alternatifs), `deleted_at` remis à NULL ; tout revient à l'identique. `404` si le webtoon n'est pas en corbeille. `409` avec `{ errors: [{ message }] }` si un de ses titres (principal ou alternatif, forme normalisée) est utilisé par un webtoon actif, ou si l'index unique partiel est violé par une création concurrente.
 - `DELETE /api/trash/:id` : `404` pour un webtoon actif ou inconnu. Restauration et suppression définitive simultanées s'exécutent l'une après l'autre (verrou de ligne), la seconde répond `404`.

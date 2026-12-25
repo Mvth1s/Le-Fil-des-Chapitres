@@ -47,10 +47,6 @@ test.group('Webtoons API - titres alternatifs', (group) => {
     const shown = await client.get(`/api/webtoons/${body.id}`).loginAs(await testUser())
     shown.assertStatus(200)
     assert.lengthOf((shown.body() as WebtoonBody).alternativeTitles, 2)
-
-    const list = await client.get('/api/webtoons').loginAs(await testUser())
-    const inList = (list.body() as WebtoonBody[]).find((webtoon) => webtoon.id === body.id)
-    assert.lengthOf(inList!.alternativeTitles, 2)
   })
 
   test('POST ignore les doublons au sein du meme webtoon', async ({ client, assert }) => {
