@@ -320,6 +320,7 @@ test.group('Isolation - catalogue partage', (group) => {
       'title',
       'author',
       'descriptionFr',
+      'descriptionFrBySite',
       'descriptionEn',
       'mangaupdatesId',
       'mangadexId',

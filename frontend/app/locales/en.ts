@@ -26,6 +26,7 @@ const dictionary: Dictionary = {
     'Tu es à jour': "You're up to date",
     "Les chapitres parus sont relevés chaque nuit. Dès qu'une de tes séries en cours avance, elle apparaît ici.": 'New releases are checked every night. As soon as a series you are reading moves on, it shows up here.',
     'Confidentialité': 'Privacy',
+    "Résumé rédigé pour ce site d'après le texte anglais, faute de version française publiée.": 'Summary written for this site from the English text, as no French version has been published.',
     "pseudo, e-mail, mot de passe chiffré et illisible. Jusqu'à la suppression du compte.": 'username, email, encrypted and unreadable password. Until the account is deleted.',
     "liste, chapitres, notes, commentaires, liens personnels, dates, tags et historique. Jusqu'à ce que tu les effaces.": 'list, chapters, ratings, comments, personal links, dates, tags and history. Until you delete them.',
     'les mêmes informations que le compte et ton mot de présentation. Effacée si elle est refusée, ou après 30 jours sans réponse.': 'the same information as the account, plus your introduction. Deleted if refused, or after 30 days without an answer.',

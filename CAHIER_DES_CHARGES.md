@@ -486,6 +486,7 @@ Le projet repose sur une séparation claire entre :
 | `title` | VARCHAR(255) | NOT NULL, UNIQUE | Titre du webtoon |
 | `author` | VARCHAR(255) | NOT NULL | Nom de l'auteur |
 | `description_fr`, `description_en` | TEXT | NULLABLE | Résumé par langue ; la fiche affiche le français s'il existe |
+| `description_fr_by_site` | BOOLEAN | NOT NULL, DEFAULT false | Résumé français rédigé pour le site : mention sur la fiche, remplacé par celui de MangaDex dès qu'il existe |
 | `mangaupdates_id`, `mangadex_id` | VARCHAR | NULLABLE | Sources suivies par le relevé de nuit, identifiant tiré de leur adresse |
 | `description` | TEXT | NULLABLE | Ancienne description unique, inutilisée depuis la 0.9.0, gardée pour un retour arrière |
 | `cover_url` | VARCHAR(500) | NULLABLE | URL `https` externe, ou chemin d'une couverture envoyée (`/api/covers/<uuid>.webp`) |
