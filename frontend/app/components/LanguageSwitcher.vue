@@ -5,10 +5,10 @@
 // declencheraient sans le vouloir.
 const active = currentLocale()
 const options = [
-  { value: 'fr', name: 'Français' },
-  { value: 'en', name: 'English' },
+  { value: 'fr', name: 'Français', flag: 'FR' },
+  { value: 'en', name: 'English', flag: 'GB' },
 ] as const
-const activeName = options.find((option) => option.value === active)?.name ?? ''
+const current = options.find((option) => option.value === active) ?? options[0]
 
 // Rechargement complet : toute la page est rendue dans la nouvelle langue.
 // document.cookie et non useCookie, qui n'ecrirait qu'apres le rechargement.
@@ -21,10 +21,10 @@ function choose(locale: Locale) {
 </script>
 
 <template>
-  <AppMenu :label="t('Langue du site : {0}', [activeName])">
+  <AppMenu :label="t('Langue du site : {0}', [current.name])">
     <template #button>
       <span class="language-switcher__code">
-        {{ active.toUpperCase() }}
+        <AppFlag :country="current.flag" label="" />
         <svg
           width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
           stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
@@ -42,7 +42,10 @@ function choose(locale: Locale) {
       :aria-pressed="option.value === active"
       @click="choose(option.value)"
     >
-      {{ option.name }}
+      <span class="language-switcher__name">
+        <AppFlag :country="option.flag" label="" />
+        {{ option.name }}
+      </span>
       <svg
         v-if="option.value === active"
         width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -60,5 +63,11 @@ function choose(locale: Locale) {
   align-items: center;
   gap: 6px;
   padding: 0 10px;
+}
+
+.language-switcher__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 </style>

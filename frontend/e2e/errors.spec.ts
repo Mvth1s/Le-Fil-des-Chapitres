@@ -13,7 +13,7 @@ test('formulaire invalide : les erreurs 422 du backend sont affichées', async (
   await expect(page).toHaveURL(/\/catalogue\/new$/)
 })
 
-test('webtoon inexistant : la fiche affiche un message 404', async ({ page }) => {
+test('webtoon inexistant : page 404 du site, meme connecte', async ({ page }) => {
   await gotoHydrated(page, '/catalogue/00000000-0000-4000-8000-000000000000')
-  await expect(page.locator('.error-box')).toContainText("Ce webtoon n'existe pas.")
+  await expect(page.getByRole('heading', { name: 'Tu as perdu le fil' })).toBeVisible()
 })

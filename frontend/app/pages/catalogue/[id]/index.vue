@@ -20,6 +20,8 @@ const {
   // entre le SSR et l'hydratation.
   key: `webtoon-${webtoonId}`,
 })
+// Vraie page 404 (error.vue), avec le bon code HTTP.
+if (error.value?.status === 404) throw createError({ status: 404, fatal: true })
 
 // Informations connues seulement : une ligne vide n'apprend rien.
 const facts = computed(() => {
@@ -188,11 +190,8 @@ async function handleAddToList() {
     <p v-if="pending" class="text-secondary">{{ t('Chargement...') }}</p>
 
     <div v-else-if="error" class="error-box" role="alert">
-      <p v-if="error.statusCode === 404">{{ t("Ce webtoon n'existe pas.") }}</p>
-      <template v-else>
-        <p>{{ t('Impossible de charger cette fiche pour le moment.') }}</p>
-        <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
-      </template>
+      <p>{{ t('Impossible de charger cette fiche pour le moment.') }}</p>
+      <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
 
     <article v-else-if="webtoon" class="detail">

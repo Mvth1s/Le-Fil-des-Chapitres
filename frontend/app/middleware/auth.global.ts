@@ -13,6 +13,9 @@
  * Aucune donnee n'est exposee pour autant : l'API exige toujours la session.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
+  // Adresse inconnue : page 404, et non la connexion.
+  if (to.matched.length === 0) return
+
   const { user, refresh } = useAuth()
   if (user.value === undefined) await refresh()
 

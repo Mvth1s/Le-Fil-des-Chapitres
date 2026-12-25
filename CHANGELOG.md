@@ -16,6 +16,8 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 ### Modifié
 
 - En-tête sur une seule ligne, du téléphone au grand écran. Liens, recherche et réglages repliés dans un menu sous 1 024 px de large.
+- Pages d'erreur (introuvable, réservée, panne, hors ligne) dans le style du site, avec un jeu de mots et une réplique créditée. Une adresse inconnue répond enfin 404.
+- Drapeaux dans le menu de langue.
 - Mentions légales, cookies, conditions d'utilisation et signalement d'un contenu, liés en bas de chaque page. Page Confidentialité complétée (bases légales, Discord, transferts hors d'Europe).
 - Lire le catalogue sans compte ne dépose plus de cookie de session.
 - Lisibilité : textes d'un cran plus grands, boutons et champs d'au moins 44px, titres dans l'ordre, zones de recherche nommées. Un test E2E le vérifie sur 17 pages.
