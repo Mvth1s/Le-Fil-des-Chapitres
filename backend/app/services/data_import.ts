@@ -8,6 +8,7 @@ import type { LinkLanguage } from '#models/webtoon_link'
 import { MAX_LINKS } from '#validators/webtoon_details_rules'
 import type { PublicationStatus } from '#models/webtoon'
 import { TAG_COLORS, TAGS_PER_USER_LIMIT, type TagColor } from '#models/tag'
+import { isOfficialLink } from '#services/official_sites'
 import { splitDescription } from '#services/webtoon_description'
 import { normalizeTitle } from '#services/title_normalizer'
 import { isLocalCoverUrl } from '#services/cover_storage'
@@ -38,8 +39,12 @@ import type { importDataValidator } from '#validators/import_data'
 | - sinon le webtoon est cree dans le catalogue (genres connus par slug,
 |   inconnus ignores et signales), avec created_by = le compte qui importe.
 | Un webtoon existant n'est jamais modifie par l'import (catalogue partage),
-| a une exception pres : l'administrateur peut lui AJOUTER des liens de
-| lecture (links absents de la fiche), a la suite des liens en place.
+| a une exception pres : l'administrateur peut lui AJOUTER des liens
+| officiels (links absents de la fiche), a la suite des liens en place.
+|
+| Lien personnel : celui de l'entree, ou le premier lien non officiel d'un
+| ancien export. Il ne va que dans la liste du compte qui importe, et jamais
+| a la place d'un lien deja note.
 |
 | Entree deja dans la liste (conflit) : la progression la plus avancee
 | gagne (chaptersRead le plus grand ; statut, note, commentaire et dates
@@ -162,6 +167,7 @@ interface ExistingEntry {
   chaptersRead: number
   rating: number | null
   comment: string | null
+  personalLink: string | null
   startedAt: string | null
   finishedAt: string | null
   tagIds: Set<string>
@@ -199,6 +205,8 @@ type PlannedEntry =
       existing: ExistingEntry
       progress: Progress
       progressChanged: boolean
+      // Lien personnel a poser (null : inchange).
+      personalLink: string | null
       tagKeysToAdd: string[]
     }
 
@@ -417,7 +425,7 @@ export async function planImport(
 
     // Appele une fois l'entree acceptee : une entree en erreur n'ajoute rien.
     const addLinks = () => {
-      const count = target ? planLinks(target.id, entry.webtoon.links ?? []) : 0
+      const count = target ? planLinks(target.id, officialLinks(entry)) : 0
       if (count > 0) {
         warnings.push(
           count > 1
@@ -497,13 +505,16 @@ export async function planImport(
     if (restored && target) restoreIds.add(target.id)
     const linksAdded = addLinks()
 
-    if (importWins || tagKeysToAdd.length > 0 || restored) {
+    const newLink = existing.personalLink ? null : personalLinkOf(entry)
+
+    if (importWins || tagKeysToAdd.length > 0 || restored || newLink) {
       plannedEntries.push({
         kind: 'update',
         index,
         existing,
         progress,
         progressChanged: importWins,
+        personalLink: newLink,
         tagKeysToAdd,
       })
       report.toUpdate.push(item)
@@ -635,9 +646,7 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
       for (const genreId of planned.newWebtoon.genreIds) {
         genreRows.push({ webtoon_id: planned.newWebtoon.id, genre_id: genreId })
       }
-      const links =
-        webtoon.links ?? (webtoon.link ? [{ url: webtoon.link, language: 'other' as const }] : [])
-      links.forEach((link, position) =>
+      officialLinks(entry).forEach((link, position) =>
         linkRows.push({
           id: randomUUID(),
           webtoon_id: planned.newWebtoon!.id,
@@ -675,6 +684,7 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
       chapters_read: progress.chaptersRead,
       rating: progress.rating,
       comment: progress.comment,
+      personal_link: personalLinkOf(entry),
       started_at: progress.startedAt,
       finished_at: progress.finishedAt,
       created_at: now,
@@ -710,7 +720,11 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
           started_at: progress.startedAt,
           finished_at: progress.finishedAt,
         }),
-        updated_at: now,
+        ...(planned.personalLink && { personal_link: planned.personalLink }),
+        // Un lien note n'est pas une lecture : la date ne bouge pas pour lui seul.
+        ...((planned.progressChanged ||
+          planned.tagKeysToAdd.length > 0 ||
+          !planned.personalLink) && { updated_at: now }),
       })
     if (planned.progressChanged) {
       logRows.push({
@@ -905,7 +919,7 @@ async function findExistingEntries(
       .from('user_webtoons')
       .where('user_id', userId)
       .whereIn('webtoon_id', part)
-      .select('id', 'webtoon_id', 'status', 'chapters_read', 'rating', 'comment')
+      .select('id', 'webtoon_id', 'status', 'chapters_read', 'rating', 'comment', 'personal_link')
       .select(
         client.raw(`to_char(started_at, 'YYYY-MM-DD') as started_at`),
         client.raw(`to_char(finished_at, 'YYYY-MM-DD') as finished_at`)
@@ -918,6 +932,7 @@ async function findExistingEntries(
       chapters_read: number
       rating: string | null
       comment: string | null
+      personal_link: string | null
       started_at: string | null
       finished_at: string | null
     }[] = await query
@@ -930,6 +945,7 @@ async function findExistingEntries(
         // DECIMAL renvoye en string par le driver pg (voir models/user_webtoon.ts).
         rating: row.rating === null ? null : Number(row.rating),
         comment: row.comment,
+        personalLink: row.personal_link,
         startedAt: row.started_at,
         finishedAt: row.finished_at,
         tagIds: new Set(),
@@ -947,6 +963,18 @@ async function findExistingEntries(
     for (const row of rows) byId.get(row.user_webtoon_id)?.tagIds.add(row.tag_id)
   }
   return byWebtoon
+}
+
+/** Liens du fichier, ancien format compris (avant la 0.4.0 : un seul, sans langue). */
+function linksOf({ webtoon }: ImportedEntry): { url: string; language: LinkLanguage }[] {
+  return webtoon.links ?? (webtoon.link ? [{ url: webtoon.link, language: 'other' }] : [])
+}
+
+const officialLinks = (entry: ImportedEntry) =>
+  linksOf(entry).filter(({ url }) => isOfficialLink(url))
+
+function personalLinkOf(entry: ImportedEntry): string | null {
+  return entry.personalLink ?? linksOf(entry).find(({ url }) => !isOfficialLink(url))?.url ?? null
 }
 
 function progressOf(entry: ImportedEntry): Progress {

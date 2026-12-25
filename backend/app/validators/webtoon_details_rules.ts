@@ -2,6 +2,7 @@ import vine from '@vinejs/vine'
 import { DateTime } from 'luxon'
 import { ORIGIN_COUNTRIES } from '#models/webtoon'
 import { LINK_LANGUAGES } from '#models/webtoon_link'
+import { isOfficialLink } from '#services/official_sites'
 import { HTTP_URL } from '#validators/url_options'
 
 export const MAX_LINKS = 10
@@ -25,12 +26,31 @@ const partialDate = vine.createRule((value, _options, field) => {
   }
 })
 
+/** Lien du catalogue partage : sites officiels seulement (services/official_sites.ts). */
+const officialSite = vine.createRule((value, _options, field) => {
+  if (typeof value !== 'string' || isOfficialLink(value)) return
+  field.report(
+    "Seuls les sites officiels vont au catalogue. Note ce lien dans ta liste : il n'y est visible que par toi.",
+    'officialSite',
+    field
+  )
+})
+
 /**
  * Informations facultatives communes a la creation, a la modification et a
  * l'import : absent = inchange, null = efface. links, present (meme vide),
  * remplace la liste complete ; le premier est le lien principal.
+ * anySite (import) : un ancien export contient d'autres sites, que le service
+ * d'import trie lui-meme.
  */
-export const webtoonDetailsRules = (maxChapters: number) => {
+export const webtoonDetailsRules = (
+  maxChapters: number,
+  { anySite = false }: { anySite?: boolean } = {}
+) => {
+  const linkUrl = () => {
+    const url = vine.string().trim().maxLength(500).url(HTTP_URL)
+    return anySite ? url : url.use(officialSite())
+  }
   const chapter = () =>
     vine.number().withoutDecimals().min(1).max(maxChapters).nullable().optional()
   return {
@@ -52,7 +72,7 @@ export const webtoonDetailsRules = (maxChapters: number) => {
     links: vine
       .array(
         vine.object({
-          url: vine.string().trim().maxLength(500).url(HTTP_URL),
+          url: linkUrl(),
           language: vine.enum(LINK_LANGUAGES),
         })
       )

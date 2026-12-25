@@ -15,6 +15,7 @@ function makeEntry(n: number, status: UserWebtoonStatus = 'reading', chaptersRea
     chaptersRead,
     rating: null,
     comment: null,
+    personalLink: null,
     startedAt: null,
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',

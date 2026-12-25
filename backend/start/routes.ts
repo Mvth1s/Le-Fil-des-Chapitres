@@ -102,9 +102,9 @@ router
     router
       .get('/catalogue-lookup/:sourceId', [CatalogueLookupController, 'show'])
       .where('sourceId', /^[0-9a-z]{1,12}$/)
-    // Sites de lecture : un changement de domaine en un seul endroit.
-    router.get('/reading-sites', [ReadingSitesController, 'index']).use(middleware.admin())
-    router.put('/reading-sites', [ReadingSitesController, 'update']).use(middleware.admin())
+    // Sites des liens personnels du compte : changement de domaine d'un coup.
+    router.get('/reading-sites', [ReadingSitesController, 'index'])
+    router.put('/reading-sites', [ReadingSitesController, 'update'])
 
     router.put('/webtoons/:id', [WebtoonsController, 'update']).use(middleware.admin())
     router.delete('/webtoons/:id', [WebtoonsController, 'destroy']).use(middleware.admin())

@@ -107,11 +107,12 @@ texte pour `sessions`), colonnes en `snake_case`.
 |---|---|---|
 | `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). `role` (`user` ou `admin`, NOT NULL, défaut `user`, CHECK `users_role_check`, étape 25). `pending_since` (nullable) : demande d'inscription en attente ; `signup_note` (200 car., nullable). |
 | `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. Informations (nullables) : `description_fr` et `description_en`, `mangaupdates_id` et `mangadex_id` (sources du relevé), `artist`, `origin_country` (liste fermée), `release_start` et `release_end` (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`), `latest_chapter_fr` et `latest_chapter_en` (la progression, elle, reste unique), `synced_at` (interne, `webtoons:sync`). `description` : ancienne colonne, inutilisée depuis la 0.9.0, à supprimer. |
-| `webtoon_links` | Liens de lecture | `url`, `language` (`fr`, `en`, `ko`, `ja`, `zh`, `other`), `position` (0 = principal). FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `url`). Jamais renvoyés sans session. |
+| `webtoon_links` | Liens officiels du catalogue | `url`, `language` (`fr`, `en`, `ko`, `ja`, `zh`, `other`), `position` (0 = principal). FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `url`). Jamais renvoyés sans session. |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | Référentiel inséré par seeder. `kind` : `genre`, `public` ou `theme`. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
-| `user_webtoons` | Liste de lecture | UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
+| `archived_webtoon_links` | Anciens liens non officiels | Jamais lue par l'API. À supprimer plus tard. |
+| `user_webtoons` | Liste de lecture | `personal_link` : lien noté par le membre, renvoyé à lui seul. UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
 | `tags` | Tags personnels | `user_id` FK vers `users` en cascade, `name` (40 car. max), `color` (`primary`, `blue`, `rose`, `beige`, `accent` : clés de la charte, jamais d'hex). Index unique (`user_id`, `lower(name)`). 50 tags max par utilisateur. Donnée de l'utilisateur, pas du catalogue. |
 | `user_webtoon_tags` | Jonction tags / liste | PK composite (`user_webtoon_id`, `tag_id`), cascade des deux côtés. Rattachée à `user_webtoons`, jamais à `webtoons`. |
 | `reading_logs` | Historique de progression | Une ligne par changement de `chapters_read` (`chapters_before`, `chapters_after`, `created_at`). FK vers `user_webtoons` en cascade, jamais vers `webtoons`. |
@@ -228,7 +229,7 @@ GET    /api/stats/activity
 
 Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
 `POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
-`DELETE /api/trash/:id`, `/api/reading-sites`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+`DELETE /api/trash/:id`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
 pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.

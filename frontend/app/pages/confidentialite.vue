@@ -10,7 +10,7 @@ const kept = [
   },
   {
     what: t('Tes lectures'),
-    detail: t('Liste, chapitres lus, notes, commentaires, dates, tags et historique.'),
+    detail: t('Liste, chapitres lus, notes, commentaires, liens de lecture personnels, dates, tags et historique.'),
     why: t("C'est le service lui-même."),
     until: t("Jusqu'à leur suppression ou celle du compte."),
   },

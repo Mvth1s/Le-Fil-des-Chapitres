@@ -58,10 +58,30 @@ export function linkSite(url: string): string {
   return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : url
 }
 
-// Lien ouvert par le bouton "Lire" : le premier en francais, sinon le premier.
-export function readingLink(webtoon: Pick<Webtoon, 'links'>): WebtoonLink | null {
+// Lien ouvert par le bouton "Lire" : celui que le membre a note pour lui,
+// sinon le premier lien officiel en francais, sinon le premier.
+export function readingLink(
+  webtoon: Pick<Webtoon, 'links'>,
+  personalLink?: string | null
+): { url: string; language: WebtoonLink['language'] | null } | null {
+  if (personalLink) return { url: personalLink, language: null }
   const links = webtoon.links ?? []
   return links.find((link) => link.language === 'fr') ?? links[0] ?? null
+}
+
+const COVER_SOURCES: Record<string, string> = {
+  'mangaupdates.com': 'MangaUpdates',
+  'mangadex.org': 'MangaDex',
+  'pstatic.net': 'WEBTOON',
+  'webtoons.com': 'WEBTOON',
+}
+
+// Site d'ou vient la couverture, a crediter. null : image envoyee par un membre.
+export function coverSource(url: string | null): string | null {
+  if (!url || !URL.canParse(url)) return null
+  const site = linkSite(url)
+  const known = Object.keys(COVER_SOURCES).find((host) => site === host || site.endsWith(`.${host}`))
+  return known ? (COVER_SOURCES[known] ?? site) : site
 }
 
 export interface RemainingChapters {

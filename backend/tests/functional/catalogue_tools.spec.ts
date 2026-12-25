@@ -2,10 +2,10 @@ import { test } from '@japa/runner'
 import limiter from '@adonisjs/limiter/services/main'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Webtoon from '#models/webtoon'
-import WebtoonLink from '#models/webtoon_link'
+import UserWebtoon from '#models/user_webtoon'
 import { lookupSources } from '#services/catalogue_lookup'
 import { splitDescription } from '#services/webtoon_description'
-import { createUser, testUser } from '#tests/helpers/auth'
+import { createUser } from '#tests/helpers/auth'
 
 const SERIES_ID = Number.parseInt('abc1234', 36)
 const record = (id: number, title: string, type = 'Manhwa') => ({
@@ -106,49 +106,43 @@ test.group('Recherche a l ajout', (group) => {
 test.group('Sites de lecture', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
 
-  test('changer un domaine corrige tous ses liens, sans doublon', async ({ client, assert }) => {
-    await WebtoonLink.query().delete()
+  test('changer un domaine corrige ses propres liens, jamais ceux des autres', async ({
+    client,
+    assert,
+  }) => {
     const [first, second] = await Webtoon.createMany([
       { title: 'Site Un', author: 'A' },
       { title: 'Site Deux', author: 'A' },
     ])
-    const link = (url: string, position: number) => ({ url, language: 'fr' as const, position })
-    await first
-      .related('links')
-      .createMany([link('https://Lecture.test/manga/un/?p=1', 0), link('https://autre.test/un', 1)])
-    await second
-      .related('links')
-      .createMany([link('https://lecture.test/deux', 0), link('https://lecture2.test/deux', 1)])
+    const reader = await createUser('lectrice-sites')
+    const other = await createUser('lecteur-sites')
+    const add = (userId: string, webtoonId: string, personalLink: string) =>
+      UserWebtoon.create({ userId, webtoonId, status: 'reading', chaptersRead: 0, personalLink })
+    const mine = await add(reader.id, first.id, 'https://Lecture.test/manga/un/?p=1')
+    await add(reader.id, second.id, 'https://autre.test/deux')
+    const foreign = await add(other.id, first.id, 'https://lecture.test/manga/un')
 
-    const admin = await testUser()
-    const sites = await client.get('/api/reading-sites').loginAs(admin)
-    assert.deepEqual(sites.body()[0], {
-      host: 'lecture.test',
-      links: 2,
-      webtoons: 2,
-      languages: ['fr'],
-    })
-
+    const sites = await client.get('/api/reading-sites').loginAs(reader)
+    assert.sameDeepMembers(sites.body(), [
+      { host: 'autre.test', links: 1 },
+      { host: 'lecture.test', links: 1 },
+    ])
     const moved = await client
       .put('/api/reading-sites')
-      .loginAs(admin)
+      .loginAs(reader)
       .json({ from: 'lecture.test', to: 'LECTURE2.test' })
     moved.assertStatus(200)
     moved.assertBody({ updated: 1 })
-    const links = await WebtoonLink.query().orderBy('url')
-    assert.deepEqual(
-      links.map(({ url }) => url),
-      ['https://autre.test/un', 'https://lecture2.test/deux', 'https://lecture2.test/manga/un/?p=1']
-    )
+    await mine.refresh()
+    await foreign.refresh()
+    assert.equal(mine.personalLink, 'https://lecture2.test/manga/un/?p=1')
+    assert.equal(foreign.personalLink, 'https://lecture.test/manga/un')
 
     const invalid = await client
       .put('/api/reading-sites')
-      .loginAs(admin)
+      .loginAs(reader)
       .json({ from: 'lecture2.test', to: 'evil.test/x' })
     invalid.assertStatus(422)
-    const reader = await createUser('simple-lectrice')
-    const refused = await client.get('/api/reading-sites').loginAs(reader)
-    refused.assertStatus(403)
   })
 })
 

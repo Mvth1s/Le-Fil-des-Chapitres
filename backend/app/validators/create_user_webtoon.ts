@@ -4,6 +4,7 @@ import { IMPORT_MAX_CHAPTERS, IMPORT_MAX_TEXT } from '#validators/import_data'
 import { readingDateSchema } from '#validators/reading_date_rule'
 import { ratingSchema } from '#validators/rating_rule'
 import { tagIdsSchema } from '#validators/tag_ids_rule'
+import { personalLinkSchema } from '#validators/url_options'
 
 /**
  * Regles CAHIER_DES_CHARGES.md US-05 : statut obligatoire, chapitres lus
@@ -17,6 +18,7 @@ export const createUserWebtoonValidator = vine.compile(
     chaptersRead: vine.number().withoutDecimals().min(0).max(IMPORT_MAX_CHAPTERS).optional(),
     rating: ratingSchema().optional(),
     comment: vine.string().trim().maxLength(IMPORT_MAX_TEXT).optional(),
+    personalLink: personalLinkSchema().optional(),
     startedAt: readingDateSchema().optional(),
     finishedAt: readingDateSchema().optional(),
     tagIds: tagIdsSchema(),

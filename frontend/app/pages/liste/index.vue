@@ -227,6 +227,7 @@ async function handleRemove() {
       <template #actions>
         <AppButton to="/liste/tags" variant="outline" size="sm">{{ t('Gérer mes tags') }}</AppButton>
         <AppButton to="/liste/donnees" variant="outline" size="sm">{{ t('Mes données') }}</AppButton>
+        <AppButton to="/liste/sites" variant="outline" size="sm">{{ t('Mes sites de lecture') }}</AppButton>
       </template>
     </AppPageHeader>
 

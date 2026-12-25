@@ -72,7 +72,7 @@ const MEMBER_PAGES = [
   '/statistiques',
   '/compte',
   '/demandes',
-  '/catalogue/sites',
+  '/liste/sites',
 ]
 const VISITOR_PAGES = [
   '/',

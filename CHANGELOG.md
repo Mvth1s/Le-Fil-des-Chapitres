@@ -16,6 +16,9 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 ### Modifié
 
 - En-tête sur une seule ligne, du téléphone au grand écran. Liens, recherche et réglages repliés dans un menu sous 1 024 px de large.
+- Lien de lecture personnel : chaque membre note le sien dans sa liste, visible de lui seul. Page « Mes sites de lecture » pour changer un domaine d'un coup, ouverte à tous les membres.
+- Le catalogue partagé n'accepte plus que des sites officiels. Les autres liens sont archivés en base, et deviennent le lien personnel de l'administrateur.
+- Crédit du site d'où vient chaque couverture.
 - Pages d'erreur (introuvable, réservée, panne, hors ligne) dans le style du site, avec un jeu de mots et une réplique créditée. Une adresse inconnue répond enfin 404.
 - Drapeaux dans le menu de langue.
 - Mentions légales, cookies, conditions d'utilisation et signalement d'un contenu, liés en bas de chaque page. Page Confidentialité complétée (bases légales, Discord, transferts hors d'Europe).

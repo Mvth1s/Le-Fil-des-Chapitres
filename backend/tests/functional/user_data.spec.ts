@@ -14,7 +14,7 @@ import { csvEscape, csvTextCell, type ExportDocument } from '#services/data_expo
 import type { ImportReport } from '#services/data_import'
 import { IMPORT_MAX_ENTRIES } from '#validators/import_data'
 
-const LINK = 'https://example.com/lire'
+const LINK = 'https://www.webtoons.com/fr/action/vorlune/list?title_no=1'
 
 /**
  * Import / export (roadmap etape 20). Meme isolation que trash.spec.ts :
@@ -494,12 +494,46 @@ test.group('User data - import', (group) => {
     assert.lengthOf((response.body() as ImportReport).errors, 0)
   })
 
+  test('lien personnel : exporte, puis importe sans remplacer un lien deja note', async ({
+    client,
+    assert,
+  }) => {
+    const { webtoon, entry } = await createListedWebtoon('Vorlune Perso')
+    const user = await testUser()
+    const scan = 'https://lecture.test/vorlune'
+    const send = async (fields: Record<string, unknown>) => {
+      const response = await client
+        .post('/api/user/import')
+        .loginAs(user)
+        .qs({ mode: 'apply' })
+        .json(payload([importEntry('Vorlune Perso', { chaptersRead: 0, ...fields })]))
+      response.assertStatus(200)
+      await entry.refresh()
+    }
+
+    // Ancien export : le lien etait dans la fiche. Il ne revient pas au catalogue.
+    await send({ webtoon: { links: [{ url: scan, language: 'fr' }] } })
+    assert.equal(entry.personalLink, scan)
+    const links = await webtoon.related('links').query()
+    assert.deepEqual(
+      links.map(({ url }) => url),
+      [LINK]
+    )
+
+    await send({ personalLink: 'https://autre.test/x' })
+    assert.equal(entry.personalLink, scan)
+
+    const exported = await client.get('/api/user/export').loginAs(user)
+    const document = JSON.parse(exported.text()) as ExportDocument
+    assert.equal(document.entries[0].personalLink, scan)
+  })
+
   test('admin : les liens absents sont ajoutes a la fiche, un compte simple n ajoute rien', async ({
     client,
     assert,
   }) => {
     const { webtoon, entry } = await createListedWebtoon('Vorlune Liens')
-    const other = { url: 'https://example.com/autre', language: 'en' as const }
+    const other = { url: 'https://tapas.io/series/vorlune', language: 'en' as const }
     const document = payload([
       importEntry('Vorlune Liens', {
         webtoon: { links: [{ url: LINK, language: 'fr' }, other] },

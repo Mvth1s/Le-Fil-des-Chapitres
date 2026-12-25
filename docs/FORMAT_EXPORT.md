@@ -69,6 +69,7 @@ tags par nom.
 | `chaptersRead` | entier | oui | De 0 à 1 000 000. |
 | `rating` | nombre ou `null` | non | De 0 à 10, par pas de 0,5. |
 | `comment` | chaîne ou `null` | non | 10 000 caractères au plus. |
+| `personalLink` | chaîne ou `null` | non | Lien de lecture personnel, `http(s)://`, 500 caractères au plus. Ne remplace jamais un lien déjà noté. |
 | `startedAt` | chaîne ou `null` | non | Jour civil `AAAA-MM-JJ`, pas après aujourd'hui (heure de Paris). |
 | `finishedAt` | chaîne ou `null` | non | Jour civil `AAAA-MM-JJ`, pas après aujourd'hui (heure de Paris). |
 | `tags` | tableau de chaînes | non | Noms des tags de l'entrée (1 à 40 caractères), 50 au plus. |
@@ -84,7 +85,7 @@ tags par nom.
 | `mangaupdatesId`, `mangadexId` | chaîne ou `null` | non | Sources suivies : identifiants tirés de leur adresse. |
 | `description` | chaîne ou `null` | non | Exports antérieurs à la 0.9.0. Lue à l'import : langue reconnue, ligne « Source : » convertie en identifiant. Plus jamais écrite. |
 | `coverUrl` | chaîne ou `null` | non | URL `https://` (500 caractères au plus), ou chemin d'une couverture envoyée `/api/covers/<uuid>.webp`. Voir 1.1. |
-| `links` | tableau | non | `[{ "url", "language" }]`, 10 au plus, le premier est le lien principal ; `language` parmi `fr`, `en`, `ko`, `ja`, `zh`, `other`. |
+| `links` | tableau | non | Liens officiels du catalogue (liste dans `backend/app/services/official_sites.ts`). À l'import, un lien d'un autre site devient le lien personnel de l'entrée. `[{ "url", "language" }]`, 10 au plus, le premier est le lien principal ; `language` parmi `fr`, `en`, `ko`, `ja`, `zh`, `other`. |
 | `link` | chaîne ou `null` | non | Exports antérieurs à la 0.4.0 : un seul lien. Lu à l'import si `links` est absent (langue `other`), plus jamais écrit. |
 | `artist` | chaîne ou `null` | non | 255 caractères au plus. |
 | `originCountry` | chaîne ou `null` | non | `KR`, `CN`, `JP`, `TW`, `TH`, `ID`, `VN`, `FR`, `BE`, `ES`, `IT`, `GB`, `US` ou `CA`. |
@@ -148,6 +149,7 @@ Indenté ici pour la lecture.
       "chaptersRead": 75,
       "rating": 8,
       "comment": null,
+      "personalLink": null,
       "startedAt": "2026-05-30",
       "finishedAt": null,
       "tags": ["Relecture"],

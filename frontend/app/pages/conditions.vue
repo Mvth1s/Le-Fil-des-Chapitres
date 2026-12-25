@@ -34,7 +34,7 @@
       <ul>
         <li>{{ t('de donner des informations exactes ;') }}</li>
         <li>{{ t("de ne rien ajouter d'illégal, de haineux, de sexuellement explicite ou qui concerne la vie privée de quelqu'un ;") }}</li>
-        <li>{{ t('de ne pas ajouter de lien vers une copie non autorisée d\'une œuvre ;') }}</li>
+        <li>{{ t('de n\'ajouter que des liens vers des sites officiels ;') }}</li>
         <li>{{ t('de ne pas chercher à contourner la sécurité du site ni à le surcharger.') }}</li>
       </ul>
     </section>
