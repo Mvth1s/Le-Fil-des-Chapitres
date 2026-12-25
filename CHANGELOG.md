@@ -16,6 +16,7 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 ### Modifié
 
 - En-tête sur une seule ligne, du téléphone au grand écran. Liens, recherche et réglages repliés dans un menu sous 1 024 px de large.
+- Catalogue par pages de 48 titres : recherche, filtres et tri faits par le serveur et gardés dans l'adresse. L'auteur devient un champ de recherche. Sur téléphone, les filtres se replient.
 - Lien de lecture personnel : chaque membre note le sien dans sa liste, visible de lui seul. Page « Mes sites de lecture » pour changer un domaine d'un coup, ouverte à tous les membres.
 - Le catalogue partagé n'accepte plus que des sites officiels. Les autres liens sont archivés en base, et deviennent le lien personnel de l'administrateur.
 - Crédit du site d'où vient chaque couverture.

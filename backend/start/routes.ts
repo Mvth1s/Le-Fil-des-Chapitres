@@ -12,6 +12,7 @@ import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
 import { middleware } from '#start/kernel'
 const WebtoonsController = () => import('#controllers/webtoons_controller')
+const CatalogueController = () => import('#controllers/catalogue_controller')
 const GenresController = () => import('#controllers/genres_controller')
 const UserListController = () => import('#controllers/user_list_controller')
 const StatsController = () => import('#controllers/stats_controller')
@@ -66,6 +67,9 @@ router
 */
 router
   .group(() => {
+    router.get('/catalogue', [CatalogueController, 'index'])
+    // Liste complete, gardee pour la version precedente du frontend pendant
+    // une mise en production. A retirer ensuite.
     router.get('/webtoons', [WebtoonsController, 'index'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
     router.get('/webtoons/:id/similar', [WebtoonsController, 'similar'])

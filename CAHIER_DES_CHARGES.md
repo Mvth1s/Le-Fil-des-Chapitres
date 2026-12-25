@@ -843,7 +843,7 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 
 Règles de contrat de l'authentification :
 
-- Lecture publique, sans session : `GET /api/webtoons`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
+- Lecture publique, sans session : `GET /api/catalogue`, `/api/webtoons`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
 - Essais limités par adresse IP : 5 échecs de connexion par identifiant et 20 au total, 30 requêtes d'inscription et 30 de réinitialisation. Au-delà, `429` `{ "message": "Trop de tentatives..." }` et `Retry-After` pendant 15 minutes.
 - Toute autre route `/api/**` renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
 - Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
@@ -859,7 +859,8 @@ Règles de contrat de l'authentification :
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/webtoons` | Liste tous les webtoons du catalogue |
+| `GET` | `/api/catalogue` | Une page de fiches : `{ data, entries, options, meta }`. Paramètres facultatifs : `page`, `perPage` (48, 100 au plus), `q`, `author`, `genre`, `theme`, `audience` (slugs), `country`, `status` (compte connecté, `none` = hors de ma liste), `sort` (`title`, `recent`, `chapters`). `entries` : entrées du compte connecté sur ces fiches, `[]` pour un visiteur |
+| `GET` | `/api/webtoons` | Liste complète, gardée le temps d'une mise en production, puis à retirer |
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/catalogue-lookup?title=` | Chercher un titre sur MangaUpdates, 8 résultats au plus ; 40 recherches par quart d'heure et par compte |
 | `GET` | `/api/catalogue-lookup/:sourceId` | Champs du formulaire d'ajout, complétés par MangaDex ; `502` si un site ne répond pas |

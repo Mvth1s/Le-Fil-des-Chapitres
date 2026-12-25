@@ -66,7 +66,7 @@ test('visiteur : aucun cookie depose en lisant le site', async ({ browser }) => 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
   const page = await context.newPage()
   for (const path of ['/catalogue', '/cookies', '/connexion']) await gotoHydrated(page, path)
-  await page.request.get('/api/webtoons')
+  await page.request.get('/api/catalogue')
   expect(await context.cookies()).toEqual([])
   await context.close()
 })

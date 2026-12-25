@@ -383,6 +383,13 @@ const dictionary: Dictionary = {
     "Tu n'as pas encore noté de lien. Ajoute-en un en modifiant une lecture de ta liste.": 'You have not saved any link yet. Add one by editing an entry in your list.',
     'Liste, chapitres lus, notes, commentaires, liens de lecture personnels, dates, tags et historique.': 'List, chapters read, ratings, comments, personal reading links, dates, tags and history.',
     "de n'ajouter que des liens vers des sites officiels ;": 'to only add links to official sites;',
+    // Catalogue pagine
+    'Pages': 'Pages',
+    'Page {0}': 'Page {0}',
+    'Précédente': 'Previous',
+    'Suivante': 'Next',
+    'Filtres et tri': 'Filters and sorting',
+    'Filtres et tri ({0})': 'Filters and sorting ({0})',
     'Sécurité': 'Security',
     'Préférences': 'Preferences',
     'Le changer déconnecte tes autres appareils.': 'Changing it signs out your other devices.',
