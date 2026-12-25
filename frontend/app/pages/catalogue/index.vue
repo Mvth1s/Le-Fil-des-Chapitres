@@ -326,6 +326,7 @@ function setView(next: 'grid' | 'list') {
         </div>
       </div>
 
+      <h2 v-if="results.length" class="sr-only">{{ t('Titres') }}</h2>
       <div v-if="results.length === 0" class="empty">
         <h2>{{ t('Aucun résultat') }}</h2>
         <p>{{ t('Aucun titre ne correspond à ces critères. Essaie un autre terme ou un autre filtre.') }}</p>
@@ -447,7 +448,8 @@ function setView(next: 'grid' | 'list') {
   gap: var(--space-2);
   flex: 0 1 300px;
   min-width: 0;
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);
@@ -467,6 +469,8 @@ function setView(next: 'grid' | 'list') {
    focus est porte par .search (focus-within). */
 .search__field {
   flex: 1;
+  align-self: stretch;
+  min-height: 42px;
   min-width: 0;
   border: 0;
   background: none;
@@ -495,7 +499,8 @@ function setView(next: 'grid' | 'list') {
 /* .filter-chip du UI kit en 14px (V5). Actif : dore + texte encre (5.03:1)
    et gras, pour ne pas distinguer l'etat par la seule couleur. */
 .chip {
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-pill);
   background-color: var(--color-surface);

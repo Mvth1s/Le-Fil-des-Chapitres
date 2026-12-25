@@ -35,7 +35,7 @@ const selectId = useId()
 
 .app-select__label {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 

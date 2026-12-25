@@ -223,7 +223,7 @@ async function handleSubmit() {
 
 .reading-entry-form__summary {
   width: fit-content;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;
 }
@@ -247,7 +247,7 @@ details[open] > .reading-entry-form__more {
 
 .reading-entry-form__label {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
@@ -274,7 +274,7 @@ details[open] > .reading-entry-form__more {
 .reading-entry-form__error,
 .reading-entry-form__global-error {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -334,7 +334,7 @@ details[open] > .reading-entry-form__more {
 
 .reading-entry-form__hint {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   color: var(--color-text-soft);
 }
 

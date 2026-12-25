@@ -47,7 +47,7 @@ function onSubmit() {
 .auth-form__global-error {
   margin: 0;
   padding: var(--spacing-sm) var(--spacing-md);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--color-text);
   background-color: var(--color-bg);

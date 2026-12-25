@@ -132,9 +132,8 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* Cible tactile minimale WCAG 2.5.8 (24x24 px). */
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 var(--spacing-xs);
   background: transparent;
   border: none;
@@ -147,7 +146,7 @@ const errorToasts = computed(() => toasts.value.filter((toast) => toast.type ===
 
 .app-toast__action {
   flex-shrink: 0;
-  min-height: 24px;
+  min-height: 44px;
   padding: 0 var(--spacing-xs);
   background: transparent;
   border: none;

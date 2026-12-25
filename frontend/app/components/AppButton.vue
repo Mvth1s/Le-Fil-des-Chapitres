@@ -83,8 +83,9 @@ const tagAttrs = computed(() => {
 }
 
 .is-sm {
+  min-height: 44px;
   padding: var(--spacing-xs) var(--spacing-sm);
-  font-size: 14px;
+  font-size: var(--fs-small);
 }
 
 /* 19px + gras = "grand texte" au sens WCAG (>= 14pt/18.66px en gras). */

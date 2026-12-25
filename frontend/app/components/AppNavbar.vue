@@ -120,7 +120,7 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         </ul>
       </nav>
 
-      <form role="search" action="/catalogue" class="nav__search" @submit.prevent="submitSearch">
+      <form role="search" :aria-label="t('Recherche du site')" action="/catalogue" class="nav__search" @submit.prevent="submitSearch">
         <label :for="searchId" class="sr-only">{{ t('Rechercher un titre dans le catalogue') }}</label>
         <svg
 width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -314,6 +314,8 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 
 .nav__search input {
   flex: 1;
+  align-self: stretch;
+  min-height: 42px;
   min-width: 0;
   border: 0;
   background: none;

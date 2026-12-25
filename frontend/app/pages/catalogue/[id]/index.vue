@@ -428,7 +428,7 @@ async function handleAddToList() {
 
 .detail__alt-titles-title {
   margin: 0 0 var(--space-1);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 

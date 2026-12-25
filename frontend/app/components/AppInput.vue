@@ -122,7 +122,7 @@ onBeforeUnmount(() => form?.removeEventListener('submit', hide))
 
 .app-input__label {
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
@@ -186,7 +186,7 @@ onBeforeUnmount(() => form?.removeEventListener('submit', hide))
 
 .app-input__error {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   /* --color-rose n'a pas assez de contraste pour du texte (voir resume de
      l'etape 5) : on garde --color-text et on compte sur le gras + la

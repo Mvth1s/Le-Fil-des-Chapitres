@@ -70,7 +70,7 @@ const progress = computed(() => Math.min(1, props.password.length / PASSWORD_MIN
 <style scoped>
 .password-rules {
   position: relative;
-  font-size: 15px;
+  font-size: var(--fs-body);
 }
 
 .password-rules p {

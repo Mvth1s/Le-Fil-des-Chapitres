@@ -175,7 +175,7 @@ async function handleSubmit() {
 
 .auth-note {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   color: var(--color-text-soft);
 }
 </style>
