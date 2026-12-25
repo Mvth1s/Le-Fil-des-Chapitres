@@ -33,6 +33,12 @@ async function fill(wrapper: VueWrapper, name: string, value: string) {
   await wrapper.get(`input[name="${name}"]`).setValue(value)
 }
 
+async function openPassword(wrapper: VueWrapper) {
+  const open = wrapper.findAll('button').find((b) => b.text() === 'Changer le mot de passe')!
+  await open.trigger('click')
+  await flushPromises()
+}
+
 describe('page /compte', () => {
   it("affiche le compte, date d'inscription a l'heure de Paris", async () => {
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
@@ -42,9 +48,10 @@ describe('page /compte', () => {
     expect(text).toContain('Membre')
   })
 
-  it('change le mot de passe et vide les champs', async () => {
+  it('change le mot de passe, referme et vide le formulaire', async () => {
     fetchMock.mockResolvedValue(undefined)
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    await openPassword(wrapper)
     await fill(wrapper, 'current-password', 'ancien')
     await fill(wrapper, 'new-password', PASSWORD)
     await fill(wrapper, 'confirm-password', PASSWORD)
@@ -54,11 +61,14 @@ describe('page /compte', () => {
       method: 'PUT',
       body: { currentPassword: 'ancien', password: PASSWORD },
     })
+    expect(wrapper.find('form').exists()).toBe(false)
+    await openPassword(wrapper)
     expect(wrapper.get<HTMLInputElement>('input[name="new-password"]').element.value).toBe('')
   })
 
   it("affiche les erreurs du backend et n'envoie rien si la confirmation differe", async () => {
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    await openPassword(wrapper)
     await fill(wrapper, 'current-password', 'ancien')
     await fill(wrapper, 'new-password', PASSWORD)
     await fill(wrapper, 'confirm-password', 'autre')
@@ -75,6 +85,20 @@ describe('page /compte', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.text()).toContain('Pas le bon.')
+  })
+
+  it('formulaire de mot de passe : focus a l ouverture, rendu au bouton par Annuler', async () => {
+    const wrapper = await mountSuspended(ComptePage, { route: '/compte', attachTo: document.body })
+    await openPassword(wrapper)
+    expect(document.activeElement).toBe(wrapper.get('input[name="current-password"]').element)
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Annuler')!
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(document.activeElement?.textContent.trim()).toBe('Changer le mot de passe')
+    wrapper.unmount()
   })
 
   it('supprime le compte apres confirmation par mot de passe', async () => {

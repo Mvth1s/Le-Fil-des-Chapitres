@@ -802,7 +802,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
 | `/catalogue/sites` | Sites de lecture | Domaines des liens et changement de domaine en une fois. Administrateur seulement |
-| `/compte` | Mon compte | Mot de passe, sessions des autres appareils, suppression du compte |
+| `/compte` | Mon compte | Identité, sécurité (mot de passe, autres appareils), préférences (langue, thème), données (export, suppression du compte) |
 | `/confidentialite` | Confidentialité | Données collectées, durées et hébergeurs. Publique |
 | `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
 | `/inscription` | Inscription | Demande de compte, ou inscription directe avec `?token=` (invitation). Publique |

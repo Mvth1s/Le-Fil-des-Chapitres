@@ -35,6 +35,7 @@ test.describe('navigateur en anglais', () => {
 
   test('messages du serveur en anglais', async ({ page }) => {
     await gotoHydrated(page, '/compte')
+    await page.getByRole('button', { name: 'Change password' }).click()
     await page.getByLabel('Current password').fill('mauvais mot de passe')
     await page.getByLabel('New password').fill('trois mots violets')
     await page.getByLabel('Confirm password').fill('trois mots violets')

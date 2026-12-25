@@ -25,6 +25,7 @@ test('changer de mot de passe, deconnecter les autres appareils, supprimer le co
   expect((await login(account.password)).status()).toBe(200)
 
   const password = 'lanterne brume violon'
+  await page.getByRole('button', { name: 'Changer le mot de passe' }).click()
   await page.getByLabel('Mot de passe actuel').fill(account.password)
   await page.getByLabel('Nouveau mot de passe').fill(password)
   await page.getByLabel('Confirme le mot de passe').fill(password)
