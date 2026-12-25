@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import type { Stats } from '~/types/stats'
 import type { UserWebtoon } from '~/types/user-webtoon'
-import type { Webtoon } from '~/types/webtoon'
-import { filterAndSortWebtoons } from '~/utils/catalogue'
+import type { CataloguePage } from '~/utils/catalogue'
 import { countLabel, formatCount, greetingFor, readingCountLine } from '~/utils/home'
 import { toReadThisWeek } from '~/utils/release-schedule'
 
 const apiBase = useApiBase()
-// Memes cles que /statistiques, /liste et /catalogue : les pages partagent le
+// Memes cles que /statistiques et /liste : les pages partagent le
 // cache plutot que de refetcher. Appels lances en parallele.
 const [
   { data: stats, pending, error, refresh },
   { data: entries, error: listError, refresh: refreshList },
   {
-    data: webtoons,
+    data: recent,
     pending: webtoonsPending,
     error: webtoonsError,
     refresh: refreshWebtoons,
@@ -21,7 +20,10 @@ const [
 ] = await Promise.all([
   useFetch<Stats>(`${apiBase}/stats`, { key: 'stats' }),
   useFetch<UserWebtoon[]>(`${apiBase}/user/list`, { key: 'user-list' }),
-  useFetch<Webtoon[]>(`${apiBase}/webtoons`, { key: 'webtoons-list' }),
+  useFetch<CataloguePage>(`${apiBase}/catalogue`, {
+    key: 'catalogue-recent',
+    query: { sort: 'recent', perPage: 4 },
+  }),
 ])
 
 // Heure lue apres montage seulement : celle du serveur (SSR) peut differer de
@@ -57,28 +59,10 @@ const planCount = computed(
 const entryByWebtoonId = computed(
   () => new Map((entries.value ?? []).map((entry) => [entry.webtoonId, entry]))
 )
-const statusByWebtoonId = computed(
-  () => new Map((entries.value ?? []).map((entry) => [entry.webtoonId, entry.status]))
-)
-// Tri "recent" du catalogue (createdAt desc, puis titre), sans filtre.
+// Derniers titres ajoutes : entree de liste si le titre y est (chip de
+// statut), sinon la fiche seule.
 const recentItems = computed(() =>
-  filterAndSortWebtoons(
-    webtoons.value ?? [],
-    {
-      search: '',
-      genreId: '',
-      themeId: '',
-      audienceId: '',
-      country: '',
-      status: '',
-      author: '',
-      sort: 'recent',
-    },
-    statusByWebtoonId.value
-  )
-    .slice(0, 4)
-    // Entree de liste si le titre y est (chip de statut), sinon le webtoon seul.
-    .map((webtoon) => entryByWebtoonId.value.get(webtoon.id) ?? webtoon)
+  (recent.value?.data ?? []).map((webtoon) => entryByWebtoonId.value.get(webtoon.id) ?? webtoon)
 )
 
 const { increment, pendingIds } = useChapterIncrement(entries)

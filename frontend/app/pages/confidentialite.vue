@@ -1,9 +1,6 @@
 <script setup lang="ts">
 // Page publique (roadmap etape 26). Tout changement de donnee gardee, de
 // duree ou d'hebergeur doit etre repris ici : docs/SECURITE.md section 2.8.
-const CONTACT = 'mag.d3v+lefildeschapitres@pm.me'
-const UPDATED = partialDateLabel('2026-12-24')
-
 const kept = [
   {
     what: t('Ton compte'),
@@ -13,7 +10,7 @@ const kept = [
   },
   {
     what: t('Tes lectures'),
-    detail: t('Liste, chapitres lus, notes, commentaires, dates, tags et historique.'),
+    detail: t('Liste, chapitres lus, notes, commentaires, liens de lecture personnels, dates, tags et historique.'),
     why: t("C'est le service lui-même."),
     until: t("Jusqu'à leur suppression ou celle du compte."),
   },
@@ -46,12 +43,10 @@ const kept = [
 </script>
 
 <template>
-  <main class="page privacy">
-    <AppPageHeader
-      :eyebrow="t('Le site')"
-      :title="t('Confidentialité')"
-      :subtitle="t('Ce que le site garde sur toi, où, et comment l\'effacer. Mis à jour le {0}.', [UPDATED])"
-    />
+  <LegalPage
+    :title="t('Confidentialité')"
+    :intro="t('Ce que le site garde sur toi, où, et comment l\'effacer.')"
+  >
 
     <section>
       <h2>{{ t('En bref') }}</h2>
@@ -65,13 +60,13 @@ const kept = [
     <section>
       <h2>{{ t('Qui est responsable ?') }}</h2>
       <p>
-        {{ t('Le Fil des Chapitres est un projet personnel et non commercial de Mvth1s. Pour toute question :') }} <a :href="`mailto:${CONTACT}`">{{ CONTACT }}</a>.
+        {{ t('Le Fil des Chapitres est un projet personnel et non commercial de Mvth1s. Pour toute question :') }} <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>.
       </p>
     </section>
 
     <section>
       <h2>{{ t('Ce que le site garde') }}</h2>
-      <ul class="privacy__items">
+      <ul class="legal__items">
         <li v-for="item in kept" :key="item.what">
           <h3>{{ item.what }}</h3>
           <p>{{ item.detail }}</p>
@@ -80,7 +75,7 @@ const kept = [
         </li>
       </ul>
       <p>
-        {{ t("Ces données servent à te fournir le service que tu as demandé en créant ton compte. Celles qui protègent les comptes reposent sur l'intérêt légitime à sécuriser le site.") }}
+        {{ t("Base légale : le service que tu as demandé en créant ton compte (RGPD, article 6.1.b). Pour la sécurité des comptes et l'examen des demandes : l'intérêt légitime du site (article 6.1.f). Sans pseudo, e-mail ni mot de passe, le compte ne peut pas exister ; le reste est facultatif. Aucune décision n'est prise par un programme.") }}
       </p>
       <p>
         {{ t("Les webtoons que tu ajoutes au catalogue sont communs à tous. Le site retient qui les a ajoutés, sans jamais l'afficher ; ce lien disparaît avec ton compte.") }}
@@ -97,13 +92,19 @@ const kept = [
           <strong>Vercel</strong> {{ t('(société américaine) affiche les pages, depuis Paris. Tes données y passent sans y être enregistrées par le site ; Vercel voit les adresses IP. Étant américaine, elle peut relever du droit des États-Unis. Voir') }}
           <a href="https://vercel.com/legal/privacy-notice" target="_blank" rel="noopener noreferrer">{{ t('sa politique') }}</a>.
         </li>
+        <li>
+          <strong>Discord</strong> {{ t("(société américaine) reçoit le pseudo d'une demande d'inscription, rien d'autre.") }}
+        </li>
       </ul>
+      <p>
+        {{ t("Hors d'Europe : Vercel déclare suivre l'accord entre l'Union européenne et les États-Unis sur les données (Data Privacy Framework).") }}
+      </p>
     </section>
 
     <section>
       <h2>{{ t('Cookies et sites extérieurs') }}</h2>
       <p>
-        {{ t('Un cookie,') }} <code>lfdc_session</code>{{ t(", pour rester connecté. Un second retient ta langue, seulement si tu cliques sur un drapeau. Ton choix de thème est retenu dans ton navigateur et n'est pas envoyé.") }}
+        {{ t('Le site ne pose que des cookies nécessaires, sans pistage :') }} <NuxtLink to="/cookies">{{ t('la liste') }}</NuxtLink>.
       </p>
       <p>
         {{ t("Certaines couvertures viennent d'autres sites : ton navigateur les y télécharge directement, et ces sites voient ton adresse IP. Les liens de lecture mènent aussi à des sites tiers, avec leurs propres règles.") }}
@@ -121,7 +122,7 @@ const kept = [
           <strong>{{ t('Effacer') }}</strong> {{ t('ton compte :') }} <NuxtLink to="/compte">{{ t('Mon compte') }}</NuxtLink>{{ t(". C'est immédiat sur le site. Des copies de sauvegarde peuvent subsister un temps : les trois dernières faites avant une mise à jour, et celles de l'hébergeur, gardées quelques jours.") }}
         </li>
         <li>
-          <strong>{{ t("Corriger, limiter ou t'opposer") }}</strong> {{ t(": écris à l'adresse ci-dessus.") }}
+          <strong>{{ t("Corriger, limiter ou t'opposer") }}</strong> {{ t(": écris à l'adresse ci-dessus. Réponse sous un mois au plus.") }}
         </li>
         <li>
           {{ t('Si la réponse ne te convient pas, tu peux saisir la') }}
@@ -129,61 +130,5 @@ const kept = [
         </li>
       </ul>
     </section>
-  </main>
+  </LegalPage>
 </template>
-
-<style scoped>
-.privacy section {
-  max-width: 760px;
-  margin-bottom: var(--space-6);
-}
-
-.privacy h2 {
-  margin: 0 0 var(--space-3);
-  font-size: var(--fs-h3);
-}
-
-.privacy h3 {
-  margin: 0 0 var(--space-1);
-  font-size: var(--fs-body);
-}
-
-.privacy p {
-  margin: 0 0 var(--space-3);
-  line-height: var(--lh-body);
-}
-
-.privacy li {
-  margin-bottom: var(--space-2);
-  line-height: var(--lh-body);
-}
-
-.privacy a {
-  color: var(--color-text);
-  text-decoration-color: var(--color-accent);
-  text-underline-offset: var(--space-1);
-  overflow-wrap: anywhere;
-}
-
-.privacy__items {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-4);
-  margin: 0 0 var(--space-4);
-  padding: 0;
-  list-style: none;
-}
-
-.privacy__items li {
-  margin: 0;
-  padding: var(--space-4);
-  background-color: var(--color-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-}
-
-.privacy__items p {
-  margin: 0 0 var(--space-1);
-  font-size: var(--fs-small);
-}
-</style>

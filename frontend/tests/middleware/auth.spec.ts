@@ -14,6 +14,7 @@ function route(path: string, query: Record<string, string> = {}) {
   const search = new URLSearchParams(query).toString()
   return {
     path,
+    matched: [{}],
     query,
     fullPath: search ? `${path}?${search}` : path,
   } as unknown as RouteLocationNormalized
@@ -29,6 +30,12 @@ beforeEach(() => {
 })
 
 describe('middleware auth.global', () => {
+  it('adresse inconnue : laisse la page 404 s afficher, meme sans session', async () => {
+    useState('auth-user').value = null
+    await run({ ...route('/nulle-part'), matched: [] })
+    expect(navigateToMock).not.toHaveBeenCalled()
+  })
+
   it('sans session : vers /connexion avec la page demandee', async () => {
     useState('auth-user').value = undefined
     fetchMock.mockRejectedValue(Object.assign(new Error('401'), { statusCode: 401 }))

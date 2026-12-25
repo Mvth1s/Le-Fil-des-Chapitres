@@ -553,9 +553,9 @@ function handleSubmit() {
         class="webtoon-form__field webtoon-form__fieldset"
         :aria-describedby="errors.links ? 'webtoon-links-hint webtoon-links-error' : 'webtoon-links-hint'"
       >
-        <legend class="webtoon-form__label">{{ t('Liens de lecture') }}</legend>
+        <legend class="webtoon-form__label">{{ t('Liens officiels') }}</legend>
         <p id="webtoon-links-hint" class="webtoon-form__hint">
-          {{ t('Le premier est le lien principal. Visibles seulement par les comptes connectés.') }}
+          {{ t('Sites officiels seulement (WEBTOON, ONO, Tapas...), visibles par les comptes connectés. Un autre lien se note dans ta liste.') }}
         </p>
         <ul v-if="links.length > 0" ref="linkList" class="webtoon-form__alt-list">
           <li v-for="(row, index) in links" :key="row.key" class="webtoon-form__alt-row">
@@ -737,13 +737,13 @@ function handleSubmit() {
   padding: 0;
   margin-bottom: var(--spacing-xs);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
 .webtoon-form__error {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -771,7 +771,7 @@ function handleSubmit() {
 
 .webtoon-form__hint {
   margin: 0 0 var(--space-2);
-  font-size: 14px;
+  font-size: var(--fs-small);
   color: var(--color-text-soft);
 }
 
@@ -829,7 +829,7 @@ function handleSubmit() {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 44px;
   padding: 4px 14px 4px 10px;
   border: 1px solid var(--color-field-border);
   border-radius: var(--radius-pill);

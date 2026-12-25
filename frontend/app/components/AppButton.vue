@@ -38,6 +38,7 @@ const tag = computed(() => (props.to ? NuxtLink : props.href ? 'a' : 'button'))
 const tagAttrs = computed(() => {
   if (props.to) return { to: props.to }
   if (props.href && props.download) return { href: props.href, download: '' }
+  if (props.href?.startsWith('mailto:')) return { href: props.href }
   if (props.href) return { href: props.href, target: '_blank', rel: 'noopener noreferrer' }
   return { type: props.type, disabled: props.disabled, form: props.form }
 })
@@ -83,8 +84,9 @@ const tagAttrs = computed(() => {
 }
 
 .is-sm {
-  padding: var(--spacing-xs) var(--spacing-sm);
-  font-size: 14px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  font-size: var(--fs-small);
 }
 
 /* 19px + gras = "grand texte" au sens WCAG (>= 14pt/18.66px en gras). */

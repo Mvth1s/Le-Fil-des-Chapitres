@@ -40,7 +40,8 @@ function onClick() {
 .chapter-plus {
   position: relative;
   z-index: 1;
-  padding: 5px 11px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
   border-radius: var(--radius-pill);
   font-family: var(--font-body);

@@ -66,7 +66,7 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    `sessions` ; `@adonisjs/auth`, guard `web`), pas de JWT. Toute route `/api/**` exige une
    session (middleware nommé `auth`, `401` JSON), sauf `POST /api/auth/login`, `/register`
    et `/reset-password` (essais limités par adresse, `services/auth_throttle.ts`) et la
-   lecture du catalogue (`GET /api/webtoons`, `/webtoons/:id`, `/genres`, `/covers/:file`).
+   lecture du catalogue (`GET /api/catalogue`, `/webtoons`, `/webtoons/:id`, `/genres`, `/covers/:file`).
    Sans session, les liens de lecture ne sont ni chargés ni renvoyés (`WebtoonsController`) ; `GET /health` reste public. L'utilisateur de la requête se lit
    uniquement par `getCurrentUser(ctx)` (`backend/app/services/current_user.ts`).
    Inscription ouverte mais validée par l'administrateur (`users.pending_since`, page `/demandes`), ou sur invitation (`node ace user:invite`), réinitialisation par lien
@@ -107,11 +107,12 @@ texte pour `sessions`), colonnes en `snake_case`.
 |---|---|---|
 | `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). `role` (`user` ou `admin`, NOT NULL, défaut `user`, CHECK `users_role_check`, étape 25). `pending_since` (nullable) : demande d'inscription en attente ; `signup_note` (200 car., nullable). |
 | `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. Informations (nullables) : `description_fr` et `description_en`, `mangaupdates_id` et `mangadex_id` (sources du relevé), `artist`, `origin_country` (liste fermée), `release_start` et `release_end` (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`), `latest_chapter_fr` et `latest_chapter_en` (la progression, elle, reste unique), `synced_at` (interne, `webtoons:sync`). `description` : ancienne colonne, inutilisée depuis la 0.9.0, à supprimer. |
-| `webtoon_links` | Liens de lecture | `url`, `language` (`fr`, `en`, `ko`, `ja`, `zh`, `other`), `position` (0 = principal). FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `url`). Jamais renvoyés sans session. |
+| `webtoon_links` | Liens officiels du catalogue | `url`, `language` (`fr`, `en`, `ko`, `ja`, `zh`, `other`), `position` (0 = principal). FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `url`). Jamais renvoyés sans session. |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | Référentiel inséré par seeder. `kind` : `genre`, `public` ou `theme`. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
-| `user_webtoons` | Liste de lecture | UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
+| `archived_webtoon_links` | Anciens liens non officiels | Jamais lue par l'API. À supprimer plus tard. |
+| `user_webtoons` | Liste de lecture | `personal_link` : lien noté par le membre, renvoyé à lui seul. UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
 | `tags` | Tags personnels | `user_id` FK vers `users` en cascade, `name` (40 car. max), `color` (`primary`, `blue`, `rose`, `beige`, `accent` : clés de la charte, jamais d'hex). Index unique (`user_id`, `lower(name)`). 50 tags max par utilisateur. Donnée de l'utilisateur, pas du catalogue. |
 | `user_webtoon_tags` | Jonction tags / liste | PK composite (`user_webtoon_id`, `tag_id`), cascade des deux côtés. Rattachée à `user_webtoons`, jamais à `webtoons`. |
 | `reading_logs` | Historique de progression | Une ligne par changement de `chapters_read` (`chapters_before`, `chapters_after`, `created_at`). FK vers `user_webtoons` en cascade, jamais vers `webtoons`. |
@@ -185,7 +186,8 @@ GET    /api/signup-requests
 POST   /api/signup-requests/:id/approve
 DELETE /api/signup-requests/:id
 
-GET    /api/webtoons               (public, sans link ni résumé)
+GET    /api/catalogue              (public : page, filtres et tri ; entrées du compte connecté)
+GET    /api/webtoons               (liste complète, à retirer après la prochaine mise en production)
 GET    /api/webtoons/check-duplicate
 GET    /api/webtoons/:id           (public, sans link)
 GET    /api/webtoons/:id/similar   (public, sans link)
@@ -228,7 +230,7 @@ GET    /api/stats/activity
 
 Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
 `POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
-`DELETE /api/trash/:id`, `/api/reading-sites`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+`DELETE /api/trash/:id`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
 pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.
@@ -271,8 +273,8 @@ variables, redéfinis sous `:root[data-theme='dark']` dans `frontend/app/assets/
 | `--color-bg` | `#1E1B15` | Fond brun chaud |
 
 Nuances, teintes, neutres, encres de genre, couvertures et ombres sombres : tableau complet dans
-`CAHIER_DES_CHARGES.md` section 9 ("Thème sombre"). Choix "Clair / Sombre / Système" dans la
-navbar, Clair par défaut, mémorisé dans `localStorage` (`lfdc-theme`, suivi entre onglets) ; attribut `data-theme`
+`CAHIER_DES_CHARGES.md` section 9 ("Thème sombre"). Choix "Clair / Sombre / Système" dans le
+menu du compte (ou son propre menu sans compte), Clair par défaut, mémorisé dans `localStorage` (`lfdc-theme`, suivi entre onglets) ; attribut `data-theme`
 posé avant le rendu par un script inline du head (`app/utils/theme.ts`). Composants : jamais de
 hex, rgba, `white` ni `black` en dur, uniquement des `var(--...)`. Ratios AA des deux thèmes
 vérifiés dans `frontend/tests/utils/design-tokens.spec.ts`.
@@ -281,7 +283,9 @@ vérifiés dans `frontend/tests/utils/design-tokens.spec.ts`.
 pastilles décoratives seulement). Texte sur le bouton principal : `--color-on-primary`
 (`#25231B` en clair, plus profond que `--color-text`, 5,24:1 sur l'olive).
 
-Taille de texte minimum : 14px. Contrastes conformes WCAG AA, dans les deux thèmes.
+Pages d'erreur : `app/error.vue`, répliques et sources dans `utils/error-scenes.ts` (jamais de réplique sans source).
+
+Taille de texte minimum : 14px (tags et badges), 15px ailleurs (`--fs-small`). Boutons et champs : 44px de haut. `e2e/accessibility.spec.ts` lance axe (WCAG A et AA) dans les deux thèmes et contrôle titres, zones, tailles et débordements. Contrastes conformes WCAG AA, dans les deux thèmes.
 
 Ne jamais introduire une couleur ou une police hors de cette liste sans validation explicite.
 

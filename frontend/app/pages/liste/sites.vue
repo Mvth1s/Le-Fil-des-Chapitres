@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import type { ReadingSite } from '~/types/webtoon'
 
-// Sites de lecture (administrateur) : quand un site change de domaine, tous
-// ses liens sont corriges d'un coup.
-definePageMeta({ middleware: 'admin' })
-
+// Sites des liens personnels : quand un site change de domaine, tous les liens
+// du membre sont corriges d'un coup.
 const apiBase = useApiBase()
 const toast = useToast()
 const { data: sites, error, refresh } = await useFetch<ReadingSite[]>(`${apiBase}/reading-sites`, {
@@ -39,12 +37,12 @@ async function save() {
     })
     editing.value = null
     toast.success(t('{0} mis à jour.', [countLabel(updated, 'lien', 'liens')]))
-    clearNuxtData('webtoons-list')
+    clearNuxtData('user-list')
     await refresh()
   } catch (err) {
     errors.value = extractValidationErrors(err)
     if (errors.value.to) errors.value.to = t('Indique un domaine, par exemple exemple.com.')
-    else toast.error(adminActionErrorMessage(err, t('Le changement a échoué. Réessaie dans un instant.')))
+    else toast.error(t('Le changement a échoué. Réessaie dans un instant.'))
   } finally {
     saving.value = false
   }
@@ -53,24 +51,23 @@ async function save() {
 
 <template>
   <main class="page">
-    <NuxtLink to="/catalogue" class="back-link text-secondary">{{ t('← Retour au catalogue') }}</NuxtLink>
+    <NuxtLink to="/liste" class="back-link text-secondary">{{ t('← Retour à ma liste') }}</NuxtLink>
     <AppPageHeader
-      :eyebrow="t('Catalogue')"
-      :title="t('Sites de lecture')"
-      :subtitle="t('Un site a changé d\'adresse ? Corrige son domaine ici : tous ses liens suivent.')"
+      :eyebrow="t('Ton fil')"
+      :title="t('Mes sites de lecture')"
+      :subtitle="t('Un site a changé d\'adresse ? Corrige son domaine ici : tous tes liens suivent.')"
     />
     <div v-if="error" class="error-box" role="alert">
       <p>{{ t('Impossible de charger les sites pour le moment.') }}</p>
       <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>
     </div>
-    <p v-else-if="sites?.length === 0">{{ t("Aucune fiche n'a encore de lien de lecture.") }}</p>
+    <p v-else-if="sites?.length === 0">{{ t('Tu n\'as pas encore noté de lien. Ajoute-en un en modifiant une lecture de ta liste.') }}</p>
     <ul v-else class="sites">
       <li v-for="site in sites" :key="site.host">
         <span>
           <strong>{{ site.host }}</strong>
           <span class="sites__detail">
-            {{ countLabel(site.links, 'lien', 'liens') }},
-            {{ site.languages.map((language) => t(LINK_LANGUAGE_LABELS[language])).join(` ${t('et')} `) }}
+            {{ countLabel(site.links, 'lien', 'liens') }}
           </span>
         </span>
         <AppButton

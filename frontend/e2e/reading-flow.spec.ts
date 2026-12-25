@@ -65,7 +65,7 @@ test('chemin complet : catalogue, liste, progression, statistiques', async ({ pa
 
   // 5. Suppression depuis la fiche : mise en corbeille (etape 19), le titre
   // disparait du catalogue. La suppression definitive est faite par afterEach.
-  await gotoHydrated(page, '/catalogue')
+  await gotoHydrated(page, `/catalogue?q=${encodeURIComponent(title)}`)
   await page.getByRole('link', { name: new RegExp(title) }).first().click()
   await page.getByRole('button', { name: 'Supprimer' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click()

@@ -135,7 +135,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Auteur (obligatoire)
 - Genres (optionnel, sélection multiple parmi une liste prédéfinie + possibilité d'en créer)
 - Nombre total de chapitres (optionnel, modifiable ultérieurement)
-- Liens de lecture (optionnel, 10 au plus, chacun avec sa langue)
+- Liens officiels (optionnel, 10 au plus, sites de `backend/app/services/official_sites.ts`, chacun avec sa langue)
 - Image de couverture (optionnel) : URL `https` externe, ou fichier envoyé depuis l'appareil (JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus), converti en WebP
 - Résumé en français et en anglais (optionnel)
 - Artiste, pays d'origine, dates de publication, dernier chapitre en français et en anglais (optionnel)
@@ -319,7 +319,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 > En tant que visiteur, je veux lire le site en français ou en anglais.
 
 **Fonctionnalités :**
-- Choix par drapeau dans l'en-tête, mémorisé dans un cookie ; à la première visite, langue du navigateur (français, sinon anglais)
+- Choix dans un menu de l'en-tête, mémorisé dans un cookie ; à la première visite, langue du navigateur (français, sinon anglais)
 - Interface, genres, dates et messages d'erreur traduits
 
 ### 6.7 Comptes (Phase 3)
@@ -344,7 +344,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - La session dure 14 jours sans activité (expiration glissante), 90 jours au plus, y compris dans l'application installée
 - Le catalogue et ses fiches se lisent sans compte, sans le lien de lecture ni aucune action ; l'accueil renvoie alors vers le catalogue
 - Toute autre page demande une session : sans session, redirection vers la connexion puis retour sur la page demandée (chemin interne uniquement)
-- Pseudo et bouton « Se déconnecter » dans l'en-tête ; après déconnexion, plus aucune donnée n'est accessible
+- Rond de profil aux initiales du pseudo dans l'en-tête, qui ouvre un menu (compte, demandes d'inscription pour l'administrateur, thème, « Se déconnecter ») ; après déconnexion, plus aucune donnée n'est accessible
 
 #### US-17 - Réinitialiser mon mot de passe
 
@@ -514,7 +514,9 @@ Le projet repose sur une séparation claire entre :
 
 ---
 
-#### Table `webtoon_links` (liens de lecture)
+#### Table `webtoon_links` (liens officiels)
+
+> Depuis le lot « liens et crédits », les liens d'autres sites sont dans `archived_webtoon_links` (mêmes colonnes), que l'API ne lit jamais. Table à supprimer quand Mvth1s aura repris ce qu'il veut garder.
 
 | Colonne | Type | Contraintes | Description |
 |---|---|---|---|
@@ -579,6 +581,7 @@ Le projet repose sur une séparation claire entre :
 | `chapters_read` | INTEGER | NOT NULL, DEFAULT 0 | Nombre de chapitres lus |
 | `rating` | DECIMAL(3,1) | NULLABLE | Note de 0.0 à 10.0 |
 | `comment` | TEXT | NULLABLE | Avis ou commentaire personnel |
+| `personal_link` | VARCHAR(500) | NULLABLE | Lien de lecture noté par le membre, renvoyé à lui seul |
 | `started_at` | DATE | NULLABLE | Date de début de lecture |
 | `finished_at` | DATE | NULLABLE | Date de fin de lecture |
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout à la liste |
@@ -777,7 +780,7 @@ Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dég
 | Corps de texte, labels | Playfair Display | Regular 400 | 14–16px |
 | Badges, tags, statuts | Playfair Display | Italic 400 | 14px |
 
-Échelle des tokens (valeurs de référence du UI kit ; les titres `h1` et `h2` restent fluides dans `main.css`) : affichage 52px, H1 44px, H2 26px, H3 19px, corps 15px, petit texte et tags 14px. La taille minimale est 14px partout, tags et badges compris (le UI kit prévoit 12 et 13px).
+Échelle des tokens (valeurs de référence du UI kit ; les titres `h1` et `h2` restent fluides dans `main.css`) : affichage 52px, H1 44px, H2 26px, H3 19px, corps 16px, petit texte 15px, tags et badges 14px (corps et petit texte un cran au-dessus du UI kit depuis le lot accessibilité). La taille minimale est 14px partout, tags et badges compris (le UI kit prévoit 12 et 13px).
 
 ### Polices auto-hébergées
 
@@ -801,9 +804,13 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
-| `/catalogue/sites` | Sites de lecture | Domaines des liens et changement de domaine en une fois. Administrateur seulement |
-| `/compte` | Mon compte | Mot de passe, sessions des autres appareils, suppression du compte |
+| `/liste/sites` | Mes sites de lecture | Domaines de ses liens personnels et changement de domaine en une fois |
+| `/compte` | Mon compte | Identité, sécurité (mot de passe, autres appareils), préférences (langue, thème), données (export, suppression du compte) |
 | `/confidentialite` | Confidentialité | Données collectées, durées et hébergeurs. Publique |
+| `/mentions-legales` | Mentions légales | Éditeur sous pseudo, hébergeurs, droits sur les contenus. Publique |
+| `/cookies` | Cookies | Liste de tout ce que le site range dans le navigateur. Publique |
+| `/conditions` | Conditions d'utilisation | Règles du catalogue, compte, modération. Publique |
+| `/signalement` | Signaler un contenu | Modèle d'e-mail et suite donnée. Publique |
 | `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
 | `/inscription` | Inscription | Demande de compte, ou inscription directe avec `?token=` (invitation). Publique |
 | `/demandes` | Demandes d'inscription | Accepter ou refuser les comptes en attente. Administrateur seulement |
@@ -836,7 +843,7 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 
 Règles de contrat de l'authentification :
 
-- Lecture publique, sans session : `GET /api/webtoons`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
+- Lecture publique, sans session : `GET /api/catalogue`, `/api/webtoons`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
 - Essais limités par adresse IP : 5 échecs de connexion par identifiant et 20 au total, 30 requêtes d'inscription et 30 de réinitialisation. Au-delà, `429` `{ "message": "Trop de tentatives..." }` et `Retry-After` pendant 15 minutes.
 - Toute autre route `/api/**` renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
 - Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
@@ -852,12 +859,13 @@ Règles de contrat de l'authentification :
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/webtoons` | Liste tous les webtoons du catalogue |
+| `GET` | `/api/catalogue` | Une page de fiches : `{ data, entries, options, meta }`. Paramètres facultatifs : `page`, `perPage` (48, 100 au plus), `q`, `author`, `genre`, `theme`, `audience` (slugs), `country`, `status` (compte connecté, `none` = hors de ma liste), `sort` (`title`, `recent`, `chapters`). `entries` : entrées du compte connecté sur ces fiches, `[]` pour un visiteur |
+| `GET` | `/api/webtoons` | Liste complète, gardée le temps d'une mise en production, puis à retirer |
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/catalogue-lookup?title=` | Chercher un titre sur MangaUpdates, 8 résultats au plus ; 40 recherches par quart d'heure et par compte |
 | `GET` | `/api/catalogue-lookup/:sourceId` | Champs du formulaire d'ajout, complétés par MangaDex ; `502` si un site ne répond pas |
-| `GET` | `/api/reading-sites` | Admin : domaines des liens de lecture et nombre de liens |
-| `PUT` | `/api/reading-sites` | Admin : remplacer un domaine (`from`, `to`) dans tous les liens, `200` `{ updated }` |
+| `GET` | `/api/reading-sites` | Domaines des liens personnels du compte et nombre de liens |
+| `PUT` | `/api/reading-sites` | Remplacer un domaine (`from`, `to`) dans tous ses liens personnels, `200` `{ updated }` |
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
 | `GET` | `/api/webtoons/:id/similar` | Les 4 fiches au plus qui partagent le plus de genres (2 au moins). Publique, sans `links` ; `[]` si la fiche est inconnue |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |

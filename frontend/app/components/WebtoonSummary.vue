@@ -4,7 +4,7 @@ import type { Webtoon } from '~/types/webtoon'
 // Resume de la fiche : francais d'abord, anglais au choix quand les deux
 // existent, et mention claire quand seul l'anglais existe.
 const props = defineProps<{
-  webtoon: Pick<Webtoon, 'descriptionFr' | 'descriptionEn' | 'mangaupdatesId' | 'mangadexId'>
+  webtoon: Pick<Webtoon, 'descriptionFr' | 'descriptionEn' | 'mangaupdatesId' | 'mangadexId' | 'coverUrl'>
 }>()
 
 type Language = 'fr' | 'en'
@@ -32,12 +32,13 @@ const sources = computed(() =>
     { name: 'MangaDex', url: sourceUrl('mangadex', props.webtoon.mangadexId) },
   ].filter((source) => source.url)
 )
+const cover = computed(() => coverSource(props.webtoon.coverUrl))
 </script>
 
 <template>
-  <section v-if="text || sources.length" class="summary" aria-labelledby="summary-title">
+  <section v-if="text || sources.length || cover" class="summary" aria-labelledby="summary-title">
     <div class="summary__head">
-      <h2 id="summary-title">{{ t('Résumé') }}</h2>
+      <h2 id="summary-title">{{ text ? t('Résumé') : t('Sources') }}</h2>
       <div v-if="both" class="summary__languages" role="group" :aria-label="t('Langue du résumé')">
         <button
           v-for="option in LANGUAGES"
@@ -60,6 +61,9 @@ const sources = computed(() =>
         <template v-if="index > 0">{{ ` ${t('et')} ` }}</template>
         <a :href="source.url!" target="_blank" rel="noopener noreferrer">{{ source.name }}</a>
       </template>
+    </p>
+    <p v-if="cover" class="summary__note">
+      {{ t('Couverture : {0}. Elle appartient à ses auteurs et éditeurs.', [cover]) }}
     </p>
   </section>
 </template>
@@ -92,7 +96,8 @@ const sources = computed(() =>
 }
 
 .summary__languages button {
-  padding: var(--space-1) var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-4);
   font-family: var(--font-body);
   font-size: var(--fs-small);
   color: var(--color-text);

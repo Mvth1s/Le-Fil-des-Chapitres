@@ -45,7 +45,7 @@ async function retry() {
 
 .auth-unavailable__text {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--color-text);
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Mon compte (roadmap etape 26) : mot de passe, autres appareils, theme,
-// donnees et suppression. Le backend redemande le mot de passe actuel pour
+// Mon compte (roadmap etape 26) : une colonne centree, trois cartes (securite,
+// preferences, donnees). Le backend redemande le mot de passe actuel pour
 // changer celui-ci et pour supprimer le compte.
 const { user, isAdmin, setUser } = useAuth()
+useHead({ title: () => t('Mon compte') })
 const toast = useToast()
 
 const memberSince = computed(() => {
@@ -31,10 +32,28 @@ const passwordErrors = ref<Record<string, string>>({})
 const passwordFailure = ref('')
 const savingPassword = ref(false)
 const passwordForm = ref<FormHandle>(null)
+// Le formulaire s'ouvre sur place ; a la fermeture, le focus revient au bouton.
+const passwordOpen = ref(false)
+const securityRef = ref<HTMLElement | null>(null)
+
+async function openPassword() {
+  passwordOpen.value = true
+  await nextTick()
+  securityRef.value?.querySelector<HTMLInputElement>('input[name="current-password"]')?.focus()
+}
+
+async function closePassword() {
+  currentPassword.value = password.value = confirmation.value = ''
+  passwordErrors.value = {}
+  passwordFailure.value = ''
+  passwordOpen.value = false
+  await nextTick()
+  securityRef.value?.querySelector<HTMLButtonElement>('.account__row button')?.focus()
+}
 
 async function changePassword() {
   passwordFailure.value = ''
-  passwordErrors.value = newPasswordErrors(password.value, confirmation.value)
+  passwordErrors.value = newPasswordErrors(password.value, confirmation.value, user.value ?? {})
   if (!currentPassword.value) {
     passwordErrors.value.currentPassword = t('Indique ton mot de passe actuel.')
   }
@@ -48,7 +67,7 @@ async function changePassword() {
       method: 'PUT',
       body: { currentPassword: currentPassword.value, password: password.value },
     })
-    currentPassword.value = password.value = confirmation.value = ''
+    await closePassword()
     toast.success(t('Mot de passe changé. Tes autres appareils sont déconnectés.'))
   } catch (error) {
     const failure = readFailure(error, t('Le changement a échoué. Réessaie dans un instant.'))
@@ -129,116 +148,138 @@ async function deleteAccount() {
 
 <template>
   <main class="page account">
-    <AppPageHeader
-      :eyebrow="t('Ton fil')"
-      :title="t('Mon compte')"
-      :subtitle="t('Tes informations, ta sécurité et tes données.')"
-    />
-
-    <section class="account__card" aria-labelledby="account-info">
-      <h2 id="account-info">{{ t('Mes informations') }}</h2>
-      <dl class="account__details">
+    <header class="account__identity">
+      <span class="account__avatar" aria-hidden="true">{{ initials(user?.username ?? '') }}</span>
+      <h1>{{ t('Mon compte') }}</h1>
+      <dl>
         <div><dt>{{ t('Pseudo') }}</dt><dd>{{ user?.username }}</dd></div>
         <div><dt>{{ t('Adresse e-mail') }}</dt><dd>{{ user?.email ?? t('Non renseignée') }}</dd></div>
         <div v-if="memberSince"><dt>{{ t('Inscription') }}</dt><dd>{{ memberSince }}</dd></div>
         <div><dt>{{ t('Rôle') }}</dt><dd>{{ isAdmin ? t('Administrateur') : t('Membre') }}</dd></div>
       </dl>
-      <div v-if="isAdmin">
-        <AppButton to="/demandes" variant="outline" size="sm">{{ t("Demandes d'inscription") }}</AppButton>
+    </header>
+
+    <section ref="securityRef" class="account__card" aria-labelledby="account-security">
+      <h2 id="account-security">{{ t('Sécurité') }}</h2>
+      <div v-if="!passwordOpen" class="account__row">
+        <div>
+          <h3>{{ t('Mot de passe') }}</h3>
+          <p>{{ t('Le changer déconnecte tes autres appareils.') }}</p>
+        </div>
+        <AppButton variant="outline" size="sm" @click="openPassword">
+          {{ t('Changer le mot de passe') }}
+        </AppButton>
       </div>
-    </section>
-
-    <section class="account__card" aria-labelledby="account-password">
-      <h2 id="account-password">{{ t('Changer de mot de passe') }}</h2>
-      <AuthForm
-        ref="passwordForm"
-        class="account__form"
-        :submit-label="t('Changer le mot de passe')"
-        :submitting="savingPassword"
-        :global-error="passwordFailure"
-        @submit="changePassword"
-      >
-        <!-- Pour les gestionnaires de mots de passe : quel compte est modifie. -->
-        <input
-          type="text"
-          name="username"
-          autocomplete="username"
-          :value="user?.username"
-          readonly
-          hidden
+      <div v-else class="account__form">
+        <h3>{{ t('Changer de mot de passe') }}</h3>
+        <AuthForm
+          ref="passwordForm"
+          :submit-label="t('Changer le mot de passe')"
+          :submitting="savingPassword"
+          :global-error="passwordFailure"
+          @submit="changePassword"
         >
-        <AppInput
-          v-model="currentPassword"
-          :label="t('Mot de passe actuel')"
-          type="password"
-          name="current-password"
-          autocomplete="current-password"
-          :error="passwordErrors.currentPassword"
-        />
-        <AppInput
-          v-model="password"
-          :label="t('Nouveau mot de passe')"
-          type="password"
-          name="new-password"
-          autocomplete="new-password"
-          :hint="t('{0} caractères minimum, par exemple plusieurs mots sans rapport.', [PASSWORD_MIN_LENGTH])"
-          :error="passwordErrors.password"
-        />
-        <AppInput
-          v-model="confirmation"
-          :label="t('Confirme le mot de passe')"
-          type="password"
-          name="confirm-password"
-          autocomplete="new-password"
-          :error="passwordErrors.confirmation"
-        />
-      </AuthForm>
-    </section>
-
-    <section class="account__card" aria-labelledby="account-sessions">
-      <h2 id="account-sessions">{{ t('Mes appareils') }}</h2>
-      <p>
-        {{ t("Un téléphone perdu, un ordinateur partagé ? Déconnecte tout, sauf l'appareil que tu utilises maintenant.") }}
-      </p>
-      <div>
-        <AppButton
-          variant="outline"
-          size="sm"
-          :disabled="closingSessions"
-          @click="closeOtherSessions"
-        >
+          <!-- Pour les gestionnaires de mots de passe : quel compte est modifie. -->
+          <input
+            type="text"
+            name="username"
+            autocomplete="username"
+            :value="user?.username"
+            readonly
+            hidden
+          >
+          <AppInput
+            v-model="currentPassword"
+            :label="t('Mot de passe actuel')"
+            type="password"
+            name="current-password"
+            autocomplete="current-password"
+            :error="passwordErrors.currentPassword"
+          />
+          <AppInput
+            v-model="password"
+            :label="t('Nouveau mot de passe')"
+            type="password"
+            name="new-password"
+            autocomplete="new-password"
+            :hint="t('Par exemple trois ou quatre mots sans rapport.')"
+            :error="passwordErrors.password"
+          />
+          <PasswordRules
+            :password="password"
+            :username="user?.username"
+            :email="user?.email ?? undefined"
+          />
+          <AppInput
+            v-model="confirmation"
+            :label="t('Confirme le mot de passe')"
+            type="password"
+            name="confirm-password"
+            autocomplete="new-password"
+            :error="passwordErrors.confirmation"
+          />
+        </AuthForm>
+        <AppButton variant="ghost" size="sm" :disabled="savingPassword" @click="closePassword">
+          {{ t('Annuler') }}
+        </AppButton>
+      </div>
+      <div class="account__row">
+        <div>
+          <h3>{{ t('Autres appareils') }}</h3>
+          <p>
+            {{ t("Un téléphone perdu, un ordinateur partagé ? Déconnecte tout, sauf l'appareil que tu utilises maintenant.") }}
+          </p>
+        </div>
+        <AppButton variant="outline" size="sm" :disabled="closingSessions" @click="closeOtherSessions">
           {{ t('Déconnecter mes autres appareils') }}
         </AppButton>
       </div>
     </section>
 
-    <section class="account__card" aria-labelledby="account-theme">
-      <h2 id="account-theme">{{ t('Apparence') }}</h2>
-      <p>{{ t('Le thème est retenu sur cet appareil.') }}</p>
-      <div><ThemeSwitcher /></div>
+    <section class="account__card" aria-labelledby="account-preferences">
+      <h2 id="account-preferences">{{ t('Préférences') }}</h2>
+      <div class="account__row">
+        <div>
+          <h3>{{ t('Langue') }}</h3>
+          <p>{{ t('Retenue sur cet appareil.') }}</p>
+        </div>
+        <LanguageSwitcher class="account__language" />
+      </div>
+      <div class="account__row">
+        <div>
+          <h3>{{ t('Thème') }}</h3>
+          <p>{{ t('Le thème est retenu sur cet appareil.') }}</p>
+        </div>
+        <ThemeSwitcher />
+      </div>
     </section>
 
     <section class="account__card" aria-labelledby="account-data">
       <h2 id="account-data">{{ t('Mes données') }}</h2>
-      <p>
-        {{ t('Télécharge ta liste, ta progression, tes notes et ton historique. Ce que le site garde et pourquoi :') }} <NuxtLink to="/confidentialite">{{ t('page Confidentialité') }}</NuxtLink>.
-      </p>
-      <div><AppButton to="/liste/donnees" variant="outline" size="sm">{{ t('Exporter mes données') }}</AppButton></div>
-    </section>
-
-    <section class="account__card account__card--danger" aria-labelledby="account-delete">
-      <h2 id="account-delete">{{ t('Supprimer mon compte') }}</h2>
-      <p v-if="isAdmin">
-        {{ t("Le compte de l'administrateur ne peut pas être supprimé : le site n'aurait plus personne pour le gérer.") }}
-      </p>
-      <template v-else>
-        <p>
-          {{ t('Ta liste, tes notes, tes tags et ton historique sont effacés définitivement. Les webtoons que tu as ajoutés au catalogue restent, sans lien avec toi.') }}
-        </p>
+      <div class="account__row">
         <div>
-          <AppButton variant="outline" size="sm" @click="openDelete">{{ t('Supprimer mon compte') }}</AppButton>
+          <h3>{{ t('Export') }}</h3>
+          <p>
+            {{ t('Télécharge ta liste, ta progression, tes notes et ton historique. Ce que le site garde et pourquoi :') }}
+            <NuxtLink to="/confidentialite">{{ t('page Confidentialité') }}</NuxtLink>.
+          </p>
         </div>
-      </template>
+        <AppButton to="/liste/donnees" variant="outline" size="sm">{{ t('Exporter mes données') }}</AppButton>
+      </div>
+      <div class="account__row">
+        <div>
+          <h3>{{ t('Suppression du compte') }}</h3>
+          <p v-if="isAdmin">
+            {{ t("Le compte de l'administrateur ne peut pas être supprimé : le site n'aurait plus personne pour le gérer.") }}
+          </p>
+          <p v-else>
+            {{ t('Ta liste, tes notes, tes tags et ton historique sont effacés définitivement. Les webtoons que tu as ajoutés au catalogue restent, sans lien avec toi.') }}
+          </p>
+        </div>
+        <AppButton v-if="!isAdmin" class="account__delete" variant="outline" size="sm" @click="openDelete">
+          {{ t('Supprimer mon compte') }}
+        </AppButton>
+      </div>
     </section>
 
     <AppModal v-model:open="deleteOpen" :persistent="deleting">
@@ -273,29 +314,78 @@ async function deleteAccount() {
 </template>
 
 <style scoped>
-.account__card {
+.account {
   display: flex;
   flex-direction: column;
+  gap: var(--space-5);
+  max-width: 776px;
+}
+
+.account__identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: var(--space-3);
-  max-width: 720px;
-  margin-bottom: var(--space-5);
-  padding: var(--space-5);
+  text-align: center;
+}
+
+.account__identity h1 {
+  margin: 0;
+}
+
+.account__avatar {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--color-primary-ink);
+  background-color: var(--color-primary-tint);
+  border: 2px solid var(--color-primary);
+  border-radius: 50%;
+}
+
+.account__identity dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+
+.account__identity dt {
+  font-size: var(--fs-small);
+  color: var(--color-text-soft);
+}
+
+.account__identity dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.account__card {
+  padding: var(--space-5) 28px var(--space-2);
   background-color: var(--color-surface);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
 
-.account__card--danger {
-  border-left: 4px solid var(--color-rose);
-}
-
 .account__card h2 {
   margin: 0;
-  font-size: var(--fs-h3);
+  font-size: 22px;
+}
+
+.account__card h3 {
+  margin: 0;
+  font-size: 16px;
 }
 
 .account__card p {
   margin: 0;
+  font-size: var(--fs-body);
+  color: var(--color-text-soft);
 }
 
 .account__card p a {
@@ -304,25 +394,59 @@ async function deleteAccount() {
   text-underline-offset: var(--space-1);
 }
 
+.account__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: 20px 0;
+}
+
+.account__row + .account__row,
+.account__form + .account__row {
+  border-top: 1px solid var(--color-border);
+}
+
+.account__row .app-button {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+}
+
+.account__row .account__delete {
+  border-color: var(--color-rose);
+}
+
+.account__language :deep(.app-menu__button) {
+  border-color: var(--color-field-border);
+}
+
 .account__form {
-  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 20px 0;
 }
 
-.account__details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-3) var(--space-5);
-  margin: 0;
+.account__form > .app-button {
+  align-self: center;
 }
 
-.account__details dt {
-  font-size: var(--fs-small);
-  color: var(--color-text-soft);
-}
+@media (max-width: 639px) {
+  .account__card {
+    padding: 20px 20px var(--space-1);
+  }
 
-.account__details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-weight: 600;
+  .account__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  /* Bouton a gauche ici : le panneau s'ouvre vers la droite. */
+  .account__language :deep(.app-menu__panel) {
+    right: auto;
+    left: 0;
+  }
 }
 </style>

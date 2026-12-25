@@ -86,7 +86,7 @@ async function handleSubmit() {
 .auth-info {
   margin: 0;
   padding: var(--spacing-sm) var(--spacing-md);
-  font-size: 14px;
+  font-size: var(--fs-small);
   color: var(--color-text);
   background-color: var(--color-bg);
   border-left: 4px solid var(--color-primary);
@@ -94,7 +94,7 @@ async function handleSubmit() {
 
 .auth-note {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   color: var(--color-text-soft);
 }
 </style>

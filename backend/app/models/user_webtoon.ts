@@ -63,6 +63,10 @@ export default class UserWebtoon extends BaseModel {
   @column()
   declare comment: string | null
 
+  // Lien de lecture note par le membre pour lui seul (jamais dans le catalogue).
+  @column()
+  declare personalLink: string | null
+
   @column.date()
   declare startedAt: DateTime | null
 

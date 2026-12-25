@@ -107,7 +107,7 @@ describe('page Corbeille', () => {
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/w-1/restore', { method: 'POST' })
-    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['webtoons-list', 'user-list'])
+    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['user-list'])
     expect(titles(wrapper)).toEqual(['Lore Olympus'])
     expect(useToast().toasts.value.map((t) => t.message)).toEqual([
       'Solo Leveling a été restauré.',

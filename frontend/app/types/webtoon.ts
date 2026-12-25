@@ -158,8 +158,6 @@ export interface LookupDetails extends WebtoonDetails {
 export interface ReadingSite {
   host: string
   links: number
-  webtoons: number
-  languages: LinkLanguage[]
 }
 
 // Element de GET /api/trash (roadmap etape 19) : webtoon en corbeille, avec

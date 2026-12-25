@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { gotoHydrated, newAccount, registerThroughUi } from './helpers'
+import { gotoHydrated, newAccount, openAccountMenu, registerThroughUi } from './helpers'
 
 // Compte (roadmap etapes 26 et 27), dans un contexte sans session : jamais
 // avec le compte partage des autres tests, qui serait supprime.
@@ -11,7 +11,8 @@ test('changer de mot de passe, deconnecter les autres appareils, supprimer le co
 }) => {
   const account = newAccount('e2e-compte')
   await registerThroughUi(page, account)
-  await page.getByRole('link', { name: account.username }).click()
+  await openAccountMenu(page)
+  await page.getByRole('link', { name: 'Mon compte' }).click()
   await expect(page).toHaveTitle('Mon compte - Le Fil des Chapitres')
   await expect(page.getByText(account.email)).toBeVisible()
 
@@ -24,6 +25,7 @@ test('changer de mot de passe, deconnecter les autres appareils, supprimer le co
   expect((await login(account.password)).status()).toBe(200)
 
   const password = 'lanterne brume violon'
+  await page.getByRole('button', { name: 'Changer le mot de passe' }).click()
   await page.getByLabel('Mot de passe actuel').fill(account.password)
   await page.getByLabel('Nouveau mot de passe').fill(password)
   await page.getByLabel('Confirme le mot de passe').fill(password)
@@ -58,4 +60,13 @@ test('Confidentialite : lisible sans compte, sans debordement sur mobile', async
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   )
   expect(overflow).toBe(0)
+})
+
+test('visiteur : aucun cookie depose en lisant le site', async ({ browser }) => {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  const page = await context.newPage()
+  for (const path of ['/catalogue', '/cookies', '/connexion']) await gotoHydrated(page, path)
+  await page.request.get('/api/catalogue')
+  expect(await context.cookies()).toEqual([])
+  await context.close()
 })

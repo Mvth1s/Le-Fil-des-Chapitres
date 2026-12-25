@@ -130,7 +130,7 @@ async function handleSubmit() {
   margin-bottom: var(--spacing-xs);
   padding: 0;
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 
@@ -139,7 +139,7 @@ async function handleSubmit() {
   align-items: center;
   gap: var(--spacing-xs);
   font-family: var(--font-body);
-  font-size: 14px;
+  font-size: var(--fs-small);
   cursor: pointer;
 }
 
@@ -168,7 +168,7 @@ async function handleSubmit() {
 }
 
 .tag-form__preview-label {
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-style: italic;
   color: var(--color-text-soft);
 }
@@ -177,7 +177,7 @@ async function handleSubmit() {
 .tag-form__global-error {
   width: 100%;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--color-text);
 }

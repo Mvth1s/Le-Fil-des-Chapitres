@@ -174,7 +174,7 @@ test.describe('hors ligne', () => {
     // 3. Navigation hors ligne : page de repli servie par le service worker
     //    (il ne repond aux navigations que si navigator.onLine est faux).
     await page.goto('/catalogue')
-    await expect(page.getByRole('heading', { name: 'Pas de connexion' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Le fil est coupé' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Réessayer' })).toHaveAttribute('href', '/liste')
 
     // Retour en ligne : la progression n'a pas bouge cote serveur.

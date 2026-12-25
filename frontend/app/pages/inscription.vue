@@ -36,7 +36,10 @@ const form = ref<{ focusFirstError: () => Promise<void> } | null>(null)
 async function handleSubmit() {
   errors.value = {}
   globalError.value = ''
-  const local = newPasswordErrors(password.value, confirmation.value)
+  const local = newPasswordErrors(password.value, confirmation.value, {
+    username: username.value,
+    email: email.value,
+  })
   if (Object.keys(local).length > 0) {
     errors.value = local
     await form.value?.focusFirstError()
@@ -118,9 +121,9 @@ async function handleSubmit() {
         type="password"
         name="new-password"
         autocomplete="new-password"
-        :hint="t('{0} caractères minimum.', [PASSWORD_MIN_LENGTH])"
         :error="errors.password"
       />
+      <PasswordRules :password="password" :username="username" :email="email" />
       <AppInput
         v-model="confirmation"
         :label="t('Confirme le mot de passe')"
@@ -172,7 +175,7 @@ async function handleSubmit() {
 
 .auth-note {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--fs-small);
   color: var(--color-text-soft);
 }
 </style>

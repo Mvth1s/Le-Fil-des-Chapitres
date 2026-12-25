@@ -84,8 +84,8 @@ const options: { value: ThemeChoice; label: string }[] = THEME_CHOICES.map((valu
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 8px;
   border-radius: var(--radius-pill);
   font-family: var(--font-body);

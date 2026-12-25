@@ -6,6 +6,30 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-25
+
+### Ajouté
+
+- Rond de profil aux initiales du pseudo dans l'en-tête. Il ouvre un menu : compte, demandes d'inscription (administrateur), thème, déconnexion.
+- Bouton pour afficher le mot de passe pendant la saisie, sur tous les champs de mot de passe.
+- Règles d'un nouveau mot de passe suivies en direct : longueur, caractères différents, pseudo, e-mail et nom du site. Les mêmes règles sont partagées par le backend et le frontend.
+- Lien de lecture personnel : chaque membre note le sien dans sa liste, visible de lui seul. Page « Mes sites de lecture » pour changer un domaine d'un coup, ouverte à tous les membres.
+- Crédit du site d'où vient chaque couverture.
+- Pages d'erreur (introuvable, réservée, panne, hors ligne) dans le style du site, avec un jeu de mots et une réplique créditée. Une adresse inconnue répond enfin 404.
+- Mentions légales, cookies, conditions d'utilisation et signalement d'un contenu, liés en bas de chaque page. Page Confidentialité complétée (bases légales, Discord, transferts hors d'Europe).
+- Contrôle d'accessibilité axe en CI (`@axe-core/playwright`), en clair et en sombre.
+
+### Modifié
+
+- En-tête sur une seule ligne, du téléphone au grand écran. Liens, recherche et réglages repliés dans un menu sous 1 024 px de large.
+- Catalogue par pages de 48 titres : recherche, filtres et tri faits par le serveur et gardés dans l'adresse. L'auteur devient un champ de recherche. Sur téléphone, les filtres se replient.
+- Le catalogue partagé n'accepte plus que des sites officiels. Les autres liens sont archivés en base, et deviennent le lien personnel de l'administrateur.
+- Langue du site dans un menu déroulant, avec drapeaux.
+- Lire le catalogue sans compte ne dépose plus de cookie de session.
+- Lisibilité : textes d'un cran plus grands, boutons et champs d'au moins 44px, titres dans l'ordre, zones de recherche nommées. Un test E2E le vérifie sur 17 pages.
+- Page « Mon compte » centrée, en trois cartes : sécurité, préférences, données. Le formulaire de mot de passe s'ouvre sur place.
+- Chiffres alignés partout : le « 1 » de « Mvth1s » ne se lit plus comme un « i ».
+
 ## [0.12.1] - 2026-12-24
 
 ### Modifié
@@ -331,7 +355,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.10.0...v0.11.0

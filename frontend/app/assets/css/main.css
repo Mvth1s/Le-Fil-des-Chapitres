@@ -115,9 +115,10 @@
   --fs-h1: 44px;
   --fs-h2: 26px;
   --fs-h3: 19px;
-  --fs-body: 15px;
-  /* 14px minimum du projet : le UI kit prevoit 13px et 12px. */
-  --fs-small: 14px;
+  --fs-body: 16px;
+  /* Lot accessibilite : un cran au-dessus du UI kit. Seuls les badges et les
+     tags restent a 14px, le minimum du projet. */
+  --fs-small: 15px;
   --fs-tag: 14px;
 
   --lh-tight: 1.15;
@@ -258,6 +259,17 @@ body {
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.5;
+  /* Chiffres alignes : les chiffres elzeviriens de Playfair font lire un "1"
+     comme un "i" ("Mvth1s"). */
+  font-variant-numeric: lining-nums;
+}
+
+/* Le navigateur remet la police des controles a zero. */
+button,
+input,
+select,
+textarea {
+  font-variant-numeric: inherit;
 }
 
 h1 {

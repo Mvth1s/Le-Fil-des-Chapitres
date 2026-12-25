@@ -117,7 +117,7 @@ async function snapshotOf(user: User) {
     .from('user_webtoons')
     .where('user_id', user.id)
     .orderBy('id')
-    .select('id', 'status', 'chapters_read', 'rating', 'comment', 'updated_at')
+    .select('id', 'status', 'chapters_read', 'rating', 'comment', 'personal_link', 'updated_at')
   const tags = await db.from('tags').where('user_id', user.id).orderBy('id').select('id', 'name')
   const logs = await db
     .from('reading_logs')
@@ -271,6 +271,41 @@ test.group('Isolation - liste de lecture', (group) => {
 
 test.group('Isolation - catalogue partage', (group) => {
   isolate(group)
+
+  test('lien personnel : visible de son auteur seul, efface par null', async ({
+    client,
+    assert,
+  }) => {
+    const w = await world()
+    const secret = 'https://lecture.test/secret'
+    const entryUrl = `/api/user/list/${w.a1.entry.id}`
+    const saved = await client.put(entryUrl).json({ personalLink: secret }).loginAs(w.alice)
+    saved.assertStatus(200)
+    assert.equal(saved.body().personalLink, secret)
+
+    const admin = await adminUser()
+    for (const [url, user] of [
+      ['/api/user/list', w.bruno],
+      ['/api/user/list', admin],
+      ['/api/webtoons', w.bruno],
+      [`/api/webtoons/${w.shared.id}`, w.alice],
+      ['/api/user/export', w.bruno],
+      ['/api/reading-sites', w.bruno],
+    ] as const) {
+      assert.notInclude(await textOf(client.get(url).loginAs(user)), 'lecture.test', url)
+    }
+    assert.notInclude(await textOf(client.get('/api/webtoons')), 'lecture.test')
+
+    const stolen = await client.put(entryUrl).json({ personalLink: null }).loginAs(w.bruno)
+    stolen.assertStatus(404)
+    const unsafe = await client
+      .put(entryUrl)
+      .json({ personalLink: 'javascript:alert(1)' })
+      .loginAs(w.alice)
+    unsafe.assertStatus(422)
+    const cleared = await client.put(entryUrl).json({ personalLink: null }).loginAs(w.alice)
+    assert.isNull(cleared.body().personalLink)
+  })
 
   test('GET /api/webtoons et /:id : aucune donnee de liste', async ({ client, assert }) => {
     const w = await world()

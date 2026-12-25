@@ -3,6 +3,9 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import ComptePage from '~/pages/compte.vue'
 import ConfidentialitePage from '~/pages/confidentialite.vue'
+import CookiesPage from '~/pages/cookies.vue'
+import MentionsPage from '~/pages/mentions-legales.vue'
+import SignalementPage from '~/pages/signalement.vue'
 
 const { fetchMock, navigateToMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
@@ -33,6 +36,12 @@ async function fill(wrapper: VueWrapper, name: string, value: string) {
   await wrapper.get(`input[name="${name}"]`).setValue(value)
 }
 
+async function openPassword(wrapper: VueWrapper) {
+  const open = wrapper.findAll('button').find((b) => b.text() === 'Changer le mot de passe')!
+  await open.trigger('click')
+  await flushPromises()
+}
+
 describe('page /compte', () => {
   it("affiche le compte, date d'inscription a l'heure de Paris", async () => {
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
@@ -42,9 +51,10 @@ describe('page /compte', () => {
     expect(text).toContain('Membre')
   })
 
-  it('change le mot de passe et vide les champs', async () => {
+  it('change le mot de passe, referme et vide le formulaire', async () => {
     fetchMock.mockResolvedValue(undefined)
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    await openPassword(wrapper)
     await fill(wrapper, 'current-password', 'ancien')
     await fill(wrapper, 'new-password', PASSWORD)
     await fill(wrapper, 'confirm-password', PASSWORD)
@@ -54,11 +64,14 @@ describe('page /compte', () => {
       method: 'PUT',
       body: { currentPassword: 'ancien', password: PASSWORD },
     })
+    expect(wrapper.find('form').exists()).toBe(false)
+    await openPassword(wrapper)
     expect(wrapper.get<HTMLInputElement>('input[name="new-password"]').element.value).toBe('')
   })
 
   it("affiche les erreurs du backend et n'envoie rien si la confirmation differe", async () => {
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
+    await openPassword(wrapper)
     await fill(wrapper, 'current-password', 'ancien')
     await fill(wrapper, 'new-password', PASSWORD)
     await fill(wrapper, 'confirm-password', 'autre')
@@ -75,6 +88,20 @@ describe('page /compte', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.text()).toContain('Pas le bon.')
+  })
+
+  it('formulaire de mot de passe : focus a l ouverture, rendu au bouton par Annuler', async () => {
+    const wrapper = await mountSuspended(ComptePage, { route: '/compte', attachTo: document.body })
+    await openPassword(wrapper)
+    expect(document.activeElement).toBe(wrapper.get('input[name="current-password"]').element)
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Annuler')!
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(document.activeElement?.textContent.trim()).toBe('Changer le mot de passe')
+    wrapper.unmount()
   })
 
   it('supprime le compte apres confirmation par mot de passe', async () => {
@@ -102,6 +129,33 @@ describe('page /compte', () => {
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
     expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Supprimer mon compte')
     expect(wrapper.text()).toContain('ne peut pas être supprimé')
+  })
+})
+
+describe('pages legales', () => {
+  it('mentions legales : hebergeurs, adresses et contact', async () => {
+    const wrapper = await mountSuspended(MentionsPage, { route: '/mentions-legales' })
+    for (const expected of ['Mvth1s', '75008 Paris', 'Covina', '@pm.me', 'non professionnel']) {
+      expect(wrapper.text()).toContain(expected)
+    }
+  })
+
+  it('cookies : chaque nom utilise par le site est liste', async () => {
+    const wrapper = await mountSuspended(CookiesPage, { route: '/cookies' })
+    for (const name of ['lfdc_session', LOCALE_COOKIE, THEME_STORAGE_KEY]) {
+      expect(wrapper.text()).toContain(name)
+    }
+  })
+
+  it('signalement : e-mail prerempli avec les elements demandes', async () => {
+    const wrapper = await mountSuspended(SignalementPage, { route: '/signalement' })
+    const href = wrapper.get('a.app-button').attributes('href') ?? ''
+    expect(href).toContain(`mailto:${CONTACT_EMAIL}?subject=`)
+    expect(decodeURIComponent(href)).toContain('Je déclare de bonne foi')
+  })
+
+  it('sont toutes lisibles sans compte', () => {
+    for (const page of LEGAL_PAGES) expect(isPublicPage(page.to)).toBe(true)
   })
 })
 

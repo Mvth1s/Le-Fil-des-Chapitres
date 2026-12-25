@@ -153,6 +153,7 @@ export default defineEventHandler(async (event) => {
   // fusionnerait en une seule chaine separee par des virgules, illisible a
   // cause des virgules des dates Expires.
   for (const value of upstream.headers.getSetCookie()) {
+    if (!relaysSetCookie(event.method, cookie)) break
     responseHeaders.append('set-cookie', frontendSetCookie(value))
   }
   return new Response(upstreamBody, { status: upstream.status, headers: responseHeaders })

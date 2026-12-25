@@ -4,6 +4,7 @@ import {
   deleteWebtoonForever,
   gotoHydrated,
   newAccount,
+  openAccountMenu,
   registerThroughUi,
   type E2EAccount,
 } from './helpers'
@@ -54,7 +55,9 @@ test.describe('parcours complet', () => {
     // 1. Inscription sur invitation : le compte est connecte aussitot.
     await registerThroughUi(page, account)
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByText(account.username)).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: `Menu du compte de ${account.username}` })
+    ).toBeVisible()
 
     // 2. Ajout d'un titre a la liste de ce compte.
     const title = `E2E auth ${String(Date.now())}`
@@ -69,6 +72,7 @@ test.describe('parcours complet', () => {
     await expect(page.locator('.my-list__summary')).toContainText('Ch. 0')
 
     // 3. Deconnexion depuis la navbar : retour a la connexion, plus d'acces.
+    await openAccountMenu(page)
     await page.getByRole('button', { name: 'Se déconnecter' }).click()
     await expect(page).toHaveURL(/\/connexion$/)
     expect((await page.request.get('/api/user/list')).status()).toBe(401)
@@ -96,6 +100,7 @@ test('redirect externe ignore apres connexion', async ({ page }) => {
   const account = newAccount('e2e-redirect')
   await registerThroughUi(page, account)
   await expect(page).toHaveURL(/\/$/)
+  await openAccountMenu(page)
   await page.getByRole('button', { name: 'Se déconnecter' }).click()
   await expect(page).toHaveURL(/\/connexion$/)
 
@@ -125,13 +130,19 @@ test('demande de compte : attente, accord de l administrateur, connexion', async
   const admin = await browser.newContext({ storageState: STORAGE_STATE })
   const adminPage = await admin.newPage()
   await gotoHydrated(adminPage, '/catalogue')
-  await adminPage.getByRole('link', { name: /demandes? d'inscription à traiter/ }).click()
+  await expect(
+    adminPage.getByRole('button', { name: /demandes? d'inscription à traiter/ })
+  ).toBeVisible()
+  await openAccountMenu(adminPage)
+  await adminPage.getByRole('link', { name: /^Demandes d'inscription/ }).click()
   await adminPage.getByRole('button', { name: `Accepter ${account.username}` }).click()
   await expect(adminPage.getByText(`${account.username} peut maintenant se connecter.`)).toBeVisible()
   await admin.close()
 
   await login(page, account.username, account.password)
-  await expect(page.getByRole('link', { name: account.username })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: `Menu du compte de ${account.username}` })
+  ).toBeVisible()
   // Compte ordinaire : la page des demandes lui est fermée.
   await page.goto('/demandes')
   await expect(page).toHaveURL(/\/catalogue$/)
@@ -153,6 +164,9 @@ test('pages publiques : inscription et reinitialisation sans session', async ({ 
   await gotoHydrated(page, '/reinitialisation?token=inconnu')
   await expect(page).toHaveURL(/\/reinitialisation$/)
   await page.getByLabel('Nouveau mot de passe').fill('un mot de passe solide')
+  await expect(page.getByText('3 règles sur 3 respectées')).toBeAttached()
+  await page.getByRole('button', { name: 'Afficher le mot de passe' }).first().click()
+  await expect(page.getByLabel('Nouveau mot de passe')).toHaveAttribute('type', 'text')
   await page.getByLabel('Confirme le mot de passe').fill('un mot de passe solide')
   await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click()
   await expect(formAlert(page)).toContainText("n'est pas valide ou a expiré")
@@ -161,7 +175,7 @@ test('pages publiques : inscription et reinitialisation sans session', async ({ 
 test('visiteur : catalogue et fiche lisibles, sans lien de lecture ni action', async ({ page }) => {
   const admin = await adminRequest()
   const title = `E2E visiteur ${String(Date.now())}`
-  const link = 'https://example.com/lire-e2e'
+  const link = 'https://www.webtoons.com/fr/lire-e2e'
   const created = await admin.post('/api/webtoons', {
     data: {
       title,
@@ -183,7 +197,7 @@ test('visiteur : catalogue et fiche lisibles, sans lien de lecture ni action', a
 
     // Ni dans la page rendue par le serveur, ni dans l'API.
     expect(await (await page.request.get(`/catalogue/${id}`)).text()).not.toContain(link)
-    expect(await (await page.request.get('/api/webtoons')).text()).not.toContain(link)
+    expect(await (await page.request.get('/api/catalogue')).text()).not.toContain(link)
 
     await page.locator('main').getByRole('link', { name: 'Se connecter' }).click()
     await expectLoginRedirect(page, `/catalogue/${id}`)

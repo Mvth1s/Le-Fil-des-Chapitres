@@ -30,6 +30,7 @@ function makeEntry(status: UserWebtoonStatus, chaptersRead: number, rating: numb
     chaptersRead,
     rating,
     comment: null,
+    personalLink: null,
     startedAt: null,
     finishedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
@@ -210,13 +211,7 @@ describe('page detail : modification sur place', () => {
 })
 
 describe('page detail : etats d erreur', () => {
-  it('404 : message dedie, sans bouton Reessayer', async () => {
-    state.webtoonError = { statusCode: 404 }
-    const wrapper = await mountPage()
-    expect(wrapper.get('.error-box').text()).toBe("Ce webtoon n'existe pas.")
-    expect(wrapper.find('article.detail').exists()).toBe(false)
-  })
-
+  // 404 : page d'erreur du site, voir e2e/error-pages.spec.ts.
   it('autre erreur : message generique et bouton Reessayer', async () => {
     state.webtoonError = { statusCode: 500 }
     const wrapper = await mountPage()
@@ -337,7 +332,7 @@ describe('page detail : suppression (corbeille)', () => {
     await runAction(toast!.id)
     await flushPromises()
     expect(fetchMock).toHaveBeenCalledWith('/api/webtoons/webtoon-1/restore', { method: 'POST' })
-    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['webtoons-list', 'user-list'])
+    expect(refreshNuxtDataMock).toHaveBeenCalledWith(['user-list'])
     expect(toasts.value.map((t) => t.message)).toContain('Solo Leveling a été restauré.')
   })
 

@@ -19,6 +19,7 @@ const {
   // entre le SSR et l'hydratation.
   key: `webtoon-${webtoonId}`,
 })
+if (fetchError.value?.status === 404) throw createError({ status: 404, fatal: true })
 const { data: genres } = await useFetch<Genre[]>(`${apiBase}/genres`, { key: 'genres' })
 
 const { uploadCover, removeCover } = useCoverUpload()
@@ -80,8 +81,7 @@ async function handleSubmit(payload: WebtoonFormPayload, cover: WebtoonCoverChan
     </NuxtLink>
 
     <div v-if="fetchError" class="error-box">
-      <p v-if="fetchError.statusCode === 404">{{ t("Ce webtoon n'existe pas.") }}</p>
-      <p v-else>{{ t('Impossible de charger ce webtoon pour le moment.') }}</p>
+      <p>{{ t('Impossible de charger ce webtoon pour le moment.') }}</p>
     </div>
 
     <template v-else-if="webtoon">

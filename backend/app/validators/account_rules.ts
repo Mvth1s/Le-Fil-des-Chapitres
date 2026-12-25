@@ -1,6 +1,7 @@
 import vine, { SimpleMessagesProvider } from '@vinejs/vine'
 import { FRENCH_MESSAGES } from '#validators/french_messages'
 import { notGuessable } from '#validators/password_strength_rule'
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '#services/password_rules'
 import { TOKEN_MAX_LENGTH } from '#services/auth_tokens'
 
 /*
@@ -24,8 +25,6 @@ import { TOKEN_MAX_LENGTH } from '#services/auth_tokens'
 export const USERNAME_MIN_LENGTH = 3
 export const USERNAME_MAX_LENGTH = 30
 export const EMAIL_MAX_LENGTH = 254
-export const PASSWORD_MIN_LENGTH = 12
-export const PASSWORD_MAX_LENGTH = 128
 
 export function tokenSchema() {
   return vine.string().trim().minLength(1).maxLength(TOKEN_MAX_LENGTH)

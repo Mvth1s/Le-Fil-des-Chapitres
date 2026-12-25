@@ -45,10 +45,10 @@ export function isAuthPage(path: string): boolean {
 
 /**
  * Pages lisibles sans session : le catalogue et ses fiches (pas l'ajout, la
- * modification ni la corbeille) et la page Confidentialité.
+ * modification ni la corbeille) et les pages legales (utils/legal.ts).
  */
 export function isPublicPage(path: string): boolean {
-  if (/^\/confidentialite\/?$/.test(path)) return true
+  if (isLegalPage(path)) return true
   return /^\/catalogue(?:\/(?!new\/?$|corbeille\/?$|sites\/?$)[^/]+)?\/?$/.test(path)
 }
 
@@ -106,22 +106,32 @@ export function loginLocation(fullPath: string) {
   return { path: LOGIN_PATH, query: redirect === '/' ? {} : { redirect } }
 }
 
-// Memes bornes que le backend (app/validators/account_rules.ts).
+// Memes bornes que le backend (app/validators/account_rules.ts). Mot de passe :
+// password_rules.ts.
 export const USERNAME_MIN_LENGTH = 3
 export const USERNAME_MAX_LENGTH = 30
-export const PASSWORD_MIN_LENGTH = 12
-export const PASSWORD_MAX_LENGTH = 128
 
 /**
- * Controle local d'un nouveau mot de passe avant l'envoi : longueur et
- * confirmation identique. Le backend revalide la longueur de toute facon.
+ * Controle local d'un nouveau mot de passe avant l'envoi : regles de
+ * password_rules.ts et confirmation identique. Le backend revalide tout.
  */
-export function newPasswordErrors(password: string, confirmation: string) {
+export function newPasswordErrors(
+  password: string,
+  confirmation: string,
+  owner: { username?: string; email?: string | null } = {}
+) {
   const errors: Record<string, string> = {}
   if (password.length < PASSWORD_MIN_LENGTH) {
     errors.password = t('Ton mot de passe fait au moins {0} caractères.', [PASSWORD_MIN_LENGTH])
   } else if (password.length > PASSWORD_MAX_LENGTH) {
     errors.password = t('Ton mot de passe ne dépasse pas {0} caractères.', [PASSWORD_MAX_LENGTH])
+  } else if (
+    !hasEnoughDistinctCharacters(password) ||
+    isBuiltOnKnownWords(password, owner.username, owner.email ?? undefined)
+  ) {
+    errors.password = t(
+      'Ce mot de passe est trop facile à deviner. Essaie plutôt trois ou quatre mots sans rapport.'
+    )
   }
   if (confirmation !== password) {
     errors.confirmation = t('Les deux mots de passe ne correspondent pas.')

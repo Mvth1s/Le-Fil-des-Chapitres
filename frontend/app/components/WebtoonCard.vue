@@ -36,7 +36,7 @@ const entry = computed(() => ('webtoon' in props.item ? props.item : null))
 const webtoon = computed(() => ('webtoon' in props.item ? props.item.webtoon : props.item))
 
 // Absent sans session : le backend ne renvoie alors aucun lien.
-const link = computed(() => readingLink(webtoon.value))
+const link = computed(() => readingLink(webtoon.value, entry.value?.personalLink))
 
 const total = computed(() => webtoon.value.chaptersTotal)
 // Un compte exact, quand il est connu, remplace "nouveau chapitre probable".
@@ -138,7 +138,11 @@ const canIncrement = computed(
             rel="noopener noreferrer"
             class="wt-card__read"
             :aria-label="t('Lire {0} sur {1}', [webtoon.title, linkSite(link.url)])"
-            :title="`${linkSite(link.url)} (${t(LINK_LANGUAGE_LABELS[link.language])})`"
+            :title="
+              link.language
+                ? `${linkSite(link.url)} (${t(LINK_LANGUAGE_LABELS[link.language])})`
+                : t('{0} (ton lien)', [linkSite(link.url)])
+            "
           >
             {{ t('Lire') }}
           </a>
@@ -309,22 +313,25 @@ const canIncrement = computed(
 }
 
 .wt-card__read {
-  padding: 4px 11px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: var(--radius-pill);
   font-size: var(--fs-small);
   text-decoration: none;
   white-space: nowrap;
 }
 
-/* 40px : cible confortable au doigt, sur la couverture. */
+/* 44px : cible confortable au doigt, sur la couverture. */
 .wt-card__edit {
   position: absolute;
   top: 6px;
   right: 6px;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-radius: 50%;
   cursor: pointer;
