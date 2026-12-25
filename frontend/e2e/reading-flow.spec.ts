@@ -33,11 +33,12 @@ test('chemin complet : catalogue, liste, progression, statistiques', async ({ pa
 
   // 1. Creation dans le catalogue, serie terminee de 2 chapitres (seule une
   // serie terminee passe en "Termine" au dernier chapitre, etape 17).
-  await gotoHydrated(page, '/catalogue/new')
+  await gotoHydrated(page, '/catalogue/new?manuel=1')
   await page.getByRole('textbox', { name: 'Titre', exact: true }).fill(title)
   await page.getByLabel('Auteur').fill('Auteur E2E')
   await page.getByLabel('Nombre de chapitres').fill('2')
   await page.getByLabel('Statut de publication').selectOption({ label: 'Terminée' })
+  await page.getByLabel('Statut de lecture').selectOption({ label: 'En cours' })
   await page.getByRole('button', { name: 'Ajouter au catalogue' }).click()
 
   // Redirection vers la fiche du webtoon cree.
@@ -45,9 +46,7 @@ test('chemin complet : catalogue, liste, progression, statistiques', async ({ pa
   createdId = page.url().split('/').pop() ?? null
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
 
-  // 2. Ajout a la liste avec le statut "En cours".
-  await page.getByLabel('Statut de lecture').selectOption({ label: 'En cours' })
-  await page.getByRole('button', { name: 'Ajouter à ma liste' }).click()
+  // 2. Deja dans la liste, avec le statut choisi a l'ajout.
   const summary = page.locator('.my-list__summary')
   await expect(summary).toContainText('Ch. 0 / 2')
 

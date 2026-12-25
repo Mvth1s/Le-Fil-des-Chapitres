@@ -38,7 +38,7 @@ test('supprimer, restaurer a l identique, puis supprimer definitivement', async 
 
   // 2. Le titre a disparu du catalogue et de la liste de lecture.
   await gotoHydrated(page, `/catalogue?q=${encodeURIComponent(title)}`)
-  await expect(page.getByText(title)).toHaveCount(0)
+  await expect(page.locator('.wt-card', { hasText: title })).toHaveCount(0)
   await gotoHydrated(page, '/liste')
   await expect(page.getByText(title)).toHaveCount(0)
 

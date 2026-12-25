@@ -142,6 +142,8 @@ export interface LookupResult {
   title: string
   type: string
   year: string | null
+  // Miniature.
+  coverUrl: string | null
   // Fiche existante du catalogue, null sinon.
   webtoonId: string | null
 }

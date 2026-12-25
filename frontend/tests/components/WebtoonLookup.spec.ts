@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import WebtoonLookup from '~/components/WebtoonLookup.vue'
+import { lookupPayload, personalLinkError } from '~/utils/webtoon-details'
 
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }))
 mockNuxtImport('$fetch', () => fetchMock)
@@ -9,9 +10,10 @@ beforeEach(() => {
   fetchMock.mockReset()
 })
 
+const found = { type: 'Manhwa', year: '2019', coverUrl: null }
 const RESULTS = [
-  { sourceId: 'abc1234', title: 'Nouveau', type: 'Manhwa', year: '2019', webtoonId: null },
-  { sourceId: '17', title: 'Connu', type: 'Manhua', year: null, webtoonId: 'webtoon-1' },
+  { ...found, sourceId: 'abc1234', title: 'Nouveau', webtoonId: null },
+  { ...found, sourceId: '17', title: 'Connu', webtoonId: 'webtoon-1' },
 ]
 
 async function searched() {
@@ -23,22 +25,12 @@ async function searched() {
 }
 
 describe('WebtoonLookup', () => {
-  it('propose les resultats, renvoie vers une fiche existante, transmet le choix', async () => {
-    fetchMock.mockResolvedValueOnce(RESULTS).mockResolvedValueOnce({
-      title: 'Nouveau',
-      author: null,
-      genres: [],
-      duplicates: [],
-      mangaupdatesId: 'abc1234',
-    })
+  it('un titre connu mene a sa fiche, un nouveau a la page d ajout', async () => {
+    fetchMock.mockResolvedValueOnce(RESULTS)
     const wrapper = await searched()
-    expect(wrapper.get('a[href="/catalogue/webtoon-1"]').text()).toBe('Déjà au catalogue')
-
-    await wrapper.get('button[aria-label="Utiliser Nouveau"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.emitted('pick')).toEqual([
-      [{ title: 'Nouveau', author: '', genres: [], mangaupdatesId: 'abc1234' }],
-    ])
+    expect(wrapper.get('a[href="/catalogue/webtoon-1"]').text()).toBe('Voir la fiche')
+    expect(wrapper.get('a[href="/catalogue/new?source=abc1234"]').text()).toBe('Ajouter')
+    expect(wrapper.find('a[href="/catalogue/new?manuel=1"]').exists()).toBe(true)
   })
 
   it('site en panne : message du backend', async () => {
@@ -47,5 +39,32 @@ describe('WebtoonLookup', () => {
     )
     const wrapper = await searched()
     expect(wrapper.get('[role="alert"]').text()).toBe('Ne répond pas.')
+  })
+})
+
+describe('ajout depuis une fiche trouvee', () => {
+  it('garde les champs, remplace les genres par leurs identifiants', () => {
+    const genre = { id: 'g1', name: 'Action', slug: 'action', kind: 'genre' as const }
+    const payload = lookupPayload({
+      title: 'Titre',
+      author: 'Autrice',
+      coverUrl: null,
+      publicationStatus: 'hiatus',
+      mangaupdatesId: 'abc1234',
+      genres: [genre],
+      duplicates: [{ id: 'x', title: 'Y', matchedTitle: 'Y' }],
+    })
+    expect(payload).toMatchObject({ title: 'Titre', author: 'Autrice', genreIds: ['g1'] })
+    expect(payload).not.toHaveProperty('duplicates')
+    expect(payload).not.toHaveProperty('genres')
+  })
+
+  it.each([
+    ['', true],
+    ['https://exemple.fr/1', true],
+    ['exemple.fr', false],
+    ['javascript:alert(1)', false],
+  ])('lien personnel %s', (link, valid) => {
+    expect(personalLinkError(link) === '').toBe(valid)
   })
 })

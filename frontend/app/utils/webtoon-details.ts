@@ -1,5 +1,12 @@
-import type { LinkLanguage, OriginCountry, Webtoon, WebtoonLink } from '~/types/webtoon'
-import type { UserWebtoon } from '~/types/user-webtoon'
+import type {
+  LinkLanguage,
+  LookupDetails,
+  OriginCountry,
+  Webtoon,
+  WebtoonFormPayload,
+  WebtoonLink,
+} from '~/types/webtoon'
+import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 
 // Libelles des informations de la fiche (formulaire, fiche, filtres).
 export const LINK_LANGUAGE_LABELS: Record<LinkLanguage, string> = {
@@ -167,4 +174,35 @@ export function sourceIdFrom(source: keyof typeof SOURCES, value: string): strin
 export function siteHost(value: string): string {
   const text = value.trim().toLowerCase()
   return URL.canParse(text) ? new URL(text).hostname : text
+}
+
+// Choix de la page d'ajout (ListChoice.vue).
+export interface ListChoiceValue {
+  add: boolean
+  status: UserWebtoonStatus
+  link: string
+}
+
+/** Message d'erreur, '' si le lien est vide ou est une adresse web. */
+export function personalLinkError(link: string): string {
+  if (link.trim() === '') return ''
+  try {
+    if (/^https?:$/.test(new URL(link.trim()).protocol)) return ''
+  } catch {
+    // Adresse illisible.
+  }
+  return t('Indique une adresse complète, qui commence par https://.')
+}
+
+/** Fiche trouvee par la recherche, prete pour POST /api/webtoons. */
+export function lookupPayload(details: LookupDetails): WebtoonFormPayload {
+  const { duplicates: _duplicates, genres, author, ...fields } = details
+  return {
+    ...fields,
+    author: author ?? '',
+    releaseDay: null,
+    releaseFrequency: null,
+    genreIds: genres.map((genre) => genre.id),
+    alternativeTitles: [],
+  }
 }

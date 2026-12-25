@@ -23,7 +23,7 @@ const name = computed(() => t(COUNTRY_LABELS[props.country]))
   border-radius: var(--radius-xs);
 }
 
-.country__flag {
+.country .country__flag {
   width: 32px;
   height: 24px;
 }

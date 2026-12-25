@@ -147,6 +147,12 @@ const {
 } = useReadingEntryEdit(listEntries, pendingIds)
 const removeOpen = ref(false)
 
+async function savePersonalLink(personalLink: string | null) {
+  editErrors.value = { personalLink: personalLinkError(personalLink ?? '') }
+  if (editErrors.value.personalLink || !listEntry.value) return false
+  return save(listEntry.value, { personalLink })
+}
+
 async function handleRemove() {
   if (!listEntry.value || !(await remove(listEntry.value))) return
   removeOpen.value = false
@@ -310,9 +316,9 @@ async function handleAddToList() {
           </form>
         </section>
 
-        <section v-if="webtoon.links?.length || listEntry?.personalLink" aria-labelledby="links-title">
-          <h2 id="links-title" class="detail__alt-titles-title">{{ t('Lire ce webtoon') }}</h2>
-          <ul class="detail__links">
+        <section v-if="webtoon.links?.length || listEntry" class="detail__read" aria-labelledby="links-title">
+          <h2 id="links-title">{{ t('Lire ce webtoon') }}</h2>
+          <ul v-if="webtoon.links?.length || listEntry?.personalLink" class="detail__links">
             <li v-if="listEntry?.personalLink">
               <AppButton :href="listEntry.personalLink" variant="outline" size="sm">
                 {{ t('{0} (ton lien)', [linkSite(listEntry.personalLink)]) }}
@@ -324,6 +330,13 @@ async function handleAddToList() {
               </AppButton>
             </li>
           </ul>
+          <PersonalLink
+            v-if="listEntry"
+            :link="listEntry.personalLink"
+            :saving="saving"
+            :error="editErrors.personalLink"
+            :save="savePersonalLink"
+          />
         </section>
 
         <dl v-if="facts.length > 0" class="detail__facts">
@@ -471,6 +484,22 @@ async function handleAddToList() {
   margin: 0;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.detail__read {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.detail__read h2 {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.detail__read form {
+  align-self: stretch;
 }
 
 .detail__links {

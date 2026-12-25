@@ -24,7 +24,7 @@ export function useReadingEntryEdit(
   }
 
   // true si l'entree est enregistree ; sinon les erreurs sont remplies.
-  async function save(entry: UserWebtoon, payload: ReadingEntryPayload): Promise<boolean> {
+  async function save(entry: UserWebtoon, payload: Partial<ReadingEntryPayload>): Promise<boolean> {
     if (saving.value || pendingIds.has(entry.id)) return false
     pendingIds.add(entry.id)
     saving.value = true

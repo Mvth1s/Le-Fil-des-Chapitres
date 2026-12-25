@@ -10,11 +10,14 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 - Accueil : « Nouveaux chapitres », les séries en cours où le relevé de nuit a trouvé des chapitres non lus. Remplace « À lire cette semaine », qui restait vide faute de jour de parution sur les fiches.
 - Pied de page complet : présentation, navigation, sources des fiches créditées avec un lien, pages légales, contact, version.
+- Recherche au-delà du catalogue : sous les résultats, un membre peut chercher le même titre chez MangaUpdates et MangaDex, puis l'ajouter.
 - Fiche : drapeau du pays, nom au survol, au clavier ou au toucher.
 
 ### Modifié
 
 - Pages au contenu étroit centrées au lieu d'être collées à gauche (pages légales, demandes, sites de lecture, données, formulaire de fiche).
+- Page d'ajout refaite en deux étapes : chercher le titre, puis vérifier la fiche trouvée et l'ajouter, avec le statut et son lien de lecture. La saisie à la main reste possible.
+- Lien de lecture personnel : dans « Lire ce webtoon », à côté des liens officiels, et non plus dans les champs repliés.
 - Fiche : résumé avant « Ma liste ».
 - Résumés français : ceux de MangaDex remplacent les textes rédigés pour le site, dès le relevé de nuit suivant. Les autres portent la mention « Résumé rédigé pour ce site ».
 - Pages légales réduites de cinq à trois et raccourcies : les cookies rejoignent Confidentialité, le signalement rejoint les Mentions légales. Les anciennes adresses redirigent.

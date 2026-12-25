@@ -797,7 +797,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 |---|---|---|
 | `/` | Accueil / Dashboard | Vue d'ensemble : statistiques rapides, derniers webtoons ajoutés, en cours de lecture |
 | `/catalogue` | Catalogue global | Liste de tous les webtoons du catalogue avec recherche et filtres |
-| `/catalogue/new` | Ajouter un webtoon | Formulaire d'ajout d'un nouveau webtoon au catalogue |
+| `/catalogue/new` | Ajouter un webtoon | Recherche du titre, vérification de la fiche trouvée (`?source=`), ou saisie à la main (`?manuel=1`) |
 | `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : bloc « Ma liste » (ajout, puis modification sur place), liens de lecture, infos, genres, historique de lecture si le titre est dans la liste, webtoons similaires |
 | `/catalogue/:id/edit` | Modifier un webtoon | Formulaire de modification d'un webtoon existant. Administrateur seulement (étape 25), sinon retour à la fiche |
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag). Onglet de statut lu et écrit dans `?statut=` (`reading`, `completed`, `on_hold`, `plan_to_read`, `dropped` ; absent ou inconnu = « Tous »), cible du raccourci « Reprendre ma lecture » |
