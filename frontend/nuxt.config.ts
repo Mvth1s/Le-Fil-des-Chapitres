@@ -34,6 +34,9 @@ export default defineNuxtConfig({
   // le HMR de Vite (websocket, scripts injectes).
   $production: {
     routeRules: {
+      // Pages reunies avec d'autres (0.14.0) : les anciennes adresses restent.
+      '/cookies': { redirect: { to: '/confidentialite#cookies', statusCode: 301 } },
+      '/signalement': { redirect: { to: '/mentions-legales#signalement', statusCode: 301 } },
       '/**': {
         headers: {
           'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',

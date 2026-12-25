@@ -104,9 +104,7 @@ const VISITOR_PAGES = [
   '/reinitialisation',
   '/mentions-legales',
   '/confidentialite',
-  '/cookies',
   '/conditions',
-  '/signalement',
   '/nulle-part',
 ]
 

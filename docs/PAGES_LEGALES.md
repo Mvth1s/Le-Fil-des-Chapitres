@@ -2,6 +2,8 @@
 
 État au 25/12/2026, pour un site personnel, gratuit et sans publicité. Ce document n'est pas un avis d'avocat. À revoir avant toute publicité, tout paiement ou tout outil de mesure d'audience.
 
+Trois pages depuis la 0.14.0 : Mentions légales (avec le signalement), Confidentialité (avec les cookies), Conditions d'utilisation. Les anciennes adresses `/cookies` et `/signalement` redirigent.
+
 ## Ce qui est obligatoire
 
 | Page | Obligation | Texte | Source |
@@ -24,7 +26,6 @@ Pas de page Accessibilité : la déclaration vise les organismes publics et cert
 
 ## Quand mettre à jour
 
-- Nouveau cookie ou stockage : `frontend/app/pages/cookies.vue`.
-- Nouvelle donnée, durée ou société : `confidentialite.vue`.
+- Nouvelle donnée, durée ou société, nouveau cookie ou stockage : `confidentialite.vue`.
 - Changement d'hébergeur : `mentions-legales.vue` et `confidentialite.vue`.
 - Dans tous les cas : `LEGAL_UPDATED` dans `frontend/app/utils/legal.ts`.
