@@ -75,7 +75,7 @@ async function handleApply() {
     })
     // Les pages deja chargees (liste, tags, catalogue) relisent leurs
     // donnees a la prochaine visite.
-    clearNuxtData(['user-list', 'user-tags', 'catalogue'])
+    clearNuxtData((key) => ['user-list', 'user-tags'].includes(key) || isCataloguePageKey(key))
     toast.success(t('Import terminé.'))
   } catch (err) {
     // 422 avec rapport : la base a change depuis l'apercu et une entree est
