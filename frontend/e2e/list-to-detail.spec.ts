@@ -5,7 +5,7 @@ import { deleteWebtoonForever, gotoHydrated } from './helpers'
 // filtres et sa position dans la page.
 const stamp = String(Date.now())
 const PREFIX = `E2E retour ${stamp}`
-const LINK = 'https://example.com/lire'
+const LINK = 'https://www.webtoons.com/fr/lire'
 const webtoonIds: string[] = []
 
 test.afterEach(async ({ page }) => {
@@ -42,7 +42,7 @@ test('de la liste a la fiche et retour', async ({ page }) => {
   // Lien de lecture sur la carte, sans quitter la liste.
   const title = `${PREFIX} 12`
   const card = cards.filter({ hasText: title })
-  await expect(card.getByRole('link', { name: `Lire ${title} sur example.com` })).toHaveAttribute(
+  await expect(card.getByRole('link', { name: `Lire ${title} sur webtoons.com` })).toHaveAttribute(
     'href',
     LINK
   )

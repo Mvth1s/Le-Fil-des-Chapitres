@@ -5,7 +5,7 @@ import { siteHost, sourceIdFrom } from '~/utils/webtoon-details'
 import { isPublicPage } from '~/utils/auth'
 
 const mountSummary = (webtoon: Record<string, string | null>) =>
-  mount(WebtoonSummary, { props: { webtoon } })
+  mount(WebtoonSummary, { props: { webtoon: { coverUrl: null, ...webtoon } } })
 
 describe('WebtoonSummary', () => {
   it('francais par defaut, anglais au choix', async () => {
@@ -46,8 +46,23 @@ describe('sources et sites', () => {
     expect(siteHost(' Exemple.com ')).toBe('exemple.com')
   })
 
+  it('credite le site de la couverture', () => {
+    expect(coverSource('https://cdn.mangaupdates.com/image/i1.jpg')).toBe('MangaUpdates')
+    expect(coverSource('https://uploads.mangadex.org/covers/a.jpg')).toBe('MangaDex')
+    expect(coverSource('https://images.example.com/a.jpg')).toBe('images.example.com')
+    expect(coverSource('/api/covers/a.webp')).toBeNull()
+    expect(coverSource(null)).toBeNull()
+  })
+
+  it('bouton Lire : le lien personnel passe avant les liens officiels', () => {
+    const webtoon = { links: [{ url: 'https://tapas.io/a', language: 'en' as const }] }
+    expect(readingLink(webtoon, 'https://moi.test/a')?.url).toBe('https://moi.test/a')
+    expect(readingLink(webtoon, null)?.url).toBe('https://tapas.io/a')
+    expect(readingLink({ links: [] })).toBeNull()
+  })
+
   it('la page des sites demande une session', () => {
-    expect(isPublicPage('/catalogue/sites')).toBe(false)
+    expect(isPublicPage('/liste/sites')).toBe(false)
     expect(isPublicPage('/catalogue/webtoon-1')).toBe(true)
   })
 })

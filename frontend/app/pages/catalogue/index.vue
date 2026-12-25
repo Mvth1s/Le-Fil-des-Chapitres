@@ -214,9 +214,6 @@ function setView(next: 'grid' | 'list') {
         <AppButton v-if="isAdmin" to="/catalogue/corbeille" variant="ghost" size="sm">
           {{ t('Corbeille') }}
         </AppButton>
-        <AppButton v-if="isAdmin" to="/catalogue/sites" variant="ghost" size="sm">
-          {{ t('Sites de lecture') }}
-        </AppButton>
         <AppButton to="/catalogue/new" class="cta">{{ t('Ajouter un webtoon') }}</AppButton>
       </template>
     </AppPageHeader>

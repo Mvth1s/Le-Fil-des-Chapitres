@@ -4,7 +4,7 @@ import { USER_WEBTOON_STATUSES } from '#models/user_webtoon'
 import { PUBLICATION_STATUSES, RELEASE_FREQUENCIES } from '#models/webtoon'
 import { WEBTOON_TITLE_LANGUAGES } from '#models/webtoon_title'
 import { TAG_NAME_MAX_LENGTH, TAGS_PER_USER_LIMIT } from '#models/tag'
-import { HTTP_URL } from '#validators/url_options'
+import { HTTP_URL, personalLinkSchema } from '#validators/url_options'
 import { coverUrlSchema } from '#validators/cover_url_rule'
 import { webtoonDetailsRules } from '#validators/webtoon_details_rules'
 import { ratingSchema } from '#validators/rating_rule'
@@ -88,7 +88,7 @@ const webtoonSchema = vine.object({
   coverUrl: coverUrlSchema().nullable().optional(),
   // Fichiers exportes avant la 0.4.0 : un seul lien, sans langue.
   link: vine.string().trim().maxLength(500).url(HTTP_URL).nullable().optional(),
-  ...webtoonDetailsRules(IMPORT_MAX_CHAPTERS),
+  ...webtoonDetailsRules(IMPORT_MAX_CHAPTERS, { anySite: true }),
   chaptersTotal: vine
     .number()
     .withoutDecimals()
@@ -130,6 +130,7 @@ const entrySchema = vine.object({
   chaptersRead: chaptersSchema(),
   rating: ratingSchema().nullable().optional(),
   comment: vine.string().trim().maxLength(IMPORT_MAX_TEXT).nullable().optional(),
+  personalLink: personalLinkSchema().nullable().optional(),
   startedAt: vine.string().trim().use(isoDay()).nullable().optional(),
   finishedAt: vine.string().trim().use(isoDay()).nullable().optional(),
   tags: vine.array(tagNameSchema()).maxLength(TAGS_PER_USER_LIMIT).optional(),

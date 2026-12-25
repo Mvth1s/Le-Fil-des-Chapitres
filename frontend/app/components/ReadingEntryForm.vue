@@ -69,7 +69,7 @@ const chaptersLabel =
 // une erreur a montrer.
 const moreOpen = ref(!!props.entry.comment)
 watch(shownErrors, (errors) => {
-  if (errors.comment || errors.startedAt || errors.finishedAt || errors.tagIds) moreOpen.value = true
+  if (errors.comment || errors.personalLink || errors.startedAt || errors.finishedAt || errors.tagIds) moreOpen.value = true
 })
 
 const formRef = ref<HTMLFormElement | null>(null)
@@ -127,7 +127,7 @@ async function handleSubmit() {
       @toggle="moreOpen = ($event.target as HTMLDetailsElement).open"
     >
       <summary v-if="inline" class="reading-entry-form__summary">
-        {{ t('Commentaire, dates et tags') }}
+        {{ t('Commentaire, lien, dates et tags') }}
       </summary>
       <div class="reading-entry-form__more">
         <div class="reading-entry-form__field">
@@ -159,6 +159,15 @@ async function handleSubmit() {
           :error="shownErrors.finishedAt"
         />
     </div>
+
+    <AppInput
+      v-model="values.personalLink"
+      :label="t('Mon lien de lecture (facultatif)')"
+      type="url"
+      autocomplete="off"
+      :hint="t('Visible de toi seul, jamais dans le catalogue.')"
+      :error="shownErrors.personalLink"
+    />
 
     <!-- Cases a cocher natives dans un fieldset : selection multiple
          accessible au clavier, chaque tag annonce par son nom. -->

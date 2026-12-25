@@ -135,7 +135,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Auteur (obligatoire)
 - Genres (optionnel, sélection multiple parmi une liste prédéfinie + possibilité d'en créer)
 - Nombre total de chapitres (optionnel, modifiable ultérieurement)
-- Liens de lecture (optionnel, 10 au plus, chacun avec sa langue)
+- Liens officiels (optionnel, 10 au plus, sites de `backend/app/services/official_sites.ts`, chacun avec sa langue)
 - Image de couverture (optionnel) : URL `https` externe, ou fichier envoyé depuis l'appareil (JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus), converti en WebP
 - Résumé en français et en anglais (optionnel)
 - Artiste, pays d'origine, dates de publication, dernier chapitre en français et en anglais (optionnel)
@@ -514,7 +514,9 @@ Le projet repose sur une séparation claire entre :
 
 ---
 
-#### Table `webtoon_links` (liens de lecture)
+#### Table `webtoon_links` (liens officiels)
+
+> Depuis le lot « liens et crédits », les liens d'autres sites sont dans `archived_webtoon_links` (mêmes colonnes), que l'API ne lit jamais. Table à supprimer quand Mvth1s aura repris ce qu'il veut garder.
 
 | Colonne | Type | Contraintes | Description |
 |---|---|---|---|
@@ -579,6 +581,7 @@ Le projet repose sur une séparation claire entre :
 | `chapters_read` | INTEGER | NOT NULL, DEFAULT 0 | Nombre de chapitres lus |
 | `rating` | DECIMAL(3,1) | NULLABLE | Note de 0.0 à 10.0 |
 | `comment` | TEXT | NULLABLE | Avis ou commentaire personnel |
+| `personal_link` | VARCHAR(500) | NULLABLE | Lien de lecture noté par le membre, renvoyé à lui seul |
 | `started_at` | DATE | NULLABLE | Date de début de lecture |
 | `finished_at` | DATE | NULLABLE | Date de fin de lecture |
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout à la liste |
@@ -801,7 +804,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/liste/tags` | Mes tags | Création, renommage, couleur et suppression des tags personnels |
 | `/liste/donnees` | Mes données | Export JSON / CSV de la liste, import d'un export JSON (aperçu puis application) |
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
-| `/catalogue/sites` | Sites de lecture | Domaines des liens et changement de domaine en une fois. Administrateur seulement |
+| `/liste/sites` | Mes sites de lecture | Domaines de ses liens personnels et changement de domaine en une fois |
 | `/compte` | Mon compte | Identité, sécurité (mot de passe, autres appareils), préférences (langue, thème), données (export, suppression du compte) |
 | `/confidentialite` | Confidentialité | Données collectées, durées et hébergeurs. Publique |
 | `/mentions-legales` | Mentions légales | Éditeur sous pseudo, hébergeurs, droits sur les contenus. Publique |
@@ -860,8 +863,8 @@ Règles de contrat de l'authentification :
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/catalogue-lookup?title=` | Chercher un titre sur MangaUpdates, 8 résultats au plus ; 40 recherches par quart d'heure et par compte |
 | `GET` | `/api/catalogue-lookup/:sourceId` | Champs du formulaire d'ajout, complétés par MangaDex ; `502` si un site ne répond pas |
-| `GET` | `/api/reading-sites` | Admin : domaines des liens de lecture et nombre de liens |
-| `PUT` | `/api/reading-sites` | Admin : remplacer un domaine (`from`, `to`) dans tous les liens, `200` `{ updated }` |
+| `GET` | `/api/reading-sites` | Domaines des liens personnels du compte et nombre de liens |
+| `PUT` | `/api/reading-sites` | Remplacer un domaine (`from`, `to`) dans tous ses liens personnels, `200` `{ updated }` |
 | `GET` | `/api/webtoons/:id` | Détail d'un webtoon |
 | `GET` | `/api/webtoons/:id/similar` | Les 4 fiches au plus qui partagent le plus de genres (2 au moins). Publique, sans `links` ; `[]` si la fiche est inconnue |
 | `POST` | `/api/webtoons` | Créer un nouveau webtoon |

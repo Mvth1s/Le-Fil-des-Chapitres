@@ -175,7 +175,7 @@ test('pages publiques : inscription et reinitialisation sans session', async ({ 
 test('visiteur : catalogue et fiche lisibles, sans lien de lecture ni action', async ({ page }) => {
   const admin = await adminRequest()
   const title = `E2E visiteur ${String(Date.now())}`
-  const link = 'https://example.com/lire-e2e'
+  const link = 'https://www.webtoons.com/fr/lire-e2e'
   const created = await admin.post('/api/webtoons', {
     data: {
       title,

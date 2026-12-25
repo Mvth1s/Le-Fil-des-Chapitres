@@ -81,6 +81,7 @@ function demoEntryOf(webtoon: Webtoon, status: UserWebtoonStatus, chaptersRead: 
     chaptersRead,
     rating: null,
     comment: null,
+  personalLink: null,
     startedAt: null,
     finishedAt: null,
     createdAt: webtoon.createdAt,

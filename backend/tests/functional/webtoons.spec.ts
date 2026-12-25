@@ -67,7 +67,7 @@ test.group('Webtoons API - protocoles des URL', () => {
       .json({
         title: 'Test protocole https',
         author: 'Test',
-        links: [{ url: 'https://example.com/webtoon', language: 'fr' }],
+        links: [{ url: 'https://www.webtoons.com/fr/webtoon', language: 'fr' }],
         coverUrl: 'https://example.com/cover.jpg',
       })
     try {
@@ -154,7 +154,11 @@ test.group('Webtoons API - protocoles des URL', () => {
       const response = await client
         .post('/api/webtoons')
         .loginAs(await testUser())
-        .json({ title, author: 'Test', links: [{ url: 'http://example.com/w', language: 'fr' }] })
+        .json({
+          title,
+          author: 'Test',
+          links: [{ url: 'http://www.webtoons.com/w', language: 'fr' }],
+        })
 
       response.assertStatus(201)
     } finally {
@@ -171,7 +175,7 @@ test.group('Webtoons API - protocoles des URL', () => {
         .json({
           title: webtoon.title,
           author: 'Test',
-          links: [{ url: 'http://example.com/w', language: 'fr' }],
+          links: [{ url: 'http://www.webtoons.com/w', language: 'fr' }],
         })
 
       response.assertStatus(200)
@@ -218,8 +222,8 @@ test.group('Webtoons API - informations et liens', (group) => {
     latestChapterFr: 12,
     latestChapterEn: 20,
     links: [
-      { url: 'https://example.com/vf', language: 'fr' },
-      { url: 'https://example.com/en', language: 'en' },
+      { url: 'https://www.webtoons.com/fr/titre', language: 'fr' },
+      { url: 'https://tapas.io/titre', language: 'en' },
     ],
   }
 
@@ -255,7 +259,9 @@ test.group('Webtoons API - informations et liens', (group) => {
     'pays inconnu': { originCountry: 'XX' },
     'chapitre nul': { latestChapterFr: 0 },
     'lien en double': { links: [details.links[0], details.links[0]] },
-    'langue de lien inconnue': { links: [{ url: 'https://example.com', language: 'xx' }] },
+    'langue de lien inconnue': { links: [{ url: 'https://tapas.io', language: 'xx' }] },
+    'site non officiel': { links: [{ url: 'https://example.com/lire', language: 'fr' }] },
+    'faux site officiel': { links: [{ url: 'https://tapas.io.example.com', language: 'fr' }] },
   })) {
     test(`refuse : ${name}`, async ({ client }) => {
       const response = await client

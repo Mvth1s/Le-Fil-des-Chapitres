@@ -7,7 +7,7 @@ test.afterEach(async ({ page }) => {
   createdId = null
 })
 
-test('resume dans les deux langues, puis changement de domaine d un site', async ({ page }) => {
+test('resume dans les deux langues, puis lien personnel et changement de domaine', async ({ page }) => {
   const id = String(Date.now())
   const host = `lecture-${id}.example.com`
   const created = await page.request.post('/api/webtoons', {
@@ -16,7 +16,6 @@ test('resume dans les deux langues, puis changement de domaine d un site', async
       author: 'Auteur E2E',
       descriptionFr: 'Une histoire en français.',
       descriptionEn: 'A story in English.',
-      links: [{ url: `https://${host}/manga/1`, language: 'fr' }],
     },
   })
   expect(created.status()).toBe(201)
@@ -27,8 +26,15 @@ test('resume dans les deux langues, puis changement de domaine d un site', async
   await page.getByRole('button', { name: 'Anglais' }).click()
   await expect(page.getByText('A story in English.')).toBeVisible()
 
-  await gotoHydrated(page, '/catalogue')
-  await page.getByRole('link', { name: 'Sites de lecture' }).click()
+  // Lien personnel, note en modifiant sa lecture.
+  await page.getByRole('button', { name: 'Ajouter à ma liste' }).click()
+  await page.getByText('Commentaire, lien, dates et tags').click()
+  await page.getByLabel('Mon lien de lecture').fill(`https://${host}/manga/1`)
+  await page.getByRole('button', { name: 'Enregistrer' }).click()
+  await expect(page.getByRole('link', { name: `${host} (ton lien)` })).toBeVisible()
+
+  await gotoHydrated(page, '/liste')
+  await page.getByRole('link', { name: 'Mes sites de lecture' }).click()
   await page.getByRole('button', { name: `Changer le domaine de ${host}` }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox').fill(`https://nouveau-${host}/`)

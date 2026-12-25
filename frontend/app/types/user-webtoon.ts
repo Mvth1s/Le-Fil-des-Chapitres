@@ -21,6 +21,8 @@ export interface UserWebtoon {
   chaptersRead: number
   rating: number | null
   comment: string | null
+  // Lien de lecture note par le membre, visible de lui seul.
+  personalLink: string | null
   startedAt: string | null
   finishedAt: string | null
   createdAt: string

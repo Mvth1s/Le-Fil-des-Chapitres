@@ -43,6 +43,7 @@ function entry(opts: EntryOptions): UserWebtoon {
     chaptersRead: opts.chaptersRead ?? 0,
     rating: opts.rating ?? null,
     comment: null,
+    personalLink: null,
     startedAt: null,
     finishedAt: null,
     createdAt: opts.createdAt ?? '2026-01-01T00:00:00.000Z',

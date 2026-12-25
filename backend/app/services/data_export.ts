@@ -52,6 +52,7 @@ export interface ExportedEntry {
   chaptersRead: number
   rating: number | null
   comment: string | null
+  personalLink: string | null
   startedAt: string | null
   finishedAt: string | null
   tags: string[]
@@ -91,6 +92,7 @@ interface EntryRow {
   // DECIMAL renvoye en string par le driver pg (voir models/user_webtoon.ts).
   rating: string | null
   comment: string | null
+  personal_link: string | null
   started_at: string | null
   finished_at: string | null
   title: string
@@ -139,6 +141,7 @@ export async function buildExport(
       'user_webtoons.chapters_read',
       'user_webtoons.rating',
       'user_webtoons.comment',
+      'user_webtoons.personal_link',
       'webtoons.title',
       'webtoons.author',
       'webtoons.description_fr',
@@ -260,6 +263,7 @@ export async function buildExport(
     chaptersRead: entry.chapters_read,
     rating: entry.rating === null ? null : Number(entry.rating),
     comment: entry.comment,
+    personalLink: entry.personal_link,
     startedAt: entry.started_at,
     finishedAt: entry.finished_at,
     tags: (tagsByEntry.get(entry.id) ?? []).sort(byName),

@@ -286,9 +286,14 @@ async function handleAddToList() {
           </form>
         </section>
 
-        <section v-if="webtoon.links?.length" aria-labelledby="links-title">
+        <section v-if="webtoon.links?.length || listEntry?.personalLink" aria-labelledby="links-title">
           <h2 id="links-title" class="detail__alt-titles-title">{{ t('Lire ce webtoon') }}</h2>
           <ul class="detail__links">
+            <li v-if="listEntry?.personalLink">
+              <AppButton :href="listEntry.personalLink" variant="outline" size="sm">
+                {{ t('{0} (ton lien)', [linkSite(listEntry.personalLink)]) }}
+              </AppButton>
+            </li>
             <li v-for="link in webtoon.links" :key="link.url">
               <AppButton :href="link.url" variant="outline" size="sm">
                 {{ linkSite(link.url) }} ({{ t(LINK_LANGUAGE_LABELS[link.language]) }})
@@ -541,7 +546,8 @@ async function handleAddToList() {
 /* Bouton +1 de WebtoonCard : --color-on-accent sur --color-accent, 5.03:1. */
 .my-list__plus {
   align-self: flex-start;
-  padding: 6px 14px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
   border: 0;
   border-radius: var(--radius-pill);
   font-family: var(--font-body);

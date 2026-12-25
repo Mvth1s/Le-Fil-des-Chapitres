@@ -85,7 +85,7 @@ const tagAttrs = computed(() => {
 
 .is-sm {
   min-height: 44px;
-  padding: var(--spacing-xs) var(--spacing-sm);
+  padding: 0 var(--space-4);
   font-size: var(--fs-small);
 }
 
