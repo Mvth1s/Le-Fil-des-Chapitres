@@ -45,10 +45,10 @@ export function isAuthPage(path: string): boolean {
 
 /**
  * Pages lisibles sans session : le catalogue et ses fiches (pas l'ajout, la
- * modification ni la corbeille) et la page Confidentialité.
+ * modification ni la corbeille) et les pages legales (utils/legal.ts).
  */
 export function isPublicPage(path: string): boolean {
-  if (/^\/confidentialite\/?$/.test(path)) return true
+  if (isLegalPage(path)) return true
   return /^\/catalogue(?:\/(?!new\/?$|corbeille\/?$|sites\/?$)[^/]+)?\/?$/.test(path)
 }
 

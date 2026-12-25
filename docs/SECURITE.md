@@ -187,7 +187,7 @@ Points clés :
 | Mots de passe devinables | 12 caractères minimum ; refus de 2 041 mots de passe longs déjà vus dans des fuites (SecLists), des répétitions, et de ceux construits sur le pseudo, l'e-mail ou le nom du site. Pas de règle sur les majuscules ou les symboles. Le lien de réinitialisation ne compare pas au pseudo | `backend/app/validators/password_strength_rule.ts`, `backend/app/services/password_rules.ts` (copie identique affichée pendant la saisie : `frontend/app/utils/password_rules.ts`, égalité testée) |
 | Droit à l'effacement | `DELETE /api/user/account` supprime le compte et, par cascade, liste, historique, tags, sessions et liens ; l'invitation nominative part aussi. Les fiches du catalogue restent, sans auteur. Refusé (`409`) à un administrateur | `backend/tests/functional/account.spec.ts` |
 | Journal des connexions | Une ligne JSON par connexion, échec, blocage, déconnexion, changement ou suppression (`authEvent`). Compte désigné par son id, adresse IP tronquée (/24 ou /64). Jamais l'identifiant saisi, l'e-mail ni un jeton | `backend/app/services/auth_log.ts` |
-| Page Confidentialité | Publique, liée en bas de chaque page. À reprendre à tout changement de donnée gardée, de durée ou d'hébergeur | `frontend/app/pages/confidentialite.vue` |
+| Pages légales | Publiques, liées en bas de chaque page (obligations et sources : `docs/PAGES_LEGALES.md`). Page Confidentialité : À reprendre à tout changement de donnée gardée, de durée ou d'hébergeur | `frontend/app/pages/confidentialite.vue` |
 
 ### 2.9 Écarts connus et assumés
 

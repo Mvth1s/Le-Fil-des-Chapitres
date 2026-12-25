@@ -3,6 +3,9 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import ComptePage from '~/pages/compte.vue'
 import ConfidentialitePage from '~/pages/confidentialite.vue'
+import CookiesPage from '~/pages/cookies.vue'
+import MentionsPage from '~/pages/mentions-legales.vue'
+import SignalementPage from '~/pages/signalement.vue'
 
 const { fetchMock, navigateToMock } = vi.hoisted(() => ({
   fetchMock: vi.fn(),
@@ -126,6 +129,33 @@ describe('page /compte', () => {
     const wrapper = await mountSuspended(ComptePage, { route: '/compte' })
     expect(wrapper.findAll('button').map((b) => b.text())).not.toContain('Supprimer mon compte')
     expect(wrapper.text()).toContain('ne peut pas être supprimé')
+  })
+})
+
+describe('pages legales', () => {
+  it('mentions legales : hebergeurs, adresses et contact', async () => {
+    const wrapper = await mountSuspended(MentionsPage, { route: '/mentions-legales' })
+    for (const expected of ['Mvth1s', '75008 Paris', 'Covina', '@pm.me', 'non professionnel']) {
+      expect(wrapper.text()).toContain(expected)
+    }
+  })
+
+  it('cookies : chaque nom utilise par le site est liste', async () => {
+    const wrapper = await mountSuspended(CookiesPage, { route: '/cookies' })
+    for (const name of ['lfdc_session', LOCALE_COOKIE, THEME_STORAGE_KEY]) {
+      expect(wrapper.text()).toContain(name)
+    }
+  })
+
+  it('signalement : e-mail prerempli avec les elements demandes', async () => {
+    const wrapper = await mountSuspended(SignalementPage, { route: '/signalement' })
+    const href = wrapper.get('a.app-button').attributes('href') ?? ''
+    expect(href).toContain(`mailto:${CONTACT_EMAIL}?subject=`)
+    expect(decodeURIComponent(href)).toContain('Je déclare de bonne foi')
+  })
+
+  it('sont toutes lisibles sans compte', () => {
+    for (const page of LEGAL_PAGES) expect(isPublicPage(page.to)).toBe(true)
   })
 })
 
