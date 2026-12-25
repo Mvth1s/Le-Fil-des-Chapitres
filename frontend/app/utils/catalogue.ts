@@ -44,6 +44,17 @@ export function catalogueQuery(query: LocationQuery): Record<string, string> {
   )
 }
 
+const PAGE_KEY = 'catalogue:'
+
+export function cataloguePageKey(query: Record<string, string>): string {
+  return PAGE_KEY + new URLSearchParams(query).toString()
+}
+
+/** Pour relire ou oublier toutes les pages du catalogue gardees en memoire. */
+export function isCataloguePageKey(key: string): boolean {
+  return key.startsWith(PAGE_KEY)
+}
+
 /** Entrees de liste avec leur fiche, forme attendue par les cartes et le +1. */
 export function catalogueEntries(page: CataloguePage | null | undefined): UserWebtoon[] {
   if (!page) return []

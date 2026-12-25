@@ -44,9 +44,10 @@ const fetched = vi.hoisted(() => ({
 
 // useFetch remplace : le serveur filtre et pagine, la page affiche ce qu'il
 // renvoie. query : parametres envoyes a l'API.
-const request = vi.hoisted(() => ({ query: null as null | { value: Record<string, string> } }))
-mockNuxtImport('useFetch', () => (_url: string, options: { query: { value: Record<string, string> } }) => {
+const request = vi.hoisted(() => ({ query: null as null | { value: Record<string, string> }, key: null as null | { value: string } }))
+mockNuxtImport('useFetch', () => (_url: string, options: { query: { value: Record<string, string> }; key: { value: string } }) => {
   request.query = options.query
+  request.key = options.key
   return Promise.resolve({
     data: ref({
       data: fetched.catalogue,
@@ -210,6 +211,8 @@ describe('page catalogue : filtres et affichage', () => {
     await chip(wrapper, 'Genre', 'Romance').trigger('click')
     // Un filtre change : retour a la premiere page.
     await expectQuery({ genre: 'romance' })
+    // Cle propre a la recherche, sinon une page ouverte plus tot garde la main.
+    expect(request.key?.value).toBe('catalogue:genre=romance')
     expect(chip(wrapper, 'Genre', 'Romance').attributes('aria-pressed')).toBe('true')
 
     await chip(wrapper, 'Genre', 'Tous').trigger('click')
