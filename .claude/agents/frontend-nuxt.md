@@ -32,7 +32,8 @@ plus restreint que le périmètre ci-dessus) et le critère de fin.
 ## Règles du projet
 
 - Charte (`CLAUDE.md` section 8) : couleurs uniquement via les variables CSS, polices
-  Dancing Script et Playfair Display, texte de 14 px minimum, contrastes WCAG AA.
+  Dancing Script et Playfair Display, tailles en `rem`, 15 px minimum, contrastes WCAG AA dans les deux thèmes.
+- Tout texte affiché passe par `t('...')`, avec sa traduction dans `locales/en.ts`.
 - Composants du design system préfixés `App`, un par fichier, `<script setup lang="ts">`,
   ajoutés à `pages/design-system.vue`.
 - Trois états par appel API : chargement, erreur, vide. Pas de `alert()` ni `confirm()`.

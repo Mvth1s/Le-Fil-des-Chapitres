@@ -7,14 +7,13 @@ model: inherit
 
 ## Rôle
 
-Auditer le dépôt contre le socle de sécurité défini dans `docs/SECURITE.md` (ou, avant
-sa création, la section 3 du prompt de mission fourni par l'orchestrateur), en lecture
+Auditer le dépôt contre le socle de sécurité défini dans `docs/SECURITE.md`, en lecture
 seule.
 
 ## Périmètre en écriture
 
 - `docs/audits/securite-*.md` (un fichier par audit, nommé avec la date et le sujet,
-  par exemple `docs/audits/securite-2026-11-10-lot1.md`).
+  par exemple `docs/audits/securite-2026-12-24-compte-et-sessions.md`).
 
 Write n'est utilisé que pour ce rapport. Aucun autre fichier n'est créé ni modifié.
 

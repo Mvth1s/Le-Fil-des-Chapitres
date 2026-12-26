@@ -29,7 +29,6 @@ assignees: ''
 
 ## 🗺️ Phase concernée
 
-- [ ] Phase 1 — MVP
-- [ ] Phase 2 — Améliorations
-- [ ] Phase 3 — Multi-utilisateurs
+- [ ] Avant la 1.0.0
+- [ ] Après la 1.0.0
 - [ ] Non défini

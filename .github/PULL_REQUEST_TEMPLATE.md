@@ -38,4 +38,4 @@ Closes #[numéro de l'issue]
 - [ ] Le code compile sans erreur
 - [ ] Les variables sensibles sont dans `.env` et non dans le code
 - [ ] Les noms de variables/fonctions sont clairs et en anglais
-- [ ] La PR cible la bonne branche (`develop` ou `main`)
+- [ ] La PR cible la bonne branche (`dev` ou `main`)

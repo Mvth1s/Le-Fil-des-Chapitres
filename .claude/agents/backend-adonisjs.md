@@ -35,11 +35,13 @@ plus restreint que le périmètre ci-dessus) et le critère de fin.
 - La progression de lecture vit uniquement dans `user_webtoons`. Jamais de `user_id`,
   `chapters_read`, `status` ou `rating` sur `webtoons`.
 - Clés primaires en UUID, `snake_case` en base, tables au pluriel, modèles au singulier.
-- Pas d'authentification utilisateur en phase 1 (seule exception : la clé `X-Api-Key`
-  entre le proxy Nitro et le backend, voir `CLAUDE.md` section 4).
+- Toute route `/api` exige une session, sauf les exceptions de `CLAUDE.md` section 4.
+  Utilisateur lu par `getCurrentUser(ctx)`, donnée d'autrui en 404, écritures réservées par
+  le middleware `admin`. La clé `X-Api-Key` du proxy s'ajoute à la session.
 - Toute entrée passe par un validator VineJS avant la base.
 - Controllers au pluriel, méthodes RESTful, codes HTTP 200/201/204/404/422.
-- Si `chapters_read` atteint `chapters_total`, statut `completed` ; jamais de dépassement.
+- `completed` automatique et borne sur `chapters_total` : séries `finished` seulement
+  (`CLAUDE.md` section 5).
 - Moindre privilège : le backend tourne avec le compte `_app` (DML seul). Toute migration
   passe par la connexion `migration` (compte `_owner`) et `database/sql/grants.sql`.
 - Aucune stack trace ni détail interne dans les réponses en production.
