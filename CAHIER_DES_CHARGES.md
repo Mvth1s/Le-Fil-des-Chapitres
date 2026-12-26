@@ -1078,7 +1078,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 
 ### Phase 2 - Amélioration (Version 0.2.0)
 
-> Détail étape par étape dans `roadmap.md` (étapes 12 à 23).
+> Étapes 12 à 23 de `roadmap.md`.
 
 - [x] Tests de bout en bout (Playwright)
 - [x] Mise à jour rapide de la progression depuis le catalogue (+1 chapitre)
@@ -1095,7 +1095,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 
 ### Phase 3 - Multi-utilisateurs (Version 1.0.0)
 
-> Détail étape par étape dans `roadmap.md` (étapes 24 à 28). L'hébergement reste sur
+> Étapes 24 à 28 de `roadmap.md`. L'hébergement reste sur
 > alwaysdata (backend, base) et Vercel (frontend) ; le passage sur VPS est repoussé après la 1.0.0.
 
 - [x] Système d'authentification complet (inscription validée par l'administrateur ou sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
