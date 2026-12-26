@@ -314,6 +314,19 @@ Le workflow `ci.yml` (pull requests vers `dev` et `main`) génère à chaque run
 valeurs aléatoires jetables pour Postgres et l'application. Ne rien configurer pour
 lui. Seul `deploy-backend.yml` utilise l'environnement `production`.
 
+Chaque PR ne lance que les jobs utiles, choisis d'après les fichiers modifiés
+(`.github/scripts/changed-parts.sh`) :
+
+| Changement | Jobs lancés |
+|---|---|
+| Documentation, images, autres workflows | Recherche de secrets seule |
+| Tests d'un seul côté (`backend/tests`, `frontend/tests`) | Ce côté, sans test de bout en bout |
+| Code du backend ou du frontend | Ce côté, audit des dépendances, puis bout en bout |
+| `ci.yml`, ou fichier partagé par les tests des deux côtés | Tout |
+
+Le bout en bout (`e2e`) attend que les tests rapides passent. Vers `dev` : Chromium seul. Vers `main` :
+Chromium, Firefox et WebKit. Un nouveau push annule le run précédent de la même PR.
+
 ## 7. Protection de la branche `main`
 
 Objectif : pas de push direct, PR obligatoire, CI verte obligatoire, pas de force-push.
@@ -322,8 +335,8 @@ Checks exigés (noms des jobs de `.github/workflows/ci.yml`) :
 `changes`, `secrets-scan`, `deps-audit`, `backend-checks`, `backend-test`,
 `backend-build`, `frontend-checks`, `frontend-test`, `frontend-build`, `e2e`.
 
-Les jobs backend et frontend sont ignorés (skipped) quand leur dossier n'a pas
-changé, ce que GitHub accepte comme réussite.
+Un job ignoré (skipped, section 6.3) compte comme une réussite. Ne pas renommer un job sans changer
+aussi cette liste : la fusion vers `main` resterait bloquée.
 
 ### 7.1 Par l'interface
 

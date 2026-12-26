@@ -405,6 +405,8 @@ Socle "PME", détaillé dans `docs/SECURITE.md` :
   `node ace user:invite` (promu admin par `node ace user:role`).
 - Rôles (étape 25) : autorisation au backend (middleware `admin`), jamais par l'API pour
   changer un rôle ; données d'autrui en 404, écritures réservées du catalogue en 403.
+- CI : seuls les jobs utiles tournent (`.github/scripts/changed-parts.sh`, à compléter si un test lit un fichier de
+  l'autre dossier). Noms des jobs figés par la protection de `main`.
 - CI bloquante : gitleaks, `npm audit --omit=dev --audit-level=high`, actions épinglées par
   SHA, `permissions:` minimales. Dependabot mensuel vers `dev` (voir section 9).
 
