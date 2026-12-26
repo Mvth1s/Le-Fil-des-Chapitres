@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Un nouveau push sur la PR annule le run precedent, devenu inutile.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 env:
   # AdonisJS 7 exige Node.js 24.
   NODE_VERSION: '24'
@@ -19,41 +24,33 @@ env:
 # laisse dans .git/config, ou un script de dependance pourrait le lire.
 
 jobs:
-  # Detecte quels dossiers ont change dans la PR. Ce job tourne toujours,
-  # meme sur une PR "doc only" (CLAUDE.md, roadmap.md...) : c'est ce qui
-  # permet au workflow de rapporter un statut meme quand tous les jobs
-  # suivants sont skippes, necessaire pour un required status check fiable.
-  # Le backend est aussi declenche par docker-compose.yml, docker/ et les
-  # workflows : ils definissent son environnement (PostgreSQL, CI), un
-  # changement ici doit relancer ses checks, tests et build.
+  # Decide quels jobs sont utiles (regles : .github/scripts/changed-parts.sh).
+  # Ce job tourne toujours, meme sur une PR de documentation : les jobs
+  # suivants sont alors sautes, ce que la protection de main accepte comme une
+  # reussite. Les noms des jobs y sont enregistres : en renommer ou en
+  # supprimer un bloquerait les fusions vers main.
   changes:
     runs-on: ubuntu-latest
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      e2e: ${{ steps.filter.outputs.e2e }}
     steps:
+      # Le checkout d'une PR est sa fusion avec la branche cible : HEAD^1 est
+      # la cible, la difference est exactement ce que la PR apporte.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2
       - id: filter
         run: |
-          CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}")
-          echo "$CHANGED"
-          if echo "$CHANGED" | grep -qE '^(backend/|docker-compose\.yml$|docker/|\.github/workflows/)'; then
-            echo "backend=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "backend=false" >> "$GITHUB_OUTPUT"
-          fi
-          if echo "$CHANGED" | grep -q '^frontend/'; then
-            echo "frontend=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "frontend=false" >> "$GITHUB_OUTPUT"
-          fi
+          git -c core.quotePath=off diff --name-status --no-renames HEAD^1 HEAD | tee "$RUNNER_TEMP/changed.txt"
+          .github/scripts/changed-parts.sh < "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
 
-  # --- Securite : tourne sur toute PR, independamment des dossiers modifies ---
+  # --- Securite ---
 
-  # Recherche de secrets dans les commits de la PR (lignes ajoutees).
+  # Recherche de secrets dans les commits de la PR (lignes ajoutees). Sur
+  # toute PR : un secret peut aussi se glisser dans la documentation.
   # Binaire officiel gitleaks, verifie par somme SHA-256 avant execution.
   secrets-scan:
     runs-on: ubuntu-latest
@@ -82,7 +79,10 @@ jobs:
 
   # Failles connues dans les dependances de production, bloquant a partir de
   # "high". npm audit lit le lockfile, pas besoin de npm ci.
+  # Entre deux PR de code, les alertes Dependabot prennent le relais.
   deps-audit:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -280,9 +280,11 @@ jobs:
   # middleware X-Api-Key est donc actif), frontend en build de production
   # avec X-Api-Key. Playwright traverse tout : proxy
   # Nitro, backend, base. Secrets aleatoires propres au run, comme backend-test.
+  # Job le plus long : il attend les tests rapides, et ne part pas s'ils
+  # echouent. "!failure()" et non le defaut, sinon un cote saute le sauterait.
   e2e:
-    needs: changes
-    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'
+    needs: [changes, backend-test, frontend-test]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     # Serveurs lances en arriere-plan : sans plafond, un blocage tiendrait le
     # job jusqu'a la limite de 6 h de GitHub.
@@ -297,6 +299,8 @@ jobs:
       HOST: 127.0.0.1
       LOG_LEVEL: warn
       TZ: UTC
+      # Vers dev : Chromium. Vers main, avant la production : les trois moteurs.
+      BROWSERS: ${{ github.base_ref == 'main' && 'chromium firefox webkit' || 'chromium' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -373,9 +377,9 @@ jobs:
           done
           cat "$RUNNER_TEMP/frontend.log"
           exit 1
-      - name: Install Chromium
+      - name: Install browsers
         working-directory: frontend
-        run: npx playwright install --with-deps chromium firefox webkit
+        run: npx playwright install --with-deps $BROWSERS
       - name: Run Playwright
         # Le projet "setup" (e2e/auth.setup.ts) cree le compte E2E avec
         # `node ace user:invite --json` dans ../backend, puis le promeut admin
@@ -385,7 +389,7 @@ jobs:
         working-directory: frontend
         env:
           E2E_BASE_URL: http://127.0.0.1:3000
-        run: npx playwright test
+        run: npx playwright test $(printf -- '--project=%s ' $BROWSERS)
       - name: Logs on failure
         if: failure()
         run: |

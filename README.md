@@ -193,7 +193,7 @@ admin par `node ace user:role` ; le test d'isolation crée en plus un second com
 non admin.
 
 Ne jamais pointer `E2E_BASE_URL` vers la production. En CI, le job `e2e` monte la stack
-complète en conditions de production (build Nuxt, `X-Api-Key`).
+complète en conditions de production (build Nuxt, `X-Api-Key`) : Chromium vers `dev`, trois navigateurs vers `main`.
 
 ### Compléter le catalogue
 

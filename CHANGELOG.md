@@ -8,6 +8,7 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- CI : chaque PR ne lance que les jobs utiles. Documentation et images ne relancent plus les tests, les tests de bout en bout attendent les tests rapides et n'utilisent que Chromium vers `dev`, les trois navigateurs vers `main`.
 - Documentation remise à jour sur le code de la 0.14.0. Structure du projet dessinée dans un schéma Excalidraw, schémas de la base et du relevé complétés, roadmap réduite à ce qui reste et aux décisions.
 
 ### Retiré

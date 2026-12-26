@@ -130,7 +130,7 @@ Points clés :
 
 | Mesure | Détail | Fichier |
 |---|---|---|
-| `npm audit` bloquant | `--omit=dev --audit-level=high` sur backend et frontend, à chaque PR | `.github/workflows/ci.yml` (job `deps-audit`) |
+| `npm audit` bloquant | `--omit=dev --audit-level=high` sur backend et frontend, à chaque PR qui touche au code | `.github/workflows/ci.yml` (job `deps-audit`) |
 | gitleaks bloquant | Binaire officiel 8.30.1 vérifié par SHA-256, scan des commits de la PR, `--redact` | `.github/workflows/ci.yml` (job `secrets-scan`) |
 | Faux positifs tracés | Chaque exception est commentée : exemples de commande curl issus de la documentation (aucune clé réelle) ; clé `APP_KEY` fixe de l'ancienne CI éphémère (ajoutée au commit `5f458c0`, retirée au commit `9ca5d62`, aucune donnée réelle, réutilisée dans aucun `.env` local). Elle reste dans l'historique public : **ne jamais la réutiliser** (entrée `5f458c0`, `.github/workflows/ci.yml`, règle `generic-api-key`) | `.gitleaksignore` |
 | Dependabot (mises à jour de version) | Mensuel, PR ouvertes sur `dev` (`target-branch`) pour passer par la CI avant `main`. npm backend et npm frontend : un groupe mineures + correctifs par dossier, majeures ignorées (`update-types: version-update:semver-major`, faites à la main). GitHub Actions : majeures, mineures et correctifs regroupés dans une seule PR. `cooldown` de 14 jours avant de proposer une version publiée ; 2 PR ouvertes au plus par écosystème | `.github/dependabot.yml` |
@@ -143,7 +143,7 @@ Points clés :
 | Hôte SSH vérifié | `known_hosts` fourni en secret, `StrictHostKeyChecking yes`, `BatchMode yes` (pas d'essais répétés qui bloqueraient l'IP du runner) | `.github/workflows/deploy-backend.yml` |
 | Entrées contrôlées | `ALWAYSDATA_APP_DIR`, `ALWAYSDATA_SITE_ID`, `ALWAYSDATA_ACCOUNT`, `ALWAYSDATA_API_TOKEN` validés par expression régulière avant usage | `.github/workflows/deploy-backend.yml` |
 | Déploiement non interruptible | `concurrency` sans annulation : une migration n'est jamais coupée | `.github/workflows/deploy-backend.yml` |
-| Protection de branche | Active sur `main` et `dev` (constaté par l'API GitHub le 26/12/2026). Règles attendues : `docs/DEPLOIEMENT.md` section 7 | Réglage GitHub |
+| Protection de branche | Active sur `main` et `dev`. Jobs exigés sur `main` seulement, sans `e2e` (constaté par l'API GitHub le 26/12/2026). Règles attendues : `docs/DEPLOIEMENT.md` section 7 | Réglage GitHub |
 
 ### 2.6 Authentification des utilisateurs (étape 24)
 
