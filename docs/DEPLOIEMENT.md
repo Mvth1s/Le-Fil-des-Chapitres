@@ -1,8 +1,8 @@
 # Déploiement : alwaysdata (backend et base) et Vercel (frontend)
 
 Guide pas à pas, du compte vide à l'application en ligne. Offres gratuites, usage
-personnel non lucratif. Sources officielles et limites : `docs/release-0.1.0.md`,
-section "Notes de déploiement alwaysdata". Socle de sécurité : `docs/SECURITE.md`.
+personnel non lucratif. Limites de l'offre et sources : annexe
+« Limites d'alwaysdata ». Socle de sécurité : `docs/SECURITE.md`.
 
 Dans tout le guide, `<compte>` est le nom de votre compte alwaysdata.
 
@@ -280,12 +280,12 @@ gh secret set --env production DB_OWNER_USER                  # <compte>_owner
 gh secret set --env production DB_OWNER_PASSWORD              # mot de passe de _owner
 gh secret set --env production DB_APP_USER                    # <compte>_app (nom seul)
 gh secret set --env production DB_RO_USER                     # <compte>_ro (nom seul)
-gh secret set --env production APP_OWNER_USERNAME             # pseudo du compte applicatif unique
+gh secret set --env production APP_OWNER_USERNAME             # pseudo du premier compte (admin)
 gh secret set --env production APP_OWNER_PASSWORD             # son mot de passe
 gh secret set --env production BACKEND_HEALTH_URL             # https://<compte>.alwaysdata.net/health
 ```
 
-Mot de passe du compte applicatif unique :
+Mot de passe du premier compte :
 
 ```bash
 openssl rand -base64 24
@@ -320,7 +320,7 @@ Objectif : pas de push direct, PR obligatoire, CI verte obligatoire, pas de forc
 
 Checks exigés (noms des jobs de `.github/workflows/ci.yml`) :
 `changes`, `secrets-scan`, `deps-audit`, `backend-checks`, `backend-test`,
-`backend-build`, `frontend-checks`, `frontend-test`, `frontend-build`.
+`backend-build`, `frontend-checks`, `frontend-test`, `frontend-build`, `e2e`.
 
 Les jobs backend et frontend sont ignorés (skipped) quand leur dossier n'a pas
 changé, ce que GitHub accepte comme réussite.
@@ -331,7 +331,7 @@ changé, ce que GitHub accepte comme réussite.
 cible `main` :
 
 - Require a pull request before merging
-- Require status checks to pass : ajouter les neuf checks ci-dessus
+- Require status checks to pass : ajouter les dix checks ci-dessus
 - Block force pushes
 - Restrict deletions
 
@@ -347,7 +347,7 @@ gh api -X PUT repos/<proprietaire>/Le-Fil-des-Chapitres/branches/main/protection
     "strict": true,
     "contexts": ["changes", "secrets-scan", "deps-audit", "backend-checks",
                  "backend-test", "backend-build", "frontend-checks",
-                 "frontend-test", "frontend-build"]
+                 "frontend-test", "frontend-build", "e2e"]
   },
   "enforce_admins": false,
   "required_pull_request_reviews": { "required_approving_review_count": 0 },
@@ -374,7 +374,7 @@ gh run watch
 ```
 
 Le workflow : build sur le runner, envoi par rsync dans `<APP_DIR>/releases/<release>`,
-migrations en `_owner`, rejeu de `grants.sql`, bootstrap (utilisateur unique et
+migrations en `_owner`, rejeu de `grants.sql`, bootstrap (premier compte et
 genres), bascule atomique du lien `current`, redémarrage du site par l'API,
 vérification de `/health` (10 essais espacés de 6 s). Il garde la release en service
 et la précédente.
@@ -465,8 +465,8 @@ Chaque commande affiche le lien complet. Le transmettre soi-même, par un canal 
 variables disparaissent avec elle.
 
 Remarques :
-- le compte du propriétaire n'a pas d'e-mail : il se connecte par son pseudo (l'ajout d'un
-  e-mail viendra avec la page profil, étape 26) ;
+- le compte du propriétaire n'a pas d'e-mail : il se connecte par son pseudo (aucune page ne
+  permet encore d'ajouter un e-mail) ;
 - une réinitialisation ferme toutes les sessions ouvertes du compte ;
 - après trop d'essais, la connexion est bloquée 15 minutes pour l'adresse concernée.
   Redémarrer le site alwaysdata remet les compteurs à zéro.
@@ -557,13 +557,13 @@ Lancer le déploiement (**Deploy**). Chaque push sur `main` redéploie ensuite.
 
 Parcours fonctionnel complet, dans le navigateur, une fois connecté (section 8.3) :
 
-1. Catalogue : ajouter un webtoon avec un nombre total de chapitres (par exemple 2) et le
+1. Catalogue : ajouter un webtoon à la main (« Remplir la fiche à la main ») avec un nombre total de chapitres (par exemple 2) et le
    statut de publication `Terminée` (seule une série terminée passe en `completed`).
 2. Ajouter ce webtoon à la liste de lecture.
 3. Cliquer sur `+1 chapitre` : la progression passe à 1 sur 2.
 4. Cliquer une seconde fois : le statut passe automatiquement à `completed`.
 5. Ouvrir la page statistiques : le webtoon est compté comme terminé.
-6. Supprimer le webtoon de test depuis le catalogue.
+6. Supprimer le webtoon de test depuis sa fiche, puis définitivement depuis la corbeille.
 
 Le premier appel après 30 minutes d'inactivité est lent (démarrage à froid du site
 alwaysdata) : c'est normal.
@@ -581,7 +581,7 @@ obligatoire pour un service worker) et un compte.
    - **Manifest** : nom "Le Fil des Chapitres", trois icônes affichées, aucune erreur
      ni avertissement en haut du panneau ;
    - **Service workers** : `/sw.js` au statut "activated and is running" ;
-   - **Cache storage** : `lfdc-shell-v2` et `lfdc-assets-v2`, sans aucune URL `/api/`.
+   - **Cache storage** : `lfdc-shell-v4` et `lfdc-assets-v4`, sans aucune URL `/api/`.
 2. **Installation.** Sur le téléphone, ouvrir l'URL dans Chrome, se
    connecter. Menu (trois points) > **Ajouter à l'écran d'accueil** > **Installer**
    (et non "Créer un raccourci", qui ouvrirait un simple onglet). Si seul "Créer un
@@ -616,8 +616,7 @@ de fichiers sous une page ouverte.
 |---|---|---|
 | Seul "Créer un raccourci" est proposé | Manifeste non chargé ou service worker absent | Contrôle de l'étape 1 sur ordinateur ; vérifier la CSP (`manifest-src 'self'`, `worker-src 'self'`) dans les en-têtes |
 | Manifeste en 401 | Fichier devenu protégé (Deployment Protection Vercel activée, par exemple) sans `crossorigin="use-credentials"` | Vérifier la balise `<link rel="manifest">` dans le HTML de la page |
-| Pas de fenêtre d'identifiants à l'ouverture (étape 8) | Ancien service worker (`v1`, qui interceptait toutes les navigations) encore actif | Fermer complètement l'app et la rouvrir ; sinon Chrome > Paramètres > Paramètres des sites > Toutes les données des sites > supprimer les données du site, puis réinstaller |
-| Page d'erreur de Chrome au lieu de "Pas de connexion" | Le téléphone se croit en ligne (`navigator.onLine` vrai) alors que le réseau est coupé | Comportement attendu (étape 8) |
+| Page d'erreur de Chrome au lieu de "Pas de connexion" | Le téléphone se croit en ligne (`navigator.onLine` vrai) alors que le réseau est coupé | Comportement attendu (voir l'étape 8) |
 | Ancienne version affichée | Mise à jour en attente | Fermer complètement l'app et la rouvrir |
 
 Désinstallation : appui long sur l'icône > **Désinstaller** (ou Infos sur l'appli).
@@ -641,7 +640,7 @@ Symptômes courants :
 | Workflow vert mais rien déployé | Secret ou variable manquant | Lire le résumé du run, compléter la section 6 |
 | `/health` en 503 | Variables `DB_*` erronées, tables non migrées ou `GRANT` de `_app` réinitialisés | Corriger `DB_*` dans Environment (le site redémarre), ou relancer `gh workflow run deploy-backend.yml --ref main` (rejoue migrations et grants) |
 | Écritures en erreur 500 après une action dans l'interface | Droits de `_app` réinitialisés | `gh workflow run deploy-backend.yml --ref main` |
-| Backend tué sans message | Dépassement des 256 Mo de RAM | Revoir `NODE_OPTIONS` (hypothèse H1) |
+| Backend tué sans message | Dépassement des 256 Mo de RAM | Revoir `NODE_OPTIONS` (section « Test de charge ») |
 | Vercel 500 sur toutes les pages | Variable `NUXT_*` manquante | Compléter les variables Production, redéployer |
 | Connexion SSH refusée plusieurs fois | IP bloquée par alwaysdata | Attendre, ne pas insister |
 
@@ -804,3 +803,22 @@ convient. Sans cette variable, le nombre de demandes s'affiche quand même dans 
 
 L'adresse d'un webhook vaut mot de passe : quiconque la possède peut écrire dans le salon. Si elle
 fuite, supprimer le webhook dans Discord, en créer un autre et remplacer le secret.
+
+---
+
+## Limites d'alwaysdata (offre Free)
+
+Pages officielles consultées les 10 et 11/11/2026, à revérifier avant tout changement d'offre.
+
+| Sujet | Limite | Conséquence ici | Source |
+|---|---|---|---|
+| Usage | Non lucratif, adresse `<compte>.alwaysdata.net` seule, pas de « service » | Le backend est un « site ». Un domaine propre demande une offre payante | [Tarifs](https://help.alwaysdata.com/en/docs/admin-billing/billing/public-cloud-prices/) |
+| Ressources | 1 Go de disque (fichiers, base et mails), 256 Mo de RAM pour tout le compte, 1/4 de CPU | Plafonds de Node ; anciennes releases supprimées | Même page |
+| Dépassement de mémoire | Un processus du compte est tué, pas forcément le plus gourmand | Migrations limitées à 96 Mo pendant un déploiement | [Ressources](https://help.alwaysdata.com/en/docs/technical-specifications/system-resources-alerts-and-limitations/) |
+| Veille | Arrêt après 30 minutes sans requête, une seule instance | Première visite lente, courte coupure à chaque redémarrage | [Limites](https://help.alwaysdata.com/en/docs/technical-specifications/limits/) |
+| PostgreSQL | Deux profils de droits seulement ; toute validation dans l'interface les réinitialise | `grants.sql` rejoué à chaque déploiement | [PostgreSQL](https://help.alwaysdata.com/en/docs/web-hosting/databases/postgresql/) |
+| Accès à la base | Accès depuis l'extérieur et TLS non documentés | Migrations lancées en SSH sur le serveur | Même page |
+| Jeton API | Mêmes droits que son profil, 2FA exigée | Profil dédié avec la seule permission « Sites » | [Jetons](https://help.alwaysdata.com/en/docs/admin-billing/profile/tokens/) |
+| SSH | IP bloquée après une dizaine d'échecs | Hôte vérifié, aucun nouvel essai automatique | [SSH](https://help.alwaysdata.com/en/docs/web-hosting/remote-access/ssh/troubleshooting/) |
+| Sauvegardes | Chaque jour, gardées 3 jours, dans un autre centre de données | Copie personnelle à prévoir (section 11.4) | [Sauvegardes](https://help.alwaysdata.com/en/docs/web-hosting/backups/) |
+| Lieu | Serveurs en région parisienne, données chiffrées au repos | Hébergement et droit français | [Architecture](https://help.alwaysdata.com/en/docs/technical-specifications/architecture/) |

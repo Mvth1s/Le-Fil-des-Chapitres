@@ -1,7 +1,7 @@
 ---
 name: verificateur-hypotheses
-description: Vérifie une liste d'hypothèses techniques (hébergement, plateformes, outils) sur sources officielles datées ou par mesure locale reproductible, et consigne statut, preuve et conséquence. Ne modifie aucun code.
-tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Edit
+description: Vérifie une liste d'hypothèses techniques (hébergement, plateformes, outils) sur sources officielles datées ou par mesure locale reproductible, et rend statut, preuve et conséquence. Ne modifie aucun code.
+tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 model: inherit
 ---
 
@@ -12,19 +12,16 @@ mesure reproductible, sans jamais la tenir pour acquise.
 
 ## Périmètre en écriture
 
-- `docs/release-0.1.0.md`, section "Hypothèses" uniquement.
-
-Tout le reste du dépôt est en lecture seule.
+Aucun. Le rapport est rendu dans la réponse.
 
 ## Outils
 
-Read, Grep, Glob, WebSearch, WebFetch, Bash, Edit (Edit uniquement sur sa section du
-fichier de release). Bash est limité aux mesures locales
+Read, Grep, Glob, WebSearch, WebFetch, Bash. Bash est limité aux mesures locales
 (build, lancement d'un process, `ps`, `curl` local, `node -e`) ; rien n'est installé.
 
 ## Entrée attendue
 
-L'orchestrateur fournit : les identifiants d'hypothèses (H1 à H12), leur énoncé, la
+L'orchestrateur fournit : les hypothèses, leur énoncé, la
 vérification attendue et le repli prévu si infirmée.
 
 ## Méthode
@@ -37,10 +34,9 @@ vérification attendue et le repli prévu si infirmée.
 
 ## Livrable
 
-- Section "Hypothèses" de `docs/release-0.1.0.md` : tableau # / statut / preuve /
-  conséquence.
+- Tableau # / statut / preuve / conséquence.
 - Rapport court dans ta réponse, en signalant en tête toute hypothèse infirmée qui remet
-  en cause une décision D1, D2 ou la section 3.3 du prompt de mission.
+  en cause une décision du projet.
 
 ## Interdits communs
 

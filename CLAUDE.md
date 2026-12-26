@@ -36,18 +36,9 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 
 ## 3. Structure du dépôt
 
-```
-/
-├── frontend/          Nuxt 4
-├── backend/           AdonisJS 7
-├── docker-compose.yml
-├── CLAUDE.md
-├── CAHIER_DES_CHARGES.md
-├── roadmap.md
-├── README.md
-└── .claude/
-    └── agents/        Sous-agents spécialisés
-```
+![Structure du projet](docs/schemas/structure-projet.excalidraw.svg)
+
+`frontend/` (Nuxt 4), `backend/` (AdonisJS 7), `docker/`, `docs/`, `.github/` (CI, livraison, relevé), `logo/` (sources du logo et des icônes), `.claude/agents/`.
 
 ---
 
@@ -100,13 +91,13 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
 
 ## 5. Schéma de base de données
 
-Treize tables, clés primaires en UUID (PK composite pour les jonctions, identifiant aléatoire
+Quatorze tables, clés primaires en UUID (PK composite pour les jonctions, identifiant aléatoire
 texte pour `sessions`), colonnes en `snake_case`.
 
 | Table | Rôle | Points clés |
 |---|---|---|
 | `users` | Comptes | `username` et `email` (nullable, NULL pour le compte d'avant l'étape 24) uniques sans casse (index `lower(...)`). Mot de passe haché scrypt (`config/hash.ts`). `role` (`user` ou `admin`, NOT NULL, défaut `user`, CHECK `users_role_check`, étape 25). `pending_since` (nullable) : demande d'inscription en attente ; `signup_note` (200 car., nullable). |
-| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. Informations (nullables) : `description_fr` et `description_en`, `mangaupdates_id` et `mangadex_id` (sources du relevé), `artist`, `origin_country` (liste fermée), `release_start` et `release_end` (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`), `latest_chapter_fr` et `latest_chapter_en` (la progression, elle, reste unique), `synced_at` (interne, `webtoons:sync`). `description` : ancienne colonne, inutilisée depuis la 0.9.0, à supprimer. |
+| `webtoons` | Catalogue global | `title` NOT NULL, unique parmi les webtoons actifs (index unique partiel `WHERE deleted_at IS NULL`), `author` NOT NULL, `chapters_total` nullable. `normalized_title` indexé (rempli par le modèle). Rythme de parution : `publication_status` (`ongoing`, `hiatus`, `finished`, `cancelled`, NOT NULL, défaut `ongoing`), `release_day` (0 = lundi à 6 = dimanche, nullable), `release_frequency` (`weekly`, `biweekly`, `monthly`, `irregular`, nullable). Corbeille : `deleted_at` (nullable, indexé), purge définitive après 30 jours. `created_by` (étape 25) : FK `users` nullable, `ON DELETE SET NULL`, indexée, NULL pour les fiches d'avant l'étape 25, jamais sérialisée. Informations (nullables) : `description_fr` et `description_en`, `description_fr_by_site` (résumé rédigé pour le site, remplacé dès que MangaDex en a un), `mangaupdates_id` et `mangadex_id` (sources du relevé), `artist`, `origin_country` (liste fermée), `release_start` et `release_end` (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`), `latest_chapter_fr` et `latest_chapter_en` (la progression, elle, reste unique), `synced_at` (interne, `webtoons:sync`). `description` : ancienne colonne, inutilisée depuis la 0.9.0, à supprimer. |
 | `webtoon_links` | Liens officiels du catalogue | `url`, `language` (`fr`, `en`, `ko`, `ja`, `zh`, `other`), `position` (0 = principal). FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `url`). Jamais renvoyés sans session. |
 | `webtoon_titles` | Titres alternatifs | `title`, `language` (`fr`, `en`, `ko`, `ja`, `other`), `normalized_title`. FK vers `webtoons` en cascade. UNIQUE (`webtoon_id`, `normalized_title`). Donnée du catalogue. |
 | `genres` | Référentiel | Référentiel inséré par seeder. `kind` : `genre`, `public` ou `theme`. `name` et `slug` UNIQUE. |
@@ -187,10 +178,9 @@ POST   /api/signup-requests/:id/approve
 DELETE /api/signup-requests/:id
 
 GET    /api/catalogue              (public : page, filtres et tri ; entrées du compte connecté)
-GET    /api/webtoons               (liste complète, à retirer après la prochaine mise en production)
 GET    /api/webtoons/check-duplicate
-GET    /api/webtoons/:id           (public, sans link)
-GET    /api/webtoons/:id/similar   (public, sans link)
+GET    /api/webtoons/:id           (public, sans `links`)
+GET    /api/webtoons/:id/similar   (public, sans `links`)
 POST   /api/webtoons
 PUT    /api/webtoons/:id
 DELETE /api/webtoons/:id
@@ -350,7 +340,7 @@ npm run build
 
 ## 11. Hébergement
 
-Offres gratuites, usage personnel. Cible de l'étape 11 de la roadmap ; guide pas à pas :
+Offres gratuites, usage personnel. Guide pas à pas :
 `docs/DEPLOIEMENT.md`.
 
 | Service | Plateforme | Points d'attention |
@@ -447,12 +437,12 @@ Chaque agent a un rôle unique, un périmètre en écriture et des interdits com
 | `deploiement` | Exécution locale et livraison | compose, `docker/`, Dockerfiles, `.github/`, `.env.example` |
 | `testeur-backend` | Tests fonctionnels Japa | `backend/tests` |
 | `testeur-frontend` | Tests Vitest | `frontend/tests` |
-| `docs-keeper` | Documentation | `*.md` racine (sauf CLAUDE.md), `docs/` (sauf sécurité, audits, release) |
+| `docs-keeper` | Documentation | `*.md` racine (sauf CLAUDE.md), `docs/` (sauf sécurité et audits) |
 | `gardien-securite-doc` | Documentation de sécurité | `docs/SECURITE.md` |
 | `code-reviewer` | Relecture avant PR | rien (lecture seule) |
 | `auditeur-securite` | Audit du socle de sécurité | `docs/audits/securite-*.md` |
-| `auditeur-fonctionnel` | Comparaison appli / user stories | `docs/release-*.md` (section écarts) |
-| `verificateur-hypotheses` | Vérification sur sources officielles | `docs/release-*.md` (section hypothèses) |
+| `auditeur-fonctionnel` | Comparaison appli / user stories | rien (rapport dans la réponse) |
+| `verificateur-hypotheses` | Vérification sur sources officielles | rien (rapport dans la réponse) |
 
 ---
 
@@ -461,7 +451,9 @@ Chaque agent a un rôle unique, un périmètre en écriture et des interdits com
 - `CAHIER_DES_CHARGES.md` : périmètre, user stories, schéma détaillé, charte graphique complète
 - `roadmap.md` : étapes de développement, conventions Git détaillées, critères de fin d'étape
 - `README.md` : installation et lancement
-- `docs/DEPLOIEMENT.md`, `docs/SECURITE.md` : mise en production et socle de sécurité
+- `docs/DEPLOIEMENT.md`, `docs/SECURITE.md`, `docs/INCIDENT.md` : mise en production, socle de sécurité, piratage d'un hébergeur
+- `docs/PAGES_LEGALES.md`, `docs/FORMAT_EXPORT.md` : obligations légales, fichiers d'export
+- `docs/schemas/` : schémas Excalidraw, tout nouveau schéma y va
 
 En cas de contradiction entre ce fichier et le cahier des charges, le cahier des charges
 fait foi. Signaler la contradiction plutôt que de trancher seul.

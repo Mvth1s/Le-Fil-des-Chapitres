@@ -36,9 +36,10 @@ d'attention.
 
 ## Points de contrôle
 
-- Architecture : aucune progression sur `webtoons`, pas d'auth utilisateur en phase 1.
+- Architecture : aucune progression sur `webtoons`, données filtrées par `getCurrentUser(ctx)`,
+  écritures réservées derrière le middleware `admin`, liens jamais renvoyés sans session.
 - Backend : validator sur chaque entrée, `preload`, codes HTTP, cascade, `completed`
-  automatique, `chapters_read` borné, compte `_app` suffisant.
+  automatique et `chapters_read` borné pour une série `finished`, compte `_app` suffisant.
 - Frontend : variables CSS uniquement, états chargement/erreur/vide, debounce 300 ms,
   accessibilité.
 - Hygiène : aucun secret, `.env` non suivi, aucune dépendance non justifiée, pas de

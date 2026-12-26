@@ -6,6 +6,14 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Modifié
+
+- Documentation remise à jour sur le code de la 0.14.0. Structure du projet dessinée dans un schéma Excalidraw, schémas de la base et du relevé complétés, roadmap réduite à ce qui reste et aux décisions.
+
+### Retiré
+
+- Anciens fichiers : `Maquette/`, suivis des versions 0.1.0 et 0.1.1, audits de sécurité intermédiaires de novembre, README par défaut de Nuxt, logos en double. Ils restent dans l'historique Git.
+
 ## [0.14.0] - 2026-12-25
 
 ### Ajouté

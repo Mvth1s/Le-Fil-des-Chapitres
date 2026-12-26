@@ -12,7 +12,7 @@ Rédiger et resynchroniser la documentation du projet avec le code réel.
 ## Périmètre en écriture
 
 - `*.md` à la racine, sauf `CLAUDE.md`
-- `docs/**`, sauf `docs/SECURITE.md`, `docs/audits/**` et `docs/release-*.md`
+- `docs/**`, sauf `docs/SECURITE.md` et `docs/audits/**`
 
 Tout le reste du dépôt est en lecture seule pour cet agent.
 

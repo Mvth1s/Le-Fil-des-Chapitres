@@ -26,7 +26,7 @@
   font-display: swap;
 }
 
-/* Tokens repris du UI kit (Maquette/ui-kit/tokens-and-styles.css).
+/* Tokens issus du UI kit de la 0.1.1 (dans l'historique Git).
    Theme clair : valeurs par defaut (sans attribut ou data-theme="light"). */
 :root {
   /* Formulaires natifs, barres de defilement : rendu clair. */
