@@ -29,23 +29,27 @@
 
 **Catalogue**
 - 📚 Fiches partagées : auteur, artiste, pays, dates, genres, thèmes, public, titres alternatifs, rythme de parution
-- 🔗 Plusieurs liens de lecture par titre, chacun avec sa langue, visibles des seuls comptes connectés
-- 🔎 Recherche par titre, auteur ou artiste, filtres par genre, thème, public et pays, alerte de doublon à l'ajout
+- 🔗 Liens officiels par langue, et un lien de lecture personnel visible de son seul auteur. Un visiteur sans compte n'en voit aucun
+- 🔎 Recherche par titre, auteur ou artiste, filtres par genre, thème, public et pays
+- ➕ Ajout en deux étapes : chercher le titre sur MangaUpdates et MangaDex, puis vérifier la fiche. Alerte en cas de doublon
 - 🔄 Dernier chapitre connu en français et en anglais, relevé chaque nuit sur MangaUpdates, MangaDex et WEBTOON
 - 🧭 Webtoons similaires, d'après les genres en commun
 - 🗑️ Corbeille de 30 jours
 
 **Ma lecture**
 - 📋 Statut, progression, note, commentaire et tags personnels, modifiables sur la fiche ou depuis la liste
+- ✨ « Nouveaux chapitres » sur l'accueil : les séries en cours qui ont des chapitres à lire
 - 📖 Bouton « Lire » sur les cartes, le lien français d'abord
 - 🔔 Message Discord quand une série en cours de lecture de l'administrateur a de nouveaux chapitres
-- ➕ Bouton `+1 chapitre` en un clic, et chapitres restants par langue
+- ⏭️ Bouton `+1 chapitre` en un clic, et chapitres restants par langue
 - 📊 Statistiques, calendrier d'activité et historique de lecture
 - 💾 Export JSON et CSV, import JSON
 
 **Application**
-- 👥 Inscription validée par l'administrateur, données isolées par compte, rôle administrateur
+- 👥 Inscription validée par l'administrateur, données isolées par compte, suppression du compte à tout moment
 - 🌍 En français et en anglais
+- ♿ Contrastes et tailles contrôlés dans les deux thèmes (WCAG AA)
+- ⚖️ Mentions légales, confidentialité et conditions d'utilisation
 - 🌗 Thème clair ou sombre, application installable (PWA)
 - 🐳 Lancement complet avec Docker Compose
 
@@ -168,9 +172,28 @@ npm run dev
 | Commande (depuis `frontend/`) | Ce qu'elle teste |
 |---|---|
 | `npm test` | Tests unitaires Vitest (composants, utilitaires) |
-| `npm run test:e2e` | Tests de bout en bout Playwright, contre la stack qui tourne déjà |
+| `npm run test:e2e` | Tests de bout en bout Playwright et accessibilité (axe), contre la stack qui tourne déjà |
 
 Côté backend : `node ace test` (Japa, contre un vrai PostgreSQL).
+
+Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
+Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
+`npx playwright install chromium firefox webkit`. Variables facultatives :
+
+| Variable | Rôle | Par défaut |
+|---|---|---|
+| `E2E_BASE_URL` | URL du frontend | `http://localhost:3000` |
+| `E2E_INVITE_COMMAND` | Commande qui crée l'invitation du compte E2E (projet `setup`) | `node ace user:invite --json` dans `../backend`, avec les variables du backend dans l'environnement ; avec Docker : `docker compose exec -T backend node ace user:invite --json` |
+| `E2E_ACE_COMMAND` | Début de commande pour les autres appels `node ace` des E2E (rôle admin du compte principal) | `node ace` dans `../backend` ; avec Docker : `docker compose exec -T backend node ace` |
+
+Authentification : le projet Playwright `setup` (`e2e/auth.setup.ts`) crée à chaque exécution
+un compte neuf par invitation et la page `/inscription`, puis enregistre sa session
+(`e2e/.auth/user.json`, ignoré par git) réutilisée par tous les tests. Ce compte est promu
+admin par `node ace user:role` ; le test d'isolation crée en plus un second compte,
+non admin.
+
+Ne jamais pointer `E2E_BASE_URL` vers la production. En CI, le job `e2e` monte la stack
+complète en conditions de production (build Nuxt, `X-Api-Key`) : Chromium vers `dev`, trois navigateurs vers `main`.
 
 ### Compléter le catalogue
 
@@ -183,60 +206,11 @@ node ace webtoons:sync
 La commande suit les fiches qui ont une fiche MangaUpdates ou MangaDex renseignée (« Sources suivies »
 dans le formulaire), et celles qui ont un lien de lecture `webtoons.com`. En production, le workflow `update-catalogue.yml` la lance chaque nuit.
 
-Les tests E2E créent puis suppriment leurs propres webtoons (titres `E2E <horodatage>`).
-Ils ne démarrent rien : lancer d'abord `docker compose up`, puis, une seule fois,
-`npx playwright install chromium firefox webkit`. Variables facultatives :
-
-| Variable | Rôle | Par défaut |
-|---|---|---|
-| `E2E_BASE_URL` | URL du frontend | `http://localhost:3000` |
-| `E2E_INVITE_COMMAND` | Commande qui crée l'invitation du compte E2E (projet `setup`) | `node ace user:invite --json` dans `../backend`, avec les variables du backend dans l'environnement ; avec Docker : `docker compose exec -T backend node ace user:invite --json` |
-| `E2E_ACE_COMMAND` | Début de commande pour les autres appels `node ace` des E2E (rôle admin du compte principal, étape 25) | `node ace` dans `../backend` ; avec Docker : `docker compose exec -T backend node ace` |
-
-Authentification : le projet Playwright `setup` (`e2e/auth.setup.ts`) crée à chaque exécution
-un compte neuf par invitation et la page `/inscription`, puis enregistre sa session
-(`e2e/.auth/user.json`, ignoré par git) réutilisée par tous les tests. Ce compte est promu
-admin par `node ace user:role` (étape 25) ; le test d'isolation crée en plus un second compte,
-non admin.
-
-Ne jamais pointer `E2E_BASE_URL` vers la production. En CI, le job `e2e` monte la stack
-complète en conditions de production (build Nuxt, `X-Api-Key`).
-
 ---
 
 ## 📁 Structure du projet
 
-```
-le-fil-des-chapitres/
-├── frontend/               # Application Nuxt 4
-│   └── app/
-│       ├── components/     # Composants Vue réutilisables
-│       ├── pages/          # Pages et routes
-│       ├── composables/    # Logique réutilisable (Vue)
-│       └── assets/         # Styles, polices, images
-│
-├── backend/                # API AdonisJS
-│   ├── app/
-│   │   ├── controllers/    # Contrôleurs des routes API
-│   │   ├── models/         # Modèles Lucid (BDD)
-│   │   └── validators/     # Validation des données
-│   ├── database/
-│   │   ├── migrations/     # Migrations SQL
-│   │   └── seeders/        # Données initiales (genres)
-│   └── start/
-│       └── routes.ts       # Déclaration des routes API
-│
-├── docker/
-│   └── postgres/init/      # Création des rôles PostgreSQL au premier démarrage
-│
-├── docs/                   # Documentation (déploiement, sécurité, audits)
-├── .claude/
-│   └── agents/             # Sous-agents Claude Code
-│
-├── docker-compose.yml      # Orchestration des services
-├── .env.example            # Modèle de configuration
-└── README.md
-```
+![Structure du projet : frontend Nuxt, backend AdonisJS, puis workflows, Docker et documentation à la racine](docs/schemas/structure-projet.excalidraw.svg)
 
 ---
 
@@ -245,10 +219,11 @@ le-fil-des-chapitres/
 - [Cahier des charges](CAHIER_DES_CHARGES.md) : spécifications complètes, schéma de base et endpoints de l'API
 - [Roadmap](roadmap.md) : détail des étapes, idées et décisions
 - [Changelog](CHANGELOG.md) : contenu de chaque version
-- [Schémas](docs/schemas/README.md) : architecture, base, déploiement, relevé, sécurité, branches
+- [Schémas](docs/schemas/README.md) : architecture, structure, base, déploiement, relevé, sécurité, branches
 - [Déploiement](docs/DEPLOIEMENT.md) : hébergement alwaysdata et Vercel, pas à pas
 - [Sécurité](docs/SECURITE.md) : socle de sécurité et rotation des secrets
 - [Incident](docs/INCIDENT.md) : que faire si un hébergeur est piraté
+- [Pages légales](docs/PAGES_LEGALES.md) : ce que la loi demande, sources et mises à jour
 - [Format d'export](docs/FORMAT_EXPORT.md) : fichiers JSON et CSV, règles d'import
 
 ---
@@ -257,9 +232,9 @@ le-fil-des-chapitres/
 
 | Phase | Contenu | État |
 |---|---|---|
-| 1. MVP (`0.1.x`) | Catalogue, liste de lecture, statistiques, mise en ligne | Livrée, recette en ligne à finir |
+| 1. MVP (`0.1.x`) | Catalogue, liste de lecture, statistiques, mise en ligne | Livrée |
 | 2. Amélioration (`0.2.0`) | Historique, titres alternatifs, tags, corbeille, import et export, couvertures, thème sombre, PWA | Livrée |
-| 3. Multi-utilisateurs (`1.0.0`) | Comptes et isolation livrés ; restent la page de profil, la suppression de compte et le renforcement des sessions | En cours |
+| 3. Multi-utilisateurs (`1.0.0`) | Comptes, isolation, page de compte, sessions renforcées, pages légales | Fonctions livrées, version 1.0.0 à publier |
 
 Détail et idées à venir : [roadmap.md](roadmap.md).
 

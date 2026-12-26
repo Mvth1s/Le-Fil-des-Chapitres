@@ -1,4 +1,4 @@
-# 📖 Cahier des Charges — Le Fil des Chapitres
+# 📖 Cahier des Charges - Le Fil des Chapitres
 
 > Application web de suivi et gestion de lecture de webtoons.
 
@@ -49,7 +49,7 @@ Un **webtoon** est une bande dessinée numérique, généralement d'origine cor�
 
 Les outils de suivi de lecture existants (MyAnimeList, AniList, Kitsu, etc.) sont principalement orientés **anime et manga**. Ils supportent mal ou partiellement les webtoons : titres manquants, métadonnées incomplètes, impossibilité d'ajouter des œuvres non référencées.
 
-L'objectif est de créer un outil **sur-mesure**, auto-hébergeable, centré uniquement sur les webtoons, avec la liberté d'ajouter n'importe quel titre — même ceux non référencés sur des plateformes officielles.
+L'objectif est de créer un outil **sur-mesure**, auto-hébergeable, centré uniquement sur les webtoons, avec la liberté d'ajouter n'importe quel titre, même ceux qui ne sont référencés nulle part.
 
 ---
 
@@ -78,20 +78,15 @@ L'objectif est de créer un outil **sur-mesure**, auto-hébergeable, centré uni
 
 ## 4. Public cible
 
-### Utilisateur principal (Phase 1 — Mono-utilisateur)
+### Lecteurs de webtoons, en cercle restreint
 
-L'application est développée **pour un usage personnel**. L'utilisateur est le développeur lui-même. Il n'y a pas de système d'inscription ou de gestion de compte complexe dans cette première phase.
+Le site est d'abord l'outil quotidien de son développeur, ouvert depuis la Phase 3 à d'autres lecteurs.
 
-**Profil :**
-- Lecteur régulier de webtoons
-- À l'aise avec l'informatique
-- Dispose d'un serveur ou d'une machine pour auto-héberger l'application
+- **Visiteur** : lit le catalogue et les fiches, sans compte et sans lien de lecture.
+- **Membre** (`user`) : a sa liste, visible de lui seul, et peut ajouter des fiches au catalogue partagé.
+- **Administrateur** (`admin`) : accepte les inscriptions, modifie et supprime les fiches, gère la corbeille.
 
-### Utilisateurs futurs (Phase 2 — Multi-utilisateurs)
-
-L'architecture est pensée dès le départ pour supporter plusieurs utilisateurs avec leurs propres listes de lecture indépendantes, sans que cela nécessite une refonte complète.
-
-Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et validée par l'administrateur (ou sur invitation), connexion par session (cookie), réinitialisation du mot de passe par un lien que donne l'administrateur. Depuis l'étape 25, chaque compte ne voit que ses propres données (liste, historique, tags, statistiques, export) et le catalogue partagé a deux rôles : `user` (lit et ajoute) et `admin` (modifie, supprime, gère la corbeille), voir la section 6.8. L'instance reste destinée à un cercle restreint (offre alwaysdata Free, usage personnel et non lucratif).
+Droits détaillés en section 6.8. L'instance reste destinée à un cercle restreint : l'offre alwaysdata Free est réservée à un usage personnel et non lucratif.
 
 ---
 
@@ -113,7 +108,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 |---|---|
 | Authentification multi-utilisateurs | Hors MVP. Ajoutée en Phase 3 (section 6.7) |
 | Notifications de nouveaux chapitres | Hors MVP. Ajouté en 0.12.0, sans scraping : message Discord après le relevé de nuit |
-| Import automatique depuis Webtoon/Tapas | Dépend d'API tierces instables |
+| Import automatique depuis Webtoon/Tapas | Hors MVP. Depuis la 0.9.0, un titre se cherche à la demande sur MangaUpdates et MangaDex ; pas d'import en masse |
 | Application mobile native | Hors périmètre |
 
 ---
@@ -126,30 +121,34 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ### 6.1 Catalogue global de webtoons
 
-#### US-01 — Ajouter un webtoon au catalogue
+#### US-01 - Ajouter un webtoon au catalogue
 
 > En tant qu'utilisateur, je veux ajouter un nouveau webtoon au catalogue afin de pouvoir ensuite le suivre dans ma liste de lecture.
 
-**Champs requis :**
-- Titre (obligatoire)
-- Auteur (obligatoire)
-- Genres (optionnel, sélection multiple parmi une liste prédéfinie + possibilité d'en créer)
-- Nombre total de chapitres (optionnel, modifiable ultérieurement)
+**Parcours en deux étapes :**
+1. Chercher le titre sur MangaUpdates et MangaDex. Un titre déjà au catalogue est signalé.
+2. Vérifier la fiche trouvée, puis l'ajouter, avec en option son statut de lecture et son lien personnel.
+
+La recherche du catalogue mène aussi à cet ajout : sous les résultats, un membre peut chercher le même titre au-delà du catalogue. Si le titre est introuvable, la fiche se remplit à la main.
+
+**Champs de la fiche :**
+- Titre et auteur (obligatoires)
+- Genres (optionnel, sélection multiple dans une liste fermée)
+- Nombre total de chapitres (optionnel, modifiable ensuite)
 - Liens officiels (optionnel, 10 au plus, sites de `backend/app/services/official_sites.ts`, chacun avec sa langue)
 - Image de couverture (optionnel) : URL `https` externe, ou fichier envoyé depuis l'appareil (JPEG, PNG, WebP, GIF ou AVIF, 4 Mo au plus), converti en WebP
-- Résumé en français et en anglais (optionnel)
+- Résumé en français et en anglais (optionnel). Un résumé français rédigé pour le site porte une mention, et laisse la place à celui de MangaDex dès qu'il existe
 - Artiste, pays d'origine, dates de publication, dernier chapitre en français et en anglais (optionnel)
-- Recherche du titre sur MangaUpdates pour préremplir le formulaire
 - Statut de publication (par défaut `En cours de parution`), jour et fréquence de parution (optionnels)
 
 **Règles métier :**
 - Le titre doit être unique dans le catalogue
-- Au moins un champ (titre) doit être renseigné pour créer l'entrée
+- Le lien personnel n'entre jamais dans la fiche partagée : il va dans la liste du membre (US-05)
 - Couverture envoyée (étape 21) : le type est contrôlé sur le contenu du fichier, pas sur son extension (un fichier texte renommé en `.jpg` est refusé). L'image est convertie en WebP, 600 px de large au plus (1 200 px de haut), sans agrandissement ni métadonnées, pour environ 100 Ko. À la création, le fichier part après l'enregistrement du webtoon ; si son envoi échoue, le webtoon est gardé et la couverture se renvoie depuis la page de modification. Une nouvelle couverture remplace et supprime l'ancienne.
 
 ---
 
-#### US-02 — Modifier un webtoon du catalogue
+#### US-02 - Modifier un webtoon du catalogue
 
 > En tant qu'administrateur, je veux modifier les informations d'un webtoon existant afin de les maintenir à jour (ex : nouveau nombre de chapitres total).
 
@@ -159,7 +158,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ---
 
-#### US-03 — Supprimer un webtoon du catalogue
+#### US-03 - Supprimer un webtoon du catalogue
 
 > En tant qu'administrateur, je veux supprimer un webtoon du catalogue afin de le retirer, tout en pouvant annuler une erreur pendant 30 jours.
 
@@ -174,7 +173,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ---
 
-#### US-04 — Consulter le catalogue
+#### US-04 - Consulter le catalogue
 
 > En tant qu'utilisateur, je veux consulter la liste de tous les webtoons du catalogue afin d'avoir une vue d'ensemble des titres disponibles.
 
@@ -189,7 +188,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ### 6.2 Liste de lecture personnelle
 
-#### US-05 — Ajouter un webtoon à ma liste de lecture
+#### US-05 - Ajouter un webtoon à ma liste de lecture
 
 > En tant qu'utilisateur, je veux ajouter un webtoon du catalogue à ma liste de lecture afin de suivre ma progression.
 
@@ -198,12 +197,13 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Chapitres lus (obligatoire, par défaut 0)
 - Note personnelle sur 10 (optionnel)
 - Commentaire / avis personnel (optionnel)
+- Lien de lecture personnel (optionnel), visible de lui seul, l'administrateur n'y a pas accès
 - Date de début de lecture (optionnel, auto-remplie)
 - Date de fin de lecture (optionnel, auto-remplie si statut = Terminé)
 
 ---
 
-#### US-06 — Mettre à jour ma progression
+#### US-06 - Mettre à jour ma progression
 
 > En tant qu'utilisateur, je veux mettre à jour rapidement le nombre de chapitres lus afin de garder ma progression à jour sans effort.
 
@@ -215,7 +215,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ---
 
-#### US-07 — Modifier les informations de lecture
+#### US-07 - Modifier les informations de lecture
 
 > En tant qu'utilisateur, je veux modifier le statut, la note ou le commentaire d'un webtoon de ma liste afin de les maintenir à jour.
 
@@ -227,7 +227,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ---
 
-#### US-08 — Retirer un webtoon de ma liste de lecture
+#### US-08 - Retirer un webtoon de ma liste de lecture
 
 > En tant qu'utilisateur, je veux retirer un webtoon de ma liste de lecture sans le supprimer du catalogue afin de gérer ma liste sans perdre les informations du titre.
 
@@ -235,7 +235,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ### 6.3 Recherche et filtres
 
-#### US-09 — Rechercher un webtoon
+#### US-09 - Rechercher un webtoon
 
 > En tant qu'utilisateur, je veux rechercher un webtoon par son titre ou son auteur afin de le retrouver rapidement dans le catalogue ou dans ma liste.
 
@@ -246,7 +246,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ---
 
-#### US-10 — Filtrer et trier
+#### US-10 - Filtrer et trier
 
 > En tant qu'utilisateur, je veux filtrer ma liste de lecture par statut, genre ou note afin d'afficher uniquement les webtoons qui m'intéressent.
 
@@ -264,9 +264,9 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 
 ---
 
-### 6.4 Statistiques (Phase 1 — basique)
+### 6.4 Statistiques
 
-#### US-11 — Consulter ses statistiques de lecture
+#### US-11 - Consulter ses statistiques de lecture
 
 > En tant qu'utilisateur, je veux voir un résumé de mes statistiques afin de visualiser mon activité de lecture.
 
@@ -276,6 +276,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 - Total de chapitres lus
 - Genres les plus lus (top 3)
 - Webtoons les mieux notés (top 5)
+- Genres explorés, calendrier d'activité sur 12 mois, séries de jours, chapitres du mois (étape 15)
 
 ### 6.5 Mes données (Phase 2)
 
@@ -298,7 +299,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 > En tant qu'utilisateur, je veux choisir un thème sombre afin de lire confortablement le soir, sans perdre l'identité douce et chaleureuse de l'application.
 
 **Fonctionnalités :**
-- Choix « Clair », « Sombre » ou « Système » dans l'en-tête (groupe de boutons radio, utilisable au clavier) ; « Clair » par défaut
+- Choix « Clair », « Sombre » ou « Système » dans le menu du compte, ou dans un menu à part pour un visiteur ; « Clair » par défaut
 - « Système » suit la préférence du système d'exploitation en direct
 - Le choix est mémorisé dans le navigateur et réappliqué au rechargement, sans flash du thème clair ; les autres onglets ouverts suivent le changement
 - Toutes les pages restent lisibles dans les deux thèmes (contraste AA vérifié par calcul)
@@ -319,7 +320,7 @@ Depuis l'étape 24 (Phase 3), l'instance a des comptes : inscription ouverte et 
 > En tant que visiteur, je veux lire le site en français ou en anglais.
 
 **Fonctionnalités :**
-- Choix dans un menu de l'en-tête, mémorisé dans un cookie ; à la première visite, langue du navigateur (français, sinon anglais)
+- Choix dans un menu de l'en-tête (drapeau et nom de la langue), mémorisé dans un cookie ; à la première visite, langue du navigateur (français, sinon anglais)
 - Interface, genres, dates et messages d'erreur traduits
 
 ### 6.7 Comptes (Phase 3)
@@ -409,20 +410,20 @@ En local, tous les services tournent dans Docker.
 | **Backend** | AdonisJS | 7.x (Node.js 24) | Framework Node.js MVC, gestion des routes API |
 | **ORM** | Lucid (natif Adonis) | 22.x | Communication avec PostgreSQL en TypeScript |
 | **Base de données** | PostgreSQL | 17.x | Stockage relationnel des données |
-| **Conteneurisation** | Docker + Docker Compose | — | Déploiement et isolation des services |
+| **Conteneurisation** | Docker + Docker Compose | - | Déploiement et isolation des services |
 | **Langage** | TypeScript | 5.x | Typage statique côté frontend et backend |
 
 ### Justification des choix
 
-**Nuxt 4** — SSR natif, routing intégré, excellent support TypeScript, adapté à une application de taille moyenne avec des pages de listes et des formulaires.
+**Nuxt 4** : SSR natif, routing intégré, excellent support TypeScript, adapté à une application de taille moyenne avec des pages de listes et des formulaires.
 
-**AdonisJS** — Framework structuré (MVC) qui impose de bonnes pratiques sans être aussi complexe que NestJS. Inclut nativement : ORM (Lucid), validation, gestion des migrations, authentification. Idéal pour un développeur junior qui veut construire proprement.
+**AdonisJS** : Framework structuré (MVC) qui impose de bonnes pratiques sans être aussi complexe que NestJS. Inclut nativement : ORM (Lucid), validation, gestion des migrations, authentification. Idéal pour un développeur junior qui veut construire proprement.
 
-**Lucid ORM** — ORM natif d'AdonisJS. Intégré nativement, pas besoin d'un outil supplémentaire comme Prisma. Fait exactement ce dont le projet a besoin.
+**Lucid ORM** : ORM natif d'AdonisJS. Intégré nativement, pas besoin d'un outil supplémentaire comme Prisma. Fait exactement ce dont le projet a besoin.
 
-**PostgreSQL** — Base de données relationnelle robuste, référence de l'industrie, parfaitement adaptée aux données structurées du projet (webtoons, genres, listes).
+**PostgreSQL** : Base de données relationnelle robuste, référence de l'industrie, parfaitement adaptée aux données structurées du projet (webtoons, genres, listes).
 
-**Docker + Docker Compose** — Permet de lancer l'application complète (frontend, backend, base de données) avec une seule commande, sur n'importe quelle machine. Indispensable pour l'auto-hébergement.
+**Docker + Docker Compose** : Permet de lancer l'application complète (frontend, backend, base de données) avec une seule commande, sur n'importe quelle machine. Indispensable pour l'auto-hébergement.
 
 ### Hébergement de production
 
@@ -472,7 +473,7 @@ Le projet repose sur une séparation claire entre :
 
 | Table | Colonnes | Rôle |
 |---|---|---|
-| `sessions` | `id` (PK, identifiant porté par le cookie), `data` (TEXT, signé), `user_id` (UUID, FK `users` en cascade, indexé), `expires_at` (indexé) | Sessions du store base de données de `@adonisjs/session`. `user_id` rattache la session au compte (invalidation à l'étape 27) |
+| `sessions` | `id` (PK, identifiant porté par le cookie), `data` (TEXT, signé), `user_id` (UUID, FK `users` en cascade, indexé), `expires_at` (indexé) | Sessions du store base de données de `@adonisjs/session`. `user_id` rattache la session au compte (fermeture des sessions du compte) |
 | `invitations` | `id` (UUID), `token_hash` (SHA-256 hex, UNIQUE), `email` (NULL), `expires_at`, `used_at` (NULL), `created_at` | Invitations à l'inscription, 7 jours, usage unique ; jamais le jeton en clair |
 | `password_resets` | `id` (UUID), `token_hash` (SHA-256 hex, UNIQUE), `user_id` (FK `users` en cascade, indexé), `expires_at`, `used_at` (NULL), `created_at` | Liens de réinitialisation, 1 heure, usage unique ; jamais le jeton en clair |
 
@@ -511,7 +512,7 @@ Le projet repose sur une séparation claire entre :
 
 > Rythme de parution (étape 17) : données du titre, partagées, sur `webtoons` et non sur `user_webtoons`. La migration a mis `finished` aux webtoons existants dont `chapters_total` était renseigné (comportement inchangé pour eux) et `ongoing` aux autres ; les nouveaux webtoons sont `ongoing` par défaut. Seul `finished` déclenche le passage automatique en `completed`.
 
-> Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée en usage mono-utilisateur : deux requêtes simultanées pourraient passer la vérification ; seules `title` (unicité exacte parmi les webtoons actifs, index unique partiel depuis l'étape 19) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
+> Normalisation (`backend/app/services/title_normalizer.ts`) : NFD, retrait des accents latins (U+0300 à U+036F), NFC, minuscules, apostrophes retirées, autre ponctuation remplacée par un espace, espaces réduits. Faite dans le code plutôt qu'avec l'extension PostgreSQL `unaccent`. `normalized_title` n'a pas de contrainte UNIQUE en base : l'unicité normalisée des titres est vérifiée uniquement par les validators (`create_webtoon`, `update_webtoon`), pour deux raisons. Des titres déjà en production avant l'étape 16 peuvent coïncider une fois normalisés, et une contrainte ferait échouer la migration. Surtout, la règle porte sur deux tables (titre principal de `webtoons` et titres de `webtoon_titles`), ce qu'une contrainte UNIQUE ne sait pas exprimer. Conséquence acceptée pour un cercle restreint : deux requêtes simultanées pourraient passer la vérification ; seules `title` (unicité exacte parmi les webtoons actifs, index unique partiel depuis l'étape 19) et (`webtoon_id`, `normalized_title`) sont garanties par la base.
 
 ---
 
@@ -588,7 +589,7 @@ Le projet repose sur une séparation claire entre :
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout à la liste |
 | `updated_at` | TIMESTAMP | NOT NULL | Date de dernière mise à jour |
 
-> Contrainte UNIQUE sur (`user_id`, `webtoon_id`) — un utilisateur ne peut ajouter un webtoon qu'une seule fois à sa liste.
+> Contrainte UNIQUE sur (`user_id`, `webtoon_id`) : un utilisateur ne peut ajouter un webtoon qu'une seule fois à sa liste.
 
 ---
 
@@ -690,9 +691,9 @@ réservé aux icônes et pastilles décoratives.
 | `--color-focus` | `#8C6E35` | 4,5:1 sur `--color-bg` | Contour de focus (2 px) |
 | `--color-field-border` | `#8B8B7A` | 3,26:1 sur `--color-bg` | Bordure des champs |
 | `--color-on-primary` | `#25231B` | 5,24:1 sur `--color-primary` | Texte du bouton principal (toutes tailles) |
-| `--color-on-beige` | `#3D3B2F` | Texte AA sur `--color-beige` | Texte du bouton secondaire |
+| `--color-on-beige` | `#25231B` | 9,1:1 sur `--color-beige` | Texte du bouton secondaire |
 
-**Encres de genre** (texte des tags de genre, posé sur la teinte claire de sa famille, au moins 4,5:1)
+**Encres de genre** (texte des tags de genre, posé sur la teinte claire de sa famille, au moins 7:1)
 
 | Token | Hex clair |
 |---|---|
@@ -703,7 +704,7 @@ réservé aux icônes et pastilles décoratives.
 
 ### Thème sombre (étape 22)
 
-Choix « Clair / Sombre / Système » dans l'en-tête ; **Clair par défaut**. « Système » suit
+Choix « Clair / Sombre / Système » dans le menu du compte ; **Clair par défaut**. « Système » suit
 `prefers-color-scheme` en direct. Le choix est mémorisé dans le navigateur (`localStorage`, suivi entre onglets) et
 appliqué avant le premier rendu (attribut `data-theme` sur `<html>`, pas de flash). Le thème
 sombre redéfinit les mêmes tokens sous `:root[data-theme='dark']` : fonds bruns chauds (jamais
@@ -739,8 +740,7 @@ couleurs sont réservées au thème sombre. Aucune police ajoutée. Ratios véri
 
 Autres tokens par thème : voile des modales (`--color-overlay`), ombres (`--shadow-*`, plus
 denses en sombre), arrêts des couvertures générées (`--cover-*`, assombris d'environ 25 % en
-sombre, pile de livres crème) et plaque crème sous le logo illustré de l'accueil
-(`--color-logo-plate`, transparente en clair).
+sombre, pile de livres crème).
 
 ### Couleurs de statut
 
@@ -756,7 +756,7 @@ Pastille décorative, le libellé reste en `--color-text`.
 
 ### Couleurs de genre
 
-Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à plus de 4,5:1 dans les deux thèmes (teinte `--color-*-tint` et encre `--color-*-ink`). Les genres du référentiel y sont rattachés ; les thèmes, le public et tout genre inconnu prennent le ton neutre.
+Cinq tons (sauge, bleu, rose, beige, neutre), chacun un couple fond et texte à 7:1 au moins dans les deux thèmes (teinte `--color-*-tint` et encre `--color-*-ink`). Les genres du référentiel y sont rattachés ; les thèmes, le public et tout genre inconnu prennent le ton neutre.
 
 | Ton | Genres |
 |---|---|
@@ -772,16 +772,17 @@ Sans image, la couverture est un dégradé suivi d'une pile de livres. Neuf dég
 
 ### Typographie
 
-| Usage | Police | Style | Taille |
+| Usage | Police | Style | Taille par défaut |
 |---|---|---|---|
-| Logo / Nom de l'app | Dancing Script | Bold 700 | 28–52px |
-| Grands titres de page (H1) | Dancing Script | Bold 700 | 40–48px |
-| Titres de section (H2) | Playfair Display | Bold 700 | 24–28px |
-| Titres de carte (H3) | Playfair Display | SemiBold 600 | 18–20px |
-| Corps de texte, labels | Playfair Display | Regular 400 | 14–16px |
-| Badges, tags, statuts | Playfair Display | Italic 400 | 15px |
+| Nom de l'app à l'accueil | Dancing Script | Bold 700 | 52px |
+| Grands titres de page (H1) | Dancing Script | Bold 700 | 40 à 48px |
+| Titres de section (H2) | Playfair Display | Bold 700 | 24 à 28px |
+| Titres de carte (H3) | Playfair Display | SemiBold 600 | 20px |
+| Corps de texte | Playfair Display | Regular 400 | 17px |
+| Petit texte, labels | Playfair Display | Regular 400 | 16px |
+| Badges, tags, statuts | Playfair Display | Italic 400 | 15px, le minimum du site |
 
-Échelle des tokens (valeurs de référence du UI kit ; les titres `h1` et `h2` restent fluides dans `main.css`) : écrites en `rem` pour suivre le réglage du navigateur, soit par défaut : affichage 52px, H1 44px, H2 26px, H3 20px, corps 17px, petit texte 16px, tags et badges 15px (au-dessus du UI kit, pour la lisibilité). La taille minimale est 15px partout, tags et badges compris (le UI kit prévoit 12 et 13px).
+Les tailles sont écrites en `rem` (tokens `--fs-*` de `main.css`) pour suivre le réglage du navigateur. H1 et H2 suivent la largeur de l'écran.
 
 ### Polices auto-hébergées
 
@@ -795,10 +796,10 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 
 | Route | Page | Description |
 |---|---|---|
-| `/` | Accueil / Dashboard | Vue d'ensemble : statistiques rapides, derniers webtoons ajoutés, en cours de lecture |
+| `/` | Accueil / Dashboard | Avec un compte : « Nouveaux chapitres » (séries en cours qui ont des chapitres à lire), lectures en cours, aperçu chiffré, derniers ajouts. Un visiteur est renvoyé au catalogue |
 | `/catalogue` | Catalogue global | Liste de tous les webtoons du catalogue avec recherche et filtres |
 | `/catalogue/new` | Ajouter un webtoon | Recherche du titre, vérification de la fiche trouvée (`?source=`), ou saisie à la main (`?manuel=1`) |
-| `/catalogue/:id` | Fiche webtoon | Détail d'un webtoon : bloc « Ma liste » (ajout, puis modification sur place), liens de lecture, infos, genres, historique de lecture si le titre est dans la liste, webtoons similaires |
+| `/catalogue/:id` | Fiche webtoon | Infos, genres, résumé, bloc « Ma liste » (ajout, puis modification sur place), « Lire ce webtoon » (lien personnel et liens officiels, avec un compte), autres titres, historique si le titre est dans la liste, webtoons similaires |
 | `/catalogue/:id/edit` | Modifier un webtoon | Formulaire de modification d'un webtoon existant. Administrateur seulement (étape 25), sinon retour à la fiche |
 | `/liste` | Ma liste de lecture | Liste personnelle avec statuts, progression, tags et filtres (dont le filtre par tag). Onglet de statut lu et écrit dans `?statut=` (`reading`, `completed`, `on_hold`, `plan_to_read`, `dropped` ; absent ou inconnu = « Tous »), cible du raccourci « Reprendre ma lecture » |
 | `/catalogue/corbeille` | Corbeille | Webtoons supprimés, date de suppression définitive, restauration et suppression définitive (lien depuis le catalogue). Administrateur seulement (étape 25), sinon retour au catalogue |
@@ -807,17 +808,17 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/statistiques` | Statistiques | Graphiques et résumés de lecture |
 | `/liste/sites` | Mes sites de lecture | Domaines de ses liens personnels et changement de domaine en une fois |
 | `/compte` | Mon compte | Identité, sécurité (mot de passe, autres appareils), préférences (langue, thème), données (export, suppression du compte) |
-| `/confidentialite` | Confidentialité | Données collectées, durées et hébergeurs. Publique |
-| `/mentions-legales` | Mentions légales | Éditeur sous pseudo, hébergeurs, droits sur les contenus. Publique |
-| `/cookies` | Cookies | Liste de tout ce que le site range dans le navigateur. Publique |
+| `/confidentialite` | Confidentialité | Données gardées, durées, hébergeurs, cookies (`#cookies`). Publique |
+| `/mentions-legales` | Mentions légales | Éditeur sous pseudo, hébergeurs, droits sur les contenus, signalement (`#signalement`). Publique |
 | `/conditions` | Conditions d'utilisation | Règles du catalogue, compte, modération. Publique |
-| `/signalement` | Signaler un contenu | Modèle d'e-mail et suite donnée. Publique |
 | `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
 | `/inscription` | Inscription | Demande de compte, ou inscription directe avec `?token=` (invitation). Publique |
 | `/demandes` | Demandes d'inscription | Accepter ou refuser les comptes en attente. Administrateur seulement |
 | `/reinitialisation` | Nouveau mot de passe | Lit `?token=` (lien de réinitialisation). Publique |
 
-`/catalogue` et `/catalogue/:id` se lisent sans session ; `/` y renvoie alors. Toute autre page exige une session (middleware de route global) : sans session, redirection vers `/connexion?redirect=<page demandée>`. L'état du compte est résolu au rendu serveur par `GET /api/auth/me`, sans flash. Seule une `401` vaut « pas de session » ; si le serveur ne répond pas (502, 504, réseau), une alerte le dit sans rediriger. Une `401` reçue sur un autre appel `/api` ramène à la connexion.
+`/cookies` et `/signalement` (avant la 0.14.0) redirigent en `301` vers les deux ancres ci-dessus.
+
+`/catalogue` et `/catalogue/:id` se lisent sans session ; `/` y renvoie alors. Toute autre page, sauf celles marquées « Publique », exige une session (middleware de route global) : sans session, redirection vers `/connexion?redirect=<page demandée>`. L'état du compte est résolu au rendu serveur par `GET /api/auth/me`, sans flash. Seule une `401` vaut « pas de session » ; si le serveur ne répond pas (502, 504, réseau), une alerte le dit sans rediriger. Une `401` reçue sur un autre appel `/api` ramène à la connexion.
 
 Fichiers de l'application installable (étape 23, servis depuis `frontend/public/`, hors routes Nuxt) :
 `/manifest.webmanifest` (`start_url` `/liste`), `/sw.js` (service worker, portée `/`),
@@ -928,7 +929,7 @@ Règles de contrat de la corbeille (étape 19) :
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/user/list` | Récupère la liste de lecture de l'utilisateur |
-| `GET` | `/api/user/list/to-read-this-week` | Entrées avec un nouveau chapitre probable (`newChapterLikely`), triées par jour de parution (lundi d'abord) puis par titre |
+| `GET` | `/api/user/list/to-read-this-week` | Entrées avec un nouveau chapitre probable (`newChapterLikely`), triées par jour de parution (lundi d'abord) puis par titre. Plus appelé par le site depuis la 0.14.0 |
 | `POST` | `/api/user/list` | Ajouter un webtoon à la liste |
 | `PUT` | `/api/user/list/:id` | Modifier une entrée (statut, chapitres, note, commentaire, dates, tags) |
 | `PATCH` | `/api/user/list/:id/progress` | Mise à jour rapide de la progression (+1 chapitre) |
@@ -1016,7 +1017,9 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 
 - L'interface doit être utilisable sur **desktop et mobile** (design responsive)
 - Les tailles de texte minimum sont de **15px** pour garantir la lisibilité
-- Les contrastes de couleurs respectent les recommandations WCAG AA
+- Les contrastes respectent WCAG AA dans les deux thèmes, et 7:1 pour les textes courants
+- Tout s'utilise au clavier ; boutons et champs font 44 px de haut
+- `frontend/e2e/accessibility.spec.ts` lance axe sur les pages dans les deux thèmes, en CI
 
 ### Sécurité
 
@@ -1033,6 +1036,11 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - Les entrées utilisateur sont **validées et assainies** côté serveur avant traitement
 - Politique détaillée : `docs/SECURITE.md`
 
+### Obligations légales
+
+- Mentions légales, confidentialité et conditions d'utilisation, liées en bas de chaque page. Sources et règles de mise à jour : `docs/PAGES_LEGALES.md`
+- Aucun cookie à accepter : seulement la connexion et la langue choisie
+
 ### Maintenabilité
 
 - Le code est entièrement écrit en **TypeScript** (frontend et backend)
@@ -1041,18 +1049,18 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 
 ### Déploiement
 
-- L'application doit pouvoir être lancée avec la commande **`docker-compose up`**
+- L'application doit pouvoir être lancée avec la commande **`docker compose up`**
 - Les migrations de base de données doivent s'exécuter **automatiquement** au démarrage
 - L'environnement de développement et de production sont séparés via des fichiers `.env` distincts
 - En production, le backend est déployé par un workflow GitHub (`deploy-backend.yml`, SSH/rsync, releases et lien `current`) et le frontend par l'intégration Git de Vercel
-- Les seeders de bootstrap (utilisateur unique, créé `admin`, genres) s'exécutent à chaque déploiement
+- Les seeders de bootstrap (premier compte, créé `admin`, genres) s'exécutent à chaque déploiement
 - Chaque nuit, `update-catalogue.yml` lance `node ace webtoons:sync` en production (règles : `backend/app/services/catalogue_sync.ts`)
 
 ---
 
 ## 12. Roadmap
 
-### Phase 1 — MVP (Version 0.1.0)
+### Phase 1 - MVP (Version 0.1.0)
 
 > Objectif : avoir une application fonctionnelle pour un usage personnel solo.
 
@@ -1068,9 +1076,9 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - [x] Design : intégration de la charte graphique (couleurs, typographies, logo)
 - [x] Déploiement : configuration Docker Compose complète
 
-### Phase 2 — Amélioration (Version 0.2.0)
+### Phase 2 - Amélioration (Version 0.2.0)
 
-> Détail étape par étape dans `roadmap.md` (étapes 12 à 23).
+> Étapes 12 à 23 de `roadmap.md`.
 
 - [x] Tests de bout en bout (Playwright)
 - [x] Mise à jour rapide de la progression depuis le catalogue (+1 chapitre)
@@ -1085,16 +1093,16 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - [x] Mode sombre / clair (clair par défaut)
 - [x] Application installable (PWA)
 
-### Phase 3 — Multi-utilisateurs (Version 1.0.0)
+### Phase 3 - Multi-utilisateurs (Version 1.0.0)
 
-> Détail étape par étape dans `roadmap.md` (étapes 24 à 28). L'hébergement reste sur
+> Étapes 24 à 28 de `roadmap.md`. L'hébergement reste sur
 > alwaysdata (backend, base) et Vercel (frontend) ; le passage sur VPS est repoussé après la 1.0.0.
 
 - [x] Système d'authentification complet (inscription validée par l'administrateur ou sur invitation, connexion, déconnexion, réinitialisation du mot de passe par lien ; session par cookie)
 - [x] Isolation des listes de lecture par utilisateur ; rôles `user` et `admin` sur le catalogue partagé
 - [x] Page de profil utilisateur et gestion du compte (export, suppression)
 - [x] Gestion des sessions et sécurité renforcée
-- [ ] Mise en production multi-utilisateurs sur alwaysdata et Vercel
+- [ ] Mise en production multi-utilisateurs sur alwaysdata et Vercel : en ligne, reste la version 1.0.0 (`roadmap.md`, étape 28)
 
 ---
 
@@ -1107,14 +1115,14 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 | **Catalogue** | La bibliothèque globale de tous les webtoons référencés dans l'application, indépendamment de la liste de lecture d'un utilisateur |
 | **Liste de lecture** | La liste personnelle d'un utilisateur, avec sa progression et ses notes sur chaque webtoon |
 | **Statut** | L'état de lecture d'un webtoon pour un utilisateur : En cours, Terminé, En pause, Abandonné, À lire |
-| **ORM** | Object-Relational Mapping — outil qui permet de manipuler une base de données en code (TypeScript ici) sans écrire de SQL manuellement |
+| **ORM** | Object-Relational Mapping : outil qui permet de manipuler une base de données en code (TypeScript ici) sans écrire de SQL manuellement |
 | **API REST** | Interface de communication entre le frontend et le backend, via des requêtes HTTP standardisées |
-| **SSR** | Server-Side Rendering — technique où les pages HTML sont générées côté serveur avant d'être envoyées au navigateur |
+| **SSR** | Server-Side Rendering : technique où les pages HTML sont générées côté serveur avant d'être envoyées au navigateur |
 | **Docker** | Outil qui permet d'empaqueter une application et ses dépendances dans des conteneurs isolés et portables |
 | **Migration** | Script SQL qui décrit une modification de la structure de la base de données (ajout de table, de colonne, etc.) |
-| **MVP** | Minimum Viable Product — version minimale d'un produit qui contient uniquement les fonctionnalités essentielles |
-| **CRUD** | Create, Read, Update, Delete — les quatre opérations de base sur des données |
+| **MVP** | Minimum Viable Product : version minimale d'un produit qui contient uniquement les fonctionnalités essentielles |
+| **CRUD** | Create, Read, Update, Delete : les quatre opérations de base sur des données |
 | **UUID** | Identifiant unique universel, format standard pour les clés primaires en base de données |
 | **Scrypt** | Algorithme de hachage sécurisé utilisé pour stocker les mots de passe de manière irréversible |
 | **Debounce** | Technique qui limite la fréquence d'exécution d'une fonction (ex : attendre que l'utilisateur ait fini de taper avant de lancer une recherche) |
-| **WCAG** | Web Content Accessibility Guidelines — recommandations internationales pour l'accessibilité web |
+| **WCAG** | Web Content Accessibility Guidelines : recommandations internationales pour l'accessibilité web |
