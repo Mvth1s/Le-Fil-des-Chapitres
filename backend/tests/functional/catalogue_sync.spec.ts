@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import testUtils from '@adonisjs/core/services/test_utils'
 import Webtoon from '#models/webtoon'
 import WebtoonLink from '#models/webtoon_link'
+import { rhythmFrom } from '#services/catalogue_enrich'
 import { latestFromWebtoonRss, syncCatalogue, type FetchJson } from '#services/catalogue_sync'
 
 const MANGADEX_ID = '11111111-2222-4333-8444-555555555555'
@@ -44,8 +45,13 @@ const rss = (...titles: string[]) =>
 
 /** Fausses API : aucune requete reseau dans les tests. */
 const fakeGet =
-  (chapters: { fr: unknown; en: unknown }): FetchJson =>
+  (
+    chapters: { fr: unknown; en: unknown },
+    extra: { results?: unknown[]; series?: object; releases?: unknown[]; status?: string } = {}
+  ): FetchJson =>
   async (url) => {
+    if (url.endsWith('/v1/series/search')) return { results: extra.results ?? [] }
+    if (url.endsWith('/v1/releases/search')) return { results: extra.releases ?? [] }
     if (url.includes('webtoons.com')) {
       if (!url.endsWith('/fr/action/titre/rss?title_no=12')) throw new Error('HTTP 500')
       return rss('Ep. 96', 'Ep. 95')
@@ -54,27 +60,28 @@ const fakeGet =
       if (url !== `https://api.mangaupdates.com/v1/series/${Number.parseInt('abc1234', 36)}`) {
         throw new Error('HTTP 404')
       }
-      return series
+      return { ...series, ...extra.series }
     }
     if (url.includes('/aggregate')) {
       return { volumes: url.endsWith('=fr') ? chapters.fr : chapters.en }
     }
     // Fiche MangaDex directe, ou resultats de recherche.
-    if (url.includes(`/manga/${MANGADEX_ID}?`)) return { data: manga }
-    return { data: [{ id: 'autre-oeuvre', attributes: { links: { mu: 'zzz' } } }, manga] }
+    const found = { ...manga, attributes: { ...manga.attributes, status: extra.status } }
+    if (url.includes(`/manga/${MANGADEX_ID}?`)) return { data: found }
+    return { data: [{ id: 'autre-oeuvre', attributes: { links: { mu: 'zzz' } } }, found] }
   }
 
 const volumes = (...chapters: string[]) => ({
   none: { chapters: Object.fromEntries(chapters.map((chapter) => [chapter, { chapter }])) },
 })
 const run = (fr: unknown, en: unknown, dryRun = false) =>
-  syncCatalogue({ noDelay: true, dryRun, get: fakeGet({ fr, en }) })
+  syncCatalogue({ noDelay: true, rhythm: false, dryRun, get: fakeGet({ fr, en }) })
 
 test.group('Synchronisation du catalogue', (group) => {
   group.each.setup(() => testUtils.db().withGlobalTransaction())
   // Les autres fiches de la base de test ne sont pas concernees.
   group.each.setup(async () => {
-    await Webtoon.query().update({ mangaupdates_id: null, mangadex_id: null })
+    await Webtoon.query().update({ deleted_at: new Date() })
     await WebtoonLink.query().delete()
   })
 
@@ -97,6 +104,8 @@ test.group('Synchronisation du catalogue', (group) => {
       releaseStart: '2019',
       latestChapterFr: 12,
       latestChapterEn: 45,
+      // Le plus grand du francais et de l'anglais.
+      chaptersTotal: 45,
     })
     assert.sameMembers(
       webtoon.genres.map((genre) => genre.slug),
@@ -222,8 +231,173 @@ test.group('Synchronisation du catalogue', (group) => {
 
     const report = await run([], [], true)
     assert.containSubset(report, { checked: 1, completed: 1, newChapters: 1, failed: 1 })
+    assert.deepEqual(report.unlinked, [{ title: 'Sync D', reason: 'aucun titre identique' }])
     await kept.refresh()
     assert.isNull(kept.latestChapterEn)
     assert.isNull(kept.syncedAt)
+  })
+
+  const runWith = (extra: Parameters<typeof fakeGet>[1], rhythm = false) =>
+    syncCatalogue({ noDelay: true, rhythm, get: fakeGet({ fr: [], en: [] }, extra) })
+
+  test('serie terminee relue chaque nuit, total jamais en baisse', async ({ assert }) => {
+    const webtoon = await Webtoon.create({
+      title: 'Sync fin',
+      author: 'Auteur',
+      ...SOURCE,
+      publicationStatus: 'finished',
+      chaptersTotal: 30,
+    })
+    await Webtoon.query().where('id', webtoon.id).update({ synced_at: new Date() })
+    const report = await run([], [])
+    assert.equal(report.checked, 1)
+    await webtoon.refresh()
+    assert.equal(webtoon.chaptersTotal, 40)
+
+    await webtoon.merge({ chaptersTotal: 50 }).save()
+    await run([], [])
+    await webtoon.refresh()
+    assert.equal(webtoon.chaptersTotal, 50)
+  })
+
+  test('titres alternatifs : ajoutes une fois, jamais celui d une autre fiche', async ({
+    assert,
+  }) => {
+    await Webtoon.create({ title: 'Titre pris', author: 'Auteur' })
+    const webtoon = await Webtoon.create({ title: 'Sync titres', author: 'Auteur', ...SOURCE })
+    const extra = {
+      series: {
+        associated: [
+          { title: '전지적 독자 시점' },
+          { title: 'Titre pris' },
+          { title: 'L&#039;autre' },
+          { title: 'SYNC TITRES' },
+          { title: '!!!' },
+        ],
+      },
+    }
+    const first = await runWith(extra)
+    assert.equal(first.changes[0].titles, 3)
+    const second = await runWith(extra)
+    assert.lengthOf(second.changes, 0)
+    await webtoon.load('alternativeTitles')
+    assert.sameDeepMembers(
+      webtoon.alternativeTitles.map(({ title, language }) => ({ title, language })),
+      [
+        { title: 'Titre source', language: 'other' },
+        { title: '전지적 독자 시점', language: 'ko' },
+        { title: "L'autre", language: 'other' },
+      ]
+    )
+  })
+
+  test('fiche sans source : reliee sur un titre identique et unique', async ({ assert }) => {
+    const record = (id: string, title: string, type = 'Manhwa') => ({
+      hit_title: title,
+      record: { series_id: Number.parseInt(id, 36), title, type },
+    })
+    const webtoon = await Webtoon.create({ title: 'Sync lien', author: 'Inconnu' })
+    const results = [
+      record('abc1234', 'Sync Lien !'),
+      record('zzz1234', 'Sync lien', 'Novel'),
+      record('yyy1234', 'Sync lien 2'),
+    ]
+
+    const twice = await runWith({ results: [...results, record('xxx1234', 'Sync lien')] })
+    assert.deepEqual(twice.unlinked, [{ title: 'Sync lien', reason: '2 séries du même nom' }])
+
+    const report = await runWith({
+      results,
+      series: { image: { url: { original: 'https://cdn.example.test/a.jpg' } } },
+    })
+    assert.isTrue(report.changes[0].linked)
+    await webtoon.refresh()
+    assert.containSubset(webtoon.serialize(), {
+      mangaupdatesId: 'abc1234',
+      author: 'Auteur',
+      coverUrl: 'https://cdn.example.test/a.jpg',
+    })
+
+    const copy = await Webtoon.create({ title: 'Sync-lien (copie)', author: 'A' })
+    const same = await runWith({ results: [record('abc1234', 'Sync lien copie')] })
+    assert.deepEqual(same.unlinked, [{ title: copy.title, reason: 'même série que Sync lien' }])
+  })
+
+  test('"-" saisi faute de mieux : complete comme un champ vide', async ({ assert }) => {
+    const webtoon = await Webtoon.create({
+      title: 'Sync tirets',
+      author: '-',
+      artist: ' - ',
+      descriptionFr: '-',
+      ...SOURCE,
+    })
+    // Deja passee une fois : les tirets doivent quand meme partir.
+    await Webtoon.query().where('id', webtoon.id).update({ synced_at: new Date() })
+    await run([], [])
+    await webtoon.refresh()
+    assert.containSubset(webtoon.serialize(), {
+      author: 'Auteur',
+      artist: 'Dessinateur',
+      descriptionFr: 'Un chasseur se réveille.',
+    })
+  })
+
+  test('etat de la serie : change si les sources s accordent, jamais rouverte', async ({
+    assert,
+  }) => {
+    const webtoon = await Webtoon.create({ title: 'Sync etat', author: 'Auteur', ...SOURCE })
+    const statusAfter = async (mangaUpdates: string, mangaDex: string) => {
+      await runWith({ series: { status: mangaUpdates }, status: mangaDex })
+      await webtoon.refresh()
+      return webtoon.publicationStatus
+    }
+    assert.equal(await statusAfter('40 Chapters (Complete)', 'ongoing'), 'ongoing')
+    assert.equal(await statusAfter('40 Chapters (Hiatus)', 'hiatus'), 'hiatus')
+    assert.equal(await statusAfter('40 Chapters (Complete)', 'completed'), 'finished')
+    assert.equal(await statusAfter('40 Chapters (Ongoing)', 'ongoing'), 'finished')
+  })
+
+  test('rythme de parution : rempli s il manque', async ({ assert }) => {
+    const webtoon = await Webtoon.create({ title: 'Sync rythme', author: 'Auteur', ...SOURCE })
+    const releases = Array.from({ length: 8 }, (_, index) => ({
+      record: {
+        chapter: String(40 - index),
+        release_date: new Date(Date.now() - (index * 7 + 1) * 24 * 3600 * 1000)
+          .toISOString()
+          .slice(0, 10),
+      },
+    }))
+    await runWith({ releases }, true)
+    await webtoon.refresh()
+    const yesterday = new Date(Date.now() - 24 * 3600 * 1000).getUTCDay()
+    assert.equal(webtoon.releaseFrequency, 'weekly')
+    assert.equal(webtoon.releaseDay, (yesterday + 6) % 7)
+  })
+
+  test('rythme de parution : seule la premiere sortie d un chapitre compte', ({ assert }) => {
+    const now = new Date('2026-12-27T00:00:00Z')
+    const release = (chapter: string, date: string) => ({ chapter, date })
+    const weekly = [
+      release('10', '2026-11-24'),
+      release('11', '2026-12-01'),
+      release('9-10', '2026-12-03'),
+      release('12', '2026-12-08'),
+      release('11', '2026-12-11'),
+      release('13 + bonus', '2026-12-15'),
+      release('14', '2026-12-22'),
+    ]
+    assert.deepEqual(rhythmFrom(weekly, now), { day: 1, frequency: 'weekly' })
+    // Trop peu de sorties, ou trop anciennes.
+    assert.isNull(rhythmFrom(weekly.slice(0, 4), now))
+    assert.isNull(rhythmFrom(weekly, new Date('2027-12-27T00:00:00Z')))
+    // Un jour different chaque semaine.
+    assert.isNull(
+      rhythmFrom(
+        ['11-23', '12-01', '12-09', '12-17', '12-25'].map((day, index) =>
+          release(String(index + 1), `2026-${day}`)
+        ),
+        now
+      )
+    )
   })
 })

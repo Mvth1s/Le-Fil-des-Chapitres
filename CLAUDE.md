@@ -118,8 +118,9 @@ Règle métier : si `chapters_read` atteint `chapters_total` **et** que le webto
 `finished`, le statut passe automatiquement à `completed`. Pour une série `ongoing`, `hiatus`
 ou `cancelled`, être à jour ne change pas le statut. La règle ne joue que quand
 `chapters_read` change (pas de complétion rétroactive quand un webtoon passe à `finished`).
-Pour une série non terminée, `chapters_total` = chapitres parus connus (mis à jour à la
-main, purement informatif) ou NULL. Seule une série `finished` borne la progression :
+Pour une série non terminée, `chapters_total` = chapitres parus connus (purement
+informatif) ou NULL. Le relevé de nuit monte `chapters_total` au plus grand de
+`latest_chapter_fr` et `latest_chapter_en`, série terminée comprise, sans jamais le baisser. Seule une série `finished` borne la progression :
 `chapters_read` ne dépasse jamais `chapters_total` (422 au-delà). Une série `ongoing`,
 `hiatus` ou `cancelled` peut être dépassée. La progression (+1 compris) n'écrit jamais dans
 le catalogue.

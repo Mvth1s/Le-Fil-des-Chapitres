@@ -265,7 +265,7 @@ describe('page detail : titres alternatifs', () => {
     const items = section.findAll('li')
     expect(items.map((item) => item.text())).toEqual([
       '나 혼자만 레벨업 (Coréen)',
-      'Only I Level Up (Autre)',
+      'Only I Level Up',
     ])
     expect(items[0]!.get('span').attributes('lang')).toBe('ko')
     expect(items[1]!.get('span').attributes('lang')).toBeUndefined()

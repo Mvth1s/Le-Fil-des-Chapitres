@@ -160,7 +160,8 @@ const dictionary: Dictionary = {
     'Retirer le fichier choisi': 'Remove the chosen file',
     'Retirer la couverture envoyée': 'Remove the uploaded cover',
     'Nombre de chapitres': 'Number of chapters',
-    'Série en cours : chapitres parus à ce jour, à mettre à jour à chaque sortie.': 'Ongoing series: chapters released so far, to update with each release.',
+    "Suit chaque nuit le plus grand du français et de l'anglais, sans jamais baisser.":
+      'Follows the higher of French and English every night, and never goes down.',
     'Parution': 'Release',
     "Une série terminée passe en Terminé dans ta liste quand tu atteins le dernier chapitre. Une série en cours reste En cours : être à jour n'est pas avoir fini.": "A finished series becomes Completed in your list when you reach its last chapter. An ongoing series stays in Reading: being up to date isn't the same as being done.",
     'Statut de publication': 'Publication status',
@@ -184,7 +185,8 @@ const dictionary: Dictionary = {
     'Retirer': 'Remove',
     'Ajouter un lien': 'Add a link',
     'Titres alternatifs': 'Alternative titles',
-    'Titre original, traductions : la recherche du catalogue les utilise aussi.': 'Original title, translations: the catalogue search uses them too.',
+    'Ajoutés seuls chaque nuit pour une fiche suivie. La recherche du catalogue les utilise aussi.':
+      'Added automatically every night for a tracked entry. The catalogue search uses them too.',
     'Titre alternatif {0}': 'Alternative title {0}',
     'Langue du titre {0}': 'Language of title {0}',
     'Retirer le titre alternatif {0}': 'Remove alternative title {0}',
@@ -228,6 +230,7 @@ const dictionary: Dictionary = {
     'Modifier': 'Edit',
     'Supprimer': 'Delete',
     'Autres titres': 'Other titles',
+    'Voir plus ({0})': 'Show more ({0})',
     '{0} chapitres au total': '{0} chapters in total',
     '{0} chapitres parus': '{0} chapters released',
     'Lire ce webtoon': 'Read this webtoon',

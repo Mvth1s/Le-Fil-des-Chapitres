@@ -27,16 +27,17 @@ function mountForm(
   }) as VueWrapper
 }
 
-// Ordre des AppInput : titre, auteur, couverture, chapitres, artiste, debut,
-// fin, dernier chapitre FR puis EN.
-function inputs(wrapper: VueWrapper) {
-  return wrapper.findAll('input.app-input__field')
+/** Champ de saisie par son libelle : l'ordre du formulaire peut changer. */
+function field(wrapper: VueWrapper, label: string) {
+  const input = wrapper
+    .findAll('.app-input')
+    .find((item) => item.get('label').text() === label)
+  if (!input) throw new Error(`champ introuvable : ${label}`)
+  return input.get('input')
 }
 
 function coverInput(wrapper: VueWrapper) {
-  const input = inputs(wrapper)[2]
-  if (!input) throw new Error('champ couverture introuvable')
-  return input
+  return field(wrapper, 'URL de la couverture')
 }
 
 function previewSrc(wrapper: VueWrapper) {
@@ -117,8 +118,8 @@ describe('WebtoonForm : apercu de la couverture', () => {
 describe('WebtoonForm : soumission', () => {
   it('champs optionnels vides en null (valeur effacee), genres coches', async () => {
     const wrapper = mountForm()
-    await inputs(wrapper)[0]!.setValue('Solo Leveling')
-    await inputs(wrapper)[1]!.setValue('Chugong')
+    await field(wrapper, 'Titre').setValue('Solo Leveling')
+    await field(wrapper, 'Auteur').setValue('Chugong')
     await wrapper.findAll('input[type="checkbox"]')[1]!.setValue(true)
     const source = wrapper.get('input[placeholder*="mangaupdates"]')
     // Adresse d'un autre site : rien n'est envoye.
@@ -161,14 +162,14 @@ describe('WebtoonForm : soumission', () => {
 
   it('valeurs renseignees : trim et nombre de chapitres en Number', async () => {
     const wrapper = mountForm()
-    await inputs(wrapper)[0]!.setValue('Titre')
-    await inputs(wrapper)[1]!.setValue('Auteur')
+    await field(wrapper, 'Titre').setValue('Titre')
+    await field(wrapper, 'Auteur').setValue('Auteur')
     await wrapper.get('textarea').setValue('  Une histoire  ')
     await coverInput(wrapper).setValue(' https://exemple.test/c.jpg ')
-    await inputs(wrapper)[3]!.setValue('120')
-    await inputs(wrapper)[4]!.setValue(' Dessin ')
-    await inputs(wrapper)[5]!.setValue('2020-05')
-    await inputs(wrapper)[7]!.setValue('80')
+    await field(wrapper, 'Nombre de chapitres').setValue('120')
+    await field(wrapper, 'Artiste').setValue(' Dessin ')
+    await field(wrapper, 'Date du premier chapitre').setValue('2020-05')
+    await field(wrapper, 'Dernier chapitre en français').setValue('80')
     await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('submit')?.[0]?.[0]).toEqual({
@@ -233,8 +234,8 @@ describe('WebtoonForm : parution', () => {
 
   it('envoie le statut, la frequence et le jour (0 = lundi)', async () => {
     const wrapper = mountForm()
-    await inputs(wrapper)[0]!.setValue('Titre')
-    await inputs(wrapper)[1]!.setValue('Auteur')
+    await field(wrapper, 'Titre').setValue('Titre')
+    await field(wrapper, 'Auteur').setValue('Auteur')
     await select(wrapper, 'Statut de publication').setValue('finished')
     await select(wrapper, 'Fréquence de parution').setValue('weekly')
     await select(wrapper, 'Jour de parution').setValue('1')
@@ -400,7 +401,7 @@ describe('WebtoonForm : alerte de doublon', () => {
   }
 
   async function typeTitle(wrapper: VueWrapper, value: string) {
-    await inputs(wrapper)[0]!.setValue(value)
+    await field(wrapper, 'Titre').setValue(value)
     vi.advanceTimersByTime(300)
     await flushPromises()
   }
@@ -411,7 +412,7 @@ describe('WebtoonForm : alerte de doublon', () => {
       { id: 'webtoon-9', title: 'Solo Leveling', matchedTitle: 'Solo Leveling' },
     ])
     const wrapper = mountForm()
-    await inputs(wrapper)[0]!.setValue('solo leveling')
+    await field(wrapper, 'Titre').setValue('solo leveling')
     vi.advanceTimersByTime(299)
     await flushPromises()
     expect(fetchMock).not.toHaveBeenCalled()
@@ -540,8 +541,8 @@ describe('WebtoonForm : couverture par fichier', () => {
 
   it('fichier valide : apercu et emission du fichier, sans coverUrl', async () => {
     const wrapper = mountForm()
-    await inputs(wrapper)[0]!.setValue('Titre')
-    await inputs(wrapper)[1]!.setValue('Auteur')
+    await field(wrapper, 'Titre').setValue('Titre')
+    await field(wrapper, 'Auteur').setValue('Auteur')
     await coverModeRadio(wrapper, 'file').setValue(true)
     const file = imageFile()
     await chooseFile(wrapper, file)
@@ -685,5 +686,16 @@ describe('WebtoonForm : liens de lecture et familles de genres', () => {
     expect(legends).toContain('Genres')
     expect(legends).toContain('Thèmes')
     expect(legends).not.toContain('Public')
+  })
+})
+
+describe('WebtoonForm : ordre des champs', () => {
+  it('la couverture est le premier bloc du formulaire', () => {
+    const labels = mountForm()
+      .get('form')
+      .findAll('legend, .app-input__label')
+      .map((label) => label.text())
+    expect(labels.indexOf('Couverture')).toBe(0)
+    expect(labels.indexOf('Titre')).toBeGreaterThan(0)
   })
 })

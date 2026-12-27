@@ -1,9 +1,8 @@
 import vine from '@vinejs/vine'
 import type { Database } from '@adonisjs/lucid/database'
 import { WEBTOON_TITLE_LANGUAGES } from '#models/webtoon_title'
+import { MAX_ALTERNATIVE_TITLES } from '#services/catalogue_enrich'
 import { normalizeTitle } from '#services/title_normalizer'
-
-export const MAX_ALTERNATIVE_TITLES = 20
 
 /**
  * Vrai si un titre (principal ou alternatif) d'un AUTRE webtoon ACTIF que
