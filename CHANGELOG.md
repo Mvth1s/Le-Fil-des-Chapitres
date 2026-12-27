@@ -6,6 +6,12 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-27
+
+### Ajouté
+
+- Actualisation des fiches, lancée à la main (`webtoons:refresh`, workflow « Update catalogue ») : couvertures hébergées hors des sites connus remplacées par celles de MangaUpdates, résumés français de WEBTOON ou de MangaDex, auteurs, artistes et pays des sources, genres manquants. Mode « vérifier » sans écriture, ancienne valeur gardée au journal.
+
 ## [0.15.1] - 2026-12-27
 
 ### Ajouté
@@ -410,7 +416,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.13.0...v0.14.0
