@@ -437,3 +437,35 @@ describe('page detail : informations et liens', () => {
     ])
   })
 })
+
+describe('page detail : ordre des blocs', () => {
+  it('titres, informations, genres, resume, lire, puis ma liste', async () => {
+    state.webtoon = {
+      ...WEBTOON,
+      artist: 'Dessinateur',
+      genres: [{ id: 'g1', name: 'Action', slug: 'action', kind: 'genre' }],
+      links: [{ url: 'https://www.webtoons.com/fr/a/b/list?title_no=1', language: 'fr' }],
+      alternativeTitles: [
+        {
+          id: 'alt-1',
+          webtoonId: WEBTOON.id,
+          title: 'Only I Level Up',
+          language: 'en',
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    }
+    const html = (await mountPage()).html()
+    const positions = [
+      'alt-titles-title',
+      'detail__meta',
+      'detail__facts',
+      'detail__genres',
+      'links-title',
+      'my-list-title',
+    ].map((marker) => html.indexOf(marker))
+    expect(positions).not.toContain(-1)
+    expect(positions).toEqual([...positions].sort((a, b) => a - b))
+  })
+})
