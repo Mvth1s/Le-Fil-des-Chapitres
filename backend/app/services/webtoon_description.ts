@@ -23,11 +23,16 @@ export interface SplitDescription {
 export function cleanSummary(text: string | null | undefined): string | null {
   if (!text) return null
   const [summary] = text.replace(/\r/g, '').split(/^\s*(?:\*\*|-{3,}|\[Original )/m)
-  // Un texte qui commence par un de ces blocs : garde tel quel.
-  const kept = summary.trim() === '' ? text : summary
+  // Un texte qui commence par du gras : seuls les blocs en "**...:**" sont coupes.
+  const kept =
+    summary.trim() === '' ? text.replace(/\r/g, '').split(/^\s*\*\*[^*\n]+:\s*\*\*/m)[0] : summary
   return (
-    kept
-      .replace(/\[([^\]]+)\]\(https?:\/\/[^)]*\)/g, '$1')
+    (kept.trim() === '' ? text : kept)
+      .trim()
+      // Origine du texte : "From Tapas:", "From [Tappytoon](/group/...):".
+      .replace(/^From (?:\[[^\]]+\]\([^)]*\)|[A-Z][\w.]*(?: [A-Z][\w.]*){0,2}):\s+/, '')
+      .replace(/\[([^\]]+)\]\((?:https?:\/)?\/[^)]*\)/g, '$1')
+      .replace(/\*\*([^*\n]+)\*\*/g, '$1')
       .replace(/[ \t]+$/gm, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim() || null
