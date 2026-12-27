@@ -585,7 +585,8 @@ export async function syncCatalogue(options: {
  * il devient UNKNOWN_AUTHOR.
  */
 async function clearPlaceholders() {
-  const empty = (column: string) => `btrim(${column}) IN ('', '-', '--', '?')`
+  // \? : un vrai point d'interrogation, pas un parametre de la requete.
+  const empty = (column: string) => `btrim(${column}) IN ('', '-', '--', '\\?')`
   await db.rawQuery(
     `UPDATE webtoons SET
        author = CASE WHEN ${empty('author')} THEN ? ELSE author END,
