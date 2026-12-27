@@ -93,7 +93,7 @@ tags par nom.
 | `latestChapterFr`, `latestChapterEn` | entier ou `null` | non | De 1 à 1 000 000. |
 | `chaptersTotal` | entier ou `null` | non | De 1 à 1 000 000. |
 | `genres` | tableau de chaînes | non | Slugs des genres (`action`, `romance`, `tranche-de-vie`...), 50 au plus. |
-| `alternativeTitles` | tableau | non | `[{ "title", "language" }]`, 20 au plus ; `language` parmi `fr`, `en`, `ko`, `ja`, `other`. |
+| `alternativeTitles` | tableau | non | `[{ "title", "language" }]`, 100 au plus ; `language` parmi `fr`, `en`, `ko`, `ja`, `other`. |
 | `publicationStatus` | chaîne | non | `ongoing` (défaut), `hiatus`, `finished` ou `cancelled`. |
 | `releaseDay` | entier ou `null` | non | 0 = lundi à 6 = dimanche. |
 | `releaseFrequency` | chaîne ou `null` | non | `weekly`, `biweekly`, `monthly` ou `irregular`. |

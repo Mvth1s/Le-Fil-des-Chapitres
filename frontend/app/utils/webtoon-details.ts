@@ -1,4 +1,5 @@
 import type {
+  AlternativeTitle,
   LinkLanguage,
   LookupDetails,
   OriginCountry,
@@ -203,6 +204,28 @@ export function lookupPayload(details: LookupDetails): WebtoonFormPayload {
     releaseDay: null,
     releaseFrequency: null,
     genreIds: genres.map((genre) => genre.id),
-    alternativeTitles: [],
   }
+}
+
+/**
+ * Titres alternatifs d'une fiche : francais, anglais et langue d'origine
+ * montres, le reste replie. Le chinois n'a pas de code a lui (TITLE_LANGUAGES) :
+ * il se reconnait a son ecriture. Sans aucun titre a montrer, les 3 premiers.
+ */
+export function splitAlternativeTitles(
+  webtoon: Pick<Webtoon, 'alternativeTitles' | 'originCountry'>
+): { main: AlternativeTitle[]; more: AlternativeTitle[] } {
+  const titles = webtoon.alternativeTitles ?? []
+  const country = webtoon.originCountry
+  const isMain = ({ title, language }: AlternativeTitle) =>
+    language === 'fr' ||
+    language === 'en' ||
+    (language === 'ko' && country === 'KR') ||
+    (language === 'ja' && country === 'JP') ||
+    (language === 'other' &&
+      (country === 'CN' || country === 'TW') &&
+      /^[\p{Script=Han}\p{P}\p{N}\s]+$/u.test(title))
+  const main = titles.filter(isMain)
+  if (main.length === 0) return { main: titles.slice(0, 3), more: titles.slice(3) }
+  return { main, more: titles.filter((title) => !isMain(title)) }
 }

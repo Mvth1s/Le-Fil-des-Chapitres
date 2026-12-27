@@ -9,6 +9,7 @@ const report = (values: Partial<SyncReport> = {}): SyncReport => ({
   newChapters: 0,
   failed: 0,
   changes: [],
+  unlinked: [],
   errors: [],
   ...values,
 })
@@ -26,8 +27,12 @@ test.group('Bilan du releve pour Discord', () => {
             completed: true,
             fr: { from: null, to: 3 },
             en: { from: 1, to: 2 },
+            status: 'finished',
+            titles: 4,
+            linked: true,
           },
         ],
+        unlinked: [{ title: 'Seul', reason: 'aucun titre identique' }],
         errors: [{ title: 'Panne', message: 'echec (HTTP 500)' }],
       }),
       485_000
@@ -40,13 +45,15 @@ test.group('Bilan du releve pour Discord', () => {
         'Lues             172',
         'Modifiées        2',
         'Sans changement  170',
-        'Non relues       111',
+        'Sans source      1',
         'En erreur        1',
         'Durée            8 min 5 s',
         '```',
         '**Fiches modifiées (2)**',
         '- Yuanlong : FR 163 -> 165',
-        '- Titre \\*fort\\* : FR 3, EN 1 -> 2, fiche complétée',
+        '- Titre \\*fort\\* : FR 3, EN 1 -> 2, série terminée, 4 titres, source trouvée, fiche complétée',
+        '**À relier à la main (1)**',
+        '- Seul : aucun titre identique',
         '**Erreurs (1)**',
         '- Panne : echec \\(HTTP 500\\)',
       ].join('\n')
@@ -69,9 +76,13 @@ test.group('Bilan du releve pour Discord', () => {
       en: null,
     }))
     const errors = Array.from({ length: 50 }, () => ({ title: 'x'.repeat(200), message: 'echec' }))
-    const summary = syncSummary(report({ checked: 200, changes, errors }), 1000)
+    const unlinked = Array.from({ length: 50 }, () => ({
+      title: 'x'.repeat(200),
+      reason: 'aucun titre identique',
+    }))
+    const summary = syncSummary(report({ checked: 200, changes, errors, unlinked }), 1000)
     assert.isBelow(summary.length, 4000)
-    assert.match(summary, /- et \d+ de plus, dans le journal\n\*\*Erreurs \(50\)\*\*/)
+    assert.match(summary, /- et \d+ de plus, dans le journal\n\*\*À relier à la main \(50\)\*\*/)
     assert.include(summary, '- et 40 de plus, dans le journal')
   })
 })

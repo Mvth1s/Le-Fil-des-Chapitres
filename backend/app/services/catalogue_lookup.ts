@@ -1,6 +1,16 @@
 import db from '@adonisjs/lucid/services/db'
 import Genre from '#models/genre'
-import type { PublicationStatus } from '#models/webtoon'
+import {
+  COMIC_TYPES,
+  authorsFrom,
+  coverFrom,
+  decodeEntities,
+  httpsUrl,
+  newTitles,
+  suggestedStatus,
+  titlesFrom,
+  toSourceId,
+} from '#services/catalogue_enrich'
 import { fetchSource, readSources, type FetchJson } from '#services/catalogue_sync'
 import { cleanSummary } from '#services/webtoon_description'
 import { findPossibleDuplicates } from '#services/duplicate_finder'
@@ -14,14 +24,9 @@ import { findPossibleDuplicates } from '#services/duplicate_finder'
 | Seules des adresses fixes sont appelees ; la saisie n'est jamais une URL.
 */
 const MAX_RESULTS = 8
-// "Novel" et assimiles : hors sujet.
-const COMIC_TYPES = ['Manhwa', 'Manhua', 'Manga', 'OEL', 'French', 'Thai', 'Vietnamese']
 
 /** Remplacable par les tests : aucune requete reseau. */
 export const lookupSources: { get: FetchJson } = { get: fetchSource }
-
-/** Identifiant d'adresse (base 36) depuis l'identifiant d'API (base 10). */
-const toSourceId = (seriesId: number | string) => Number(seriesId).toString(36)
 
 export async function searchSources(title: string) {
   const { results = [] } = await lookupSources.get(
@@ -62,62 +67,25 @@ export async function lookupDetails(sourceId: string) {
     lookupSources.get
   )
   const title = decodeEntities(String(series.title)).slice(0, 255)
-  const authors: string[] = (series.authors ?? [])
-    .filter((row: any) => row.type === 'Author')
-    .map((row: any) => String(row.name))
   const genres = await Genre.query().whereIn('slug', details?.genreSlugs ?? [])
   return {
     title,
-    author: [...new Set(authors)].join(', ').slice(0, 255) || null,
+    author: authorsFrom(series, manga),
     artist: details?.artist ?? null,
     descriptionFr: details?.descriptionFr ?? null,
     descriptionEn: cleanSummary(details?.descriptionEn),
     originCountry: details?.country ?? null,
     releaseStart: details?.year ?? null,
-    publicationStatus: publicationStatusOf(series, manga),
+    publicationStatus: suggestedStatus(series, manga),
     latestChapterFr: fr,
     latestChapterEn: en,
-    coverUrl: httpsUrl(series.image?.url?.original),
+    chaptersTotal: Math.max(fr ?? 0, en ?? 0) || null,
+    // Sans ceux d'une autre fiche : ils feraient refuser l'ajout.
+    alternativeTitles: await newTitles(titlesFrom(series, manga), { id: null, title }),
+    coverUrl: coverFrom(series),
     mangaupdatesId: sourceId,
     mangadexId: (manga?.id as string | undefined) ?? null,
     genres: genres.map((genre) => genre.serialize()),
     duplicates: await findPossibleDuplicates(title),
   }
-}
-
-/**
- * Etat de la serie. MangaDex le donne tel quel. Sur MangaUpdates, seul le
- * texte libre status convient ("179 Chapters (Complete)") : son champ
- * completed parle de la traduction, pas de la serie. Dans le doute, "en
- * cours" : "terminee" ferait passer des lectures en Termine a tort.
- */
-function publicationStatusOf(series: any, manga: any): PublicationStatus {
-  const known: Record<string, PublicationStatus> = {
-    completed: 'finished',
-    hiatus: 'hiatus',
-    cancelled: 'cancelled',
-  }
-  if (manga) return known[manga.attributes.status] ?? 'ongoing'
-  const text = String(series.status ?? '')
-  if (/ongoing/i.test(text)) return 'ongoing'
-  if (/hiatus/i.test(text)) return 'hiatus'
-  if (/discontinue|cancell?ed|dropped|axed/i.test(text)) return 'cancelled'
-  return /\(completed?\)/i.test(text) ? 'finished' : 'ongoing'
-}
-
-/** Adresse acceptee par la colonne cover_url, null sinon. */
-function httpsUrl(value: unknown) {
-  return typeof value === 'string' && value.startsWith('https://') && value.length <= 500
-    ? value
-    : null
-}
-
-/** MangaUpdates renvoie "&#039;" ou "&amp;" dans ses titres. */
-function decodeEntities(text: string) {
-  return text
-    .replace(/&#0*39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
 }

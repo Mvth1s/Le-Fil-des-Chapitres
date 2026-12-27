@@ -5,6 +5,7 @@ import {
   PUBLICATION_STATUSES,
   RELEASE_FREQUENCIES,
   TITLE_LANGUAGES,
+  type AlternativeTitle,
   type Genre,
   type GenreKind,
   type LinkLanguage,
@@ -20,7 +21,9 @@ import {
 const props = withDefaults(
   defineProps<{
     // Partiel : fiche preremplie par WebtoonLookup.
-    initialValue?: Partial<Webtoon>
+    initialValue?: Partial<Omit<Webtoon, 'alternativeTitles'>> & {
+      alternativeTitles?: Pick<AlternativeTitle, 'title' | 'language'>[]
+    }
     genres: Genre[]
     submitLabel: string
     errors?: Record<string, string>
@@ -177,7 +180,7 @@ interface AlternativeTitleRow {
   language: TitleLanguage
 }
 // Meme plafond que le backend (MAX_ALTERNATIVE_TITLES).
-const MAX_ALTERNATIVE_TITLES = 20
+const MAX_ALTERNATIVE_TITLES = 100
 let nextRowKey = 0
 const alternativeTitles = ref<AlternativeTitleRow[]>(
   props.initialValue?.alternativeTitles?.map(({ title, language }) => ({
@@ -354,50 +357,7 @@ function handleSubmit() {
 <template>
   <div class="webtoon-form">
     <form class="webtoon-form__fields" @submit.prevent="handleSubmit">
-      <div class="webtoon-form__field">
-        <AppInput v-model="title" :label="t('Titre')" :error="errors.title" />
-        <!-- Region live toujours presente : l'alerte est annoncee a son apparition. -->
-        <div role="status">
-          <div v-if="duplicates.length > 0" class="webtoon-form__warning webtoon-form__duplicates">
-            <p class="webtoon-form__duplicates-intro">{{ t('Ce webtoon existe peut-être déjà :') }}</p>
-            <ul class="webtoon-form__duplicates-list">
-              <li v-for="duplicate in duplicates" :key="duplicate.id">
-                <!-- Nouvel onglet : la saisie en cours n'est pas perdue. -->
-                <NuxtLink
-                  :to="`/catalogue/${duplicate.id}`"
-                  target="_blank"
-                  rel="noopener"
-                >{{ t('{0} (nouvel onglet)', [duplicate.title]) }}</NuxtLink>
-                <template v-if="duplicate.matchedTitle !== duplicate.title">
-                  {{ t('(aussi appelé {0})', [duplicate.matchedTitle]) }}
-                </template>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-      <AppInput v-model="author" :label="t('Auteur')" :error="errors.author" />
-
-      <div v-for="summary in summaries" :key="summary.key" class="webtoon-form__field">
-        <label :for="`webtoon-${summary.key}`" class="webtoon-form__label">{{ summary.label }}</label>
-        <textarea
-          :id="`webtoon-${summary.key}`"
-          v-model="summary.model.value"
-          rows="5"
-          :lang="summary.lang"
-          class="webtoon-form__textarea"
-          :aria-invalid="!!errors[summary.key]"
-          :aria-describedby="errors[summary.key] ? `webtoon-${summary.key}-error` : undefined"
-        />
-        <p
-          v-if="errors[summary.key]"
-          :id="`webtoon-${summary.key}-error`"
-          class="webtoon-form__error"
-        >
-          {{ errors[summary.key] }}
-        </p>
-      </div>
-
+      <!-- En premier : l'affiche se choisit avant le reste, au telephone surtout. -->
       <fieldset class="webtoon-form__field webtoon-form__fieldset">
         <legend class="webtoon-form__label">{{ t('Couverture') }}</legend>
         <div class="webtoon-form__choices">
@@ -457,11 +417,55 @@ function handleSubmit() {
           </label>
         </div>
       </fieldset>
+      <div class="webtoon-form__field">
+        <AppInput v-model="title" :label="t('Titre')" :error="errors.title" />
+        <!-- Region live toujours presente : l'alerte est annoncee a son apparition. -->
+        <div role="status">
+          <div v-if="duplicates.length > 0" class="webtoon-form__warning webtoon-form__duplicates">
+            <p class="webtoon-form__duplicates-intro">{{ t('Ce webtoon existe peut-être déjà :') }}</p>
+            <ul class="webtoon-form__duplicates-list">
+              <li v-for="duplicate in duplicates" :key="duplicate.id">
+                <!-- Nouvel onglet : la saisie en cours n'est pas perdue. -->
+                <NuxtLink
+                  :to="`/catalogue/${duplicate.id}`"
+                  target="_blank"
+                  rel="noopener"
+                >{{ t('{0} (nouvel onglet)', [duplicate.title]) }}</NuxtLink>
+                <template v-if="duplicate.matchedTitle !== duplicate.title">
+                  {{ t('(aussi appelé {0})', [duplicate.matchedTitle]) }}
+                </template>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <AppInput v-model="author" :label="t('Auteur')" :error="errors.author" />
+
+      <div v-for="summary in summaries" :key="summary.key" class="webtoon-form__field">
+        <label :for="`webtoon-${summary.key}`" class="webtoon-form__label">{{ summary.label }}</label>
+        <textarea
+          :id="`webtoon-${summary.key}`"
+          v-model="summary.model.value"
+          rows="5"
+          :lang="summary.lang"
+          class="webtoon-form__textarea"
+          :aria-invalid="!!errors[summary.key]"
+          :aria-describedby="errors[summary.key] ? `webtoon-${summary.key}-error` : undefined"
+        />
+        <p
+          v-if="errors[summary.key]"
+          :id="`webtoon-${summary.key}-error`"
+          class="webtoon-form__error"
+        >
+          {{ errors[summary.key] }}
+        </p>
+      </div>
+
       <AppInput
         v-model="chaptersTotal"
         :label="t('Nombre de chapitres')"
         type="number"
-        :hint="t('Série en cours : chapitres parus à ce jour, à mettre à jour à chaque sortie.')"
+        :hint="t('Suit chaque nuit le plus grand du français et de l\'anglais, sans jamais baisser.')"
         :error="errors.chaptersTotal"
       />
 
@@ -605,7 +609,7 @@ function handleSubmit() {
       >
         <legend class="webtoon-form__label">{{ t('Titres alternatifs') }}</legend>
         <p id="webtoon-alt-hint" class="webtoon-form__hint">
-          {{ t('Titre original, traductions : la recherche du catalogue les utilise aussi.') }}
+          {{ t('Ajoutés seuls chaque nuit pour une fiche suivie. La recherche du catalogue les utilise aussi.') }}
         </p>
         <ul v-if="alternativeTitles.length > 0" ref="alternativeList" class="webtoon-form__alt-list">
           <li v-for="(row, index) in alternativeTitles" :key="row.key" class="webtoon-form__alt-row">
@@ -972,8 +976,13 @@ function handleSubmit() {
   }
 
   .webtoon-form__preview {
+    /* L'apercu passe avant le formulaire. Rien n'y prend le focus : l'ordre
+       au clavier reste celui de la page. */
+    order: -1;
     position: static;
-    width: min(220px, 100%);
+    width: min(180px, 100%);
+    margin-inline: auto;
+    text-align: center;
   }
 
   .webtoon-form__fields {

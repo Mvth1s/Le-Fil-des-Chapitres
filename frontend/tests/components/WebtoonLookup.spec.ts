@@ -51,10 +51,13 @@ describe('ajout depuis une fiche trouvee', () => {
       coverUrl: null,
       publicationStatus: 'hiatus',
       mangaupdatesId: 'abc1234',
+      chaptersTotal: 12,
+      alternativeTitles: [{ title: '새벽', language: 'ko' }],
       genres: [genre],
       duplicates: [{ id: 'x', title: 'Y', matchedTitle: 'Y' }],
     })
     expect(payload).toMatchObject({ title: 'Titre', author: 'Autrice', genreIds: ['g1'] })
+    expect(payload.alternativeTitles).toEqual([{ title: '새벽', language: 'ko' }])
     expect(payload).not.toHaveProperty('duplicates')
     expect(payload).not.toHaveProperty('genres')
   })
