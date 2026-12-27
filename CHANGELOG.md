@@ -6,6 +6,27 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-27
+
+### Ajouté
+
+- Page « Fiches à vérifier » (administrateur) : fiches sans source, sans couverture, sans résumé français ou à l'auteur inconnu.
+- Recherche tolérante aux fautes de frappe : sans titre exact, les titres les plus proches s'affichent.
+- Liens officiels WEBTOON français et anglais ajoutés par le relevé, une fois leur flux vérifié. Une série dont seul un extrait est public n'est pas liée.
+
+### Modifié
+
+- Séries dont la numérotation repart de 1 à chaque saison : les saisons précédentes sont comptées (Tower of God : 650 au lieu de 235).
+- Relevé de nuit : quatre horaires, car GitHub lance ces tâches avec des heures de retard. Le premier fait le relevé, les autres s'arrêtent aussitôt.
+
+### Corrigé
+
+- Un texte fait uniquement de liens n'est plus pris pour un résumé ; ceux déjà enregistrés sont retirés, et « Boss in School » reçoit un résumé.
+
+### Sécurité
+
+- `minimatch` et `glob` (outils de développement et de build du frontend) mis à jour : 0 alerte.
+
 ## [0.16.2] - 2026-12-27
 
 ### Modifié
@@ -429,7 +450,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.16.2...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.16.1...v0.16.2
 [0.16.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.16.0...v0.16.1
 [0.16.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.1...v0.16.0

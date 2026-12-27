@@ -39,12 +39,13 @@ function chapters(language: string, change: ChapterChange) {
 }
 
 function changeLine(change: SyncReport['changes'][number]) {
-  const { title, completed, fr, en, linked, status, titles } = change
+  const { title, completed, fr, en, linked, status, titles, links } = change
   const details = [
     ...chapters('FR', fr),
     ...chapters('EN', en),
     ...(status ? [`série ${STATUS_LABELS[status]}`] : []),
     ...(titles ? [`${titles} titre${titles > 1 ? 's' : ''}`] : []),
+    ...(links ? [`${links} lien${links > 1 ? 's' : ''} WEBTOON`] : []),
     ...(linked ? ['source trouvée'] : []),
     ...(completed ? ['fiche complétée'] : []),
   ]

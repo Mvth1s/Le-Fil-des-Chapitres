@@ -13,7 +13,8 @@ export interface CataloguePage {
     genres: { slug: string; name: string; kind: GenreKind }[]
     countries: OriginCountry[]
   }
-  meta: { total: number; page: number; perPage: number; lastPage: number }
+  /** approximate : aucun titre exact, ce sont les plus proches. */
+  meta: { total: number; page: number; perPage: number; lastPage: number; approximate?: boolean }
 }
 
 // Adresse de la page -> parametres de l'API. Tout l'etat vit dans l'adresse :

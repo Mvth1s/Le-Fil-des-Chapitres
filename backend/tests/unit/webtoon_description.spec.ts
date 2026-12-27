@@ -12,6 +12,19 @@ test.group('Resume nettoye', () => {
     assert.equal(cleanSummary('A tale.\n\n**Official Translations**\nEnglish'), 'A tale.')
   })
 
+  test('refuse un texte qui ne contient que des liens', ({ assert }) => {
+    for (const text of [
+      'Link: - Official French - Piccoma',
+      '**Link:**\n- Official French - [Piccoma](https://piccoma.com/fr/1)',
+      'Link: Official English - Tapas, Tappytoon, Lezhin, Pocket Comics',
+      'https://www.webtoons.com/fr/action/titre/list?title_no=12',
+    ]) {
+      assert.isNull(cleanSummary(text), text)
+    }
+    const real = 'Link, un jeune archiviste, découvre une bibliothèque sans fin.'
+    assert.equal(cleanSummary(real), real)
+  })
+
   test('garde un texte ordinaire', ({ assert }) => {
     const text = 'From the day he was born: a curse.'
     assert.equal(cleanSummary(text), text)

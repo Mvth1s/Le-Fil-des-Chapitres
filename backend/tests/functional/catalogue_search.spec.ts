@@ -35,10 +35,41 @@ test.group('GET /api/catalogue', (group) => {
     const first = await client.get('/api/catalogue').qs({ q: 'zqelia', perPage: 2 })
     first.assertStatus(200)
     assert.deepEqual(titles(first.body()), ['Zqélia Aube', 'Zqelia brume 100%'])
-    assert.deepEqual(first.body().meta, { total: 3, page: 1, perPage: 2, lastPage: 2 })
+    assert.deepEqual(first.body().meta, {
+      total: 3,
+      page: 1,
+      perPage: 2,
+      lastPage: 2,
+      approximate: false,
+    })
     const beyond = await client.get('/api/catalogue').qs({ q: 'zqelia', perPage: 2, page: 99 })
     assert.deepEqual(titles(beyond.body()), ['Zqelia Zéphyr'])
     assert.equal(beyond.body().meta.page, 2)
+  })
+
+  test('faute de frappe : titres proches, seulement sans resultat exact', async ({
+    client,
+    assert,
+  }) => {
+    await Webtoon.createMany([
+      { title: 'Zqarchiviste Omniscient', author: 'Zq Auteur' },
+      { title: 'Tower of Zq', author: 'SIU' },
+    ])
+    const search = async (q: string) => {
+      const response = await client.get('/api/catalogue').qs({ q })
+      return response.body()
+    }
+
+    const typo = await search('zqarchivste omnicient')
+    assert.equal(titles(typo)[0], 'Zqarchiviste Omniscient')
+    assert.isTrue(typo.meta.approximate)
+
+    const exact = await search('zqarchiviste')
+    assert.isFalse(exact.meta.approximate)
+
+    const nothing = await search('xqwzkj vbnmpl')
+    assert.deepEqual(titles(nothing), [])
+    assert.isFalse(nothing.meta.approximate)
   })
 
   test('recherche sans casse ni accents : titre, titre alternatif, auteur, artiste', async ({
@@ -53,7 +84,7 @@ test.group('GET /api/catalogue', (group) => {
       ['zq autrice', ['Zqélia Aube']],
       // % et _ sont du texte, pas des jokers.
       ['brume 100%', ['Zqelia brume 100%']],
-      ['zqelia_aube', []],
+      ['zq_autrice', []],
     ] as const) {
       const response = await client.get('/api/catalogue').qs({ q })
       assert.deepEqual(titles(response.body()), [...expected], q)

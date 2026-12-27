@@ -95,6 +95,7 @@ const MEMBER_PAGES = [
   '/statistiques',
   '/compte',
   '/demandes',
+  '/a-verifier',
   '/liste/sites',
 ]
 const VISITOR_PAGES = [

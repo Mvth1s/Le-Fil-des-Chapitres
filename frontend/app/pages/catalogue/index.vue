@@ -323,6 +323,9 @@ watch(
       </div>
 
       <h2 v-if="results.length" ref="resultsTitle" class="sr-only" tabindex="-1">{{ t('Titres') }}</h2>
+      <p v-if="catalogue?.meta.approximate" class="approximate">
+        {{ t('Aucun titre exact pour « {0} ». Voici les plus proches.', [currentSearch]) }}
+      </p>
       <div v-if="results.length === 0" class="empty">
         <h2>{{ t('Aucun résultat') }}</h2>
         <p>{{ t('Aucun titre ne correspond à ces critères. Essaie un autre terme ou un autre filtre.') }}</p>
@@ -418,6 +421,10 @@ watch(
 </template>
 
 <style scoped>
+.approximate {
+  margin: 0 0 var(--space-4);
+}
+
 /* Bouton dore, texte encre (V5) : 5.03:1, comme le hero de l'accueil. */
 .page .cta {
   background-color: var(--color-accent);

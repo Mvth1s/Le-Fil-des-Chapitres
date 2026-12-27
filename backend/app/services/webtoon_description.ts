@@ -17,11 +17,29 @@ export interface SplitDescription {
 }
 
 /**
+ * Vrai pour un texte qui n'est qu'une liste de liens ("**Link:** - Official
+ * French - [Piccoma](...)") : sans les liens, les noms de langue et les
+ * etiquettes, il ne reste aucune phrase.
+ */
+function isLinkList(text: string) {
+  if (!/\bLinks?\b|\]\(|https?:\/\//i.test(text)) return false
+  const rest = text
+    .replace(/\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(
+      /\b(links?|official|raw|english|french|original|webtoon|webcomic|novel|piccoma)\b/gi,
+      ''
+    )
+  const words = rest.match(/\p{L}+/gu)?.length ?? 0
+  return words < 12 && !/[.!?…]/.test(rest)
+}
+
+/**
  * Texte seul : sans les blocs "**Original Webtoon:**", listes de liens que
  * MangaUpdates ajoute a la fin, ni les liens Markdown.
  */
 export function cleanSummary(text: string | null | undefined): string | null {
-  if (!text) return null
+  if (!text || isLinkList(text)) return null
   const [summary] = text.replace(/\r/g, '').split(/^\s*(?:\*\*|-{3,}|\[Original )/m)
   // Un texte qui commence par du gras : seuls les blocs en "**...:**" sont coupes.
   const kept =
