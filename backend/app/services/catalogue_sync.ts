@@ -482,6 +482,7 @@ export async function syncCatalogue(options: {
     return get(url, body)
   }
 
+  if (!dryRun) await clearPlaceholders()
   const rows: Row[] = await db
     .from('webtoons')
     .whereNull('deleted_at')
@@ -576,6 +577,28 @@ export async function syncCatalogue(options: {
   }
   if (!dryRun) await raiseTotals()
   return report
+}
+
+/**
+ * "-" ou "?" saisi faute de mieux vaut un champ vide. synced_at remis a NULL :
+ * la fiche est completee comme au premier passage. L'auteur est obligatoire,
+ * il devient UNKNOWN_AUTHOR.
+ */
+async function clearPlaceholders() {
+  // \? : un vrai point d'interrogation, pas un parametre de la requete.
+  const empty = (column: string) => `btrim(${column}) IN ('', '-', '--', '\\?')`
+  await db.rawQuery(
+    `UPDATE webtoons SET
+       author = CASE WHEN ${empty('author')} THEN ? ELSE author END,
+       artist = CASE WHEN ${empty('artist')} THEN NULL ELSE artist END,
+       description_fr = CASE WHEN ${empty('description_fr')} THEN NULL ELSE description_fr END,
+       description_en = CASE WHEN ${empty('description_en')} THEN NULL ELSE description_en END,
+       synced_at = NULL
+     WHERE deleted_at IS NULL AND (${['author', 'artist', 'description_fr', 'description_en']
+       .map(empty)
+       .join(' OR ')})`,
+    [UNKNOWN_AUTHOR]
+  )
 }
 
 /**

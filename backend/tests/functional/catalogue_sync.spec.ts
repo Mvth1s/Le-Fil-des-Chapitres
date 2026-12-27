@@ -323,6 +323,25 @@ test.group('Synchronisation du catalogue', (group) => {
     assert.deepEqual(same.unlinked, [{ title: copy.title, reason: 'même série que Sync lien' }])
   })
 
+  test('"-" saisi faute de mieux : complete comme un champ vide', async ({ assert }) => {
+    const webtoon = await Webtoon.create({
+      title: 'Sync tirets',
+      author: '-',
+      artist: ' - ',
+      descriptionFr: '-',
+      ...SOURCE,
+    })
+    // Deja passee une fois : les tirets doivent quand meme partir.
+    await Webtoon.query().where('id', webtoon.id).update({ synced_at: new Date() })
+    await run([], [])
+    await webtoon.refresh()
+    assert.containSubset(webtoon.serialize(), {
+      author: 'Auteur',
+      artist: 'Dessinateur',
+      descriptionFr: 'Un chasseur se réveille.',
+    })
+  })
+
   test('etat de la serie : change si les sources s accordent, jamais rouverte', async ({
     assert,
   }) => {
