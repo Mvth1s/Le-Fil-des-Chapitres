@@ -1,3 +1,4 @@
+import type { PublicationStatus } from '#models/webtoon'
 import type { ChapterChange, SyncReport } from '#services/catalogue_sync'
 
 /*
@@ -9,6 +10,14 @@ import type { ChapterChange, SyncReport } from '#services/catalogue_sync'
 /** Limite de Discord : 4096 caracteres par message. Marge pour l'envoi. */
 const MAX_LENGTH = 3900
 const MAX_ERRORS = 10
+const MAX_UNLINKED = 10
+
+const STATUS_LABELS: Record<PublicationStatus, string> = {
+  ongoing: 'en cours',
+  hiatus: 'en pause',
+  finished: 'terminée',
+  cancelled: 'annulée',
+}
 
 /** Un titre ne doit pas etre lu comme du Markdown. */
 export const escapeMarkdown = (text: string) =>
@@ -29,10 +38,14 @@ function chapters(language: string, change: ChapterChange) {
   ]
 }
 
-function changeLine({ title, completed, fr, en }: SyncReport['changes'][number]) {
+function changeLine(change: SyncReport['changes'][number]) {
+  const { title, completed, fr, en, linked, status, titles } = change
   const details = [
     ...chapters('FR', fr),
     ...chapters('EN', en),
+    ...(status ? [`série ${STATUS_LABELS[status]}`] : []),
+    ...(titles ? [`${titles} titre${titles > 1 ? 's' : ''}`] : []),
+    ...(linked ? ['source trouvée'] : []),
     ...(completed ? ['fiche complétée'] : []),
   ]
   return `- ${escapeMarkdown(title)} : ${details.join(', ')}`
@@ -44,8 +57,7 @@ export function syncSummary(report: SyncReport, elapsedMs: number): string {
     ['Lues', report.checked],
     ['Modifiées', report.changes.length],
     ['Sans changement', report.checked - report.changes.length],
-    // Terminees relues il y a moins de 30 jours, ou sans source connue.
-    ['Non relues', report.total - report.checked - report.failed],
+    ['Sans source', report.unlinked.length],
     ['En erreur', report.errors.length],
     ['Durée', duration(elapsedMs)],
   ]
@@ -58,8 +70,18 @@ export function syncSummary(report: SyncReport, elapsedMs: number): string {
   const hiddenErrors = report.errors.length - errors.length
   if (hiddenErrors > 0) errors.push(`- et ${hiddenErrors} de plus, dans le journal`)
 
+  const unlinked = report.unlinked
+    .slice(0, MAX_UNLINKED)
+    .map(({ title, reason }) => `- ${escapeMarkdown(title)} : ${escapeMarkdown(reason)}`)
+  const hiddenUnlinked = report.unlinked.length - unlinked.length
+  if (hiddenUnlinked > 0) unlinked.push(`- et ${hiddenUnlinked} de plus, dans le journal`)
+  const toLink =
+    unlinked.length > 0
+      ? `**À relier à la main (${report.unlinked.length})**\n${unlinked.join('\n')}\n`
+      : ''
+
   const head = `\`\`\`\n${table}\n\`\`\``
-  const tail = `**Erreurs (${report.errors.length})**\n${errors.join('\n') || 'Aucune'}`
+  const tail = `${toLink}**Erreurs (${report.errors.length})**\n${errors.join('\n') || 'Aucune'}`
   const title = `**Fiches modifiées (${report.changes.length})**`
 
   const lines: string[] = []

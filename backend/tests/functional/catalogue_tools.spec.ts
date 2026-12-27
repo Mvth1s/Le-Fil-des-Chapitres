@@ -47,6 +47,7 @@ test.group('Recherche a l ajout', (group) => {
           authors: [{ name: 'Autrice', type: 'Author' }],
           genres: [{ genre: 'Action' }],
           categories: [],
+          associated: [{ title: '새벽' }, { title: 'Déjà là' }],
           image: { url: { original: 'https://cdn.example.test/a.jpg' } },
         }
       }
@@ -97,6 +98,9 @@ test.group('Recherche a l ajout', (group) => {
       releaseStart: '2019',
       publicationStatus: 'hiatus',
       latestChapterEn: 12,
+      chaptersTotal: 12,
+      // "Deja la" est le titre d'une autre fiche : ecarte.
+      alternativeTitles: [{ title: '새벽', language: 'ko' }],
       coverUrl: 'https://cdn.example.test/a.jpg',
       mangaupdatesId: 'abc1234',
       genres: [{ slug: 'action' }],

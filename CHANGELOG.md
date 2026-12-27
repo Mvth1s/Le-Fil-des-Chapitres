@@ -6,8 +6,17 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Titres alternatifs remplis seuls, au relevé de nuit et à l'ajout, dans toutes les langues de MangaUpdates et MangaDex : la recherche du catalogue les trouve. La fiche montre le français, l'anglais et la langue d'origine, le reste derrière « Voir plus ».
+- Relevé de nuit : une fiche sans source est reliée à MangaUpdates si un seul résultat porte exactement son titre. Les autres sont listées sur Discord.
+- Relevé de nuit : état de la série (si les sources s'accordent, jamais de réouverture d'une série terminée), auteur « Inconnu » et couverture manquante complétés. Le lundi, jour et fréquence de parution déduits des dates de sortie, s'ils manquent.
+
 ### Modifié
 
+- Nombre de chapitres : suit chaque nuit le plus grand du français et de l'anglais, sans jamais baisser.
+- Relevé de nuit : toutes les fiches, y compris les séries terminées, relues jusqu'ici tous les 30 jours.
+- Formulaire d'une fiche : la couverture passe en premier, et l'aperçu avant le formulaire sur téléphone. 100 titres alternatifs au plus au lieu de 20.
 - CI : chaque PR ne lance que les jobs utiles. Documentation et images ne relancent plus les tests, les tests de bout en bout attendent les tests rapides et n'utilisent que Chromium vers `dev`, les trois navigateurs vers `main`.
 - Documentation remise à jour sur le code de la 0.14.0. Structure du projet dessinée dans un schéma Excalidraw, schémas de la base et du relevé complétés, roadmap réduite à ce qui reste et aux décisions.
 

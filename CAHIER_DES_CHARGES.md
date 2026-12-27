@@ -491,7 +491,7 @@ Le projet repose sur une séparation claire entre :
 | `mangaupdates_id`, `mangadex_id` | VARCHAR | NULLABLE | Sources suivies par le relevé de nuit, identifiant tiré de leur adresse |
 | `description` | TEXT | NULLABLE | Ancienne description unique, inutilisée depuis la 0.9.0, gardée pour un retour arrière |
 | `cover_url` | VARCHAR(500) | NULLABLE | URL `https` externe, ou chemin d'une couverture envoyée (`/api/covers/<uuid>.webp`) |
-| `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres ; pour une série non terminée, chapitres parus connus (mis à jour à la main, informatif, dépassable par la progression) ou NULL |
+| `chapters_total` | INTEGER | NULLABLE | Nombre total de chapitres ; pour une série non terminée, chapitres parus connus (informatif, dépassable par la progression) ou NULL. Monté chaque nuit au plus grand de `latest_chapter_fr` et `latest_chapter_en`, jamais baissé |
 | `artist` | VARCHAR(255) | NULLABLE | Artiste, quand il est connu |
 | `origin_country` | ENUM | NULLABLE | Pays d'origine, code à deux lettres (`KR`, `CN`, `JP`...) |
 | `release_start`, `release_end` | VARCHAR(10) | NULLABLE | Premier et dernier chapitre : `AAAA`, `AAAA-MM` ou `AAAA-MM-JJ` selon la précision connue |
@@ -884,7 +884,7 @@ Règles de contrat des droits (étape 25) :
 Règles de contrat du catalogue (titres alternatifs et anti-doublon) :
 
 - `GET /api/webtoons/:id` renvoie `alternativeTitles: [{ id, webtoonId, title, language, createdAt, updatedAt }]`, triés par titre. `normalizedTitle` n'est jamais exposé.
-- `POST` et `PUT` acceptent `alternativeTitles: [{ title, language }]` (20 au plus, `language` parmi `fr`, `en`, `ko`, `ja`, `other`), écrits dans la même transaction que le webtoon. `PUT` : absent = inchangé, présent (même vide) = remplacement complet.
+- `POST` et `PUT` acceptent `alternativeTitles: [{ title, language }]` (100 au plus, `language` parmi `fr`, `en`, `ko`, `ja`, `other`), écrits dans la même transaction que le webtoon. `PUT` : absent = inchangé, présent (même vide) = remplacement complet.
 - Doublons au sein d'un même webtoon (titre alternatif égal au titre principal ou à un autre titre alternatif, une fois normalisé) : ignorés sans erreur, la première occurrence est gardée.
 - `422` si le titre principal (`title`) ou un titre alternatif (`alternativeTitles.<index>.title`) a la même forme normalisée qu'un titre principal ou alternatif d'un autre webtoon. En `PUT`, le titre principal n'est comparé que si sa forme normalisée change.
 - `title` : 255 caractères au plus (`422` au-delà), comme les titres alternatifs.
@@ -1054,7 +1054,7 @@ En production, toute requête `/api/**` doit porter l'en-tête `X-Api-Key` (vale
 - L'environnement de développement et de production sont séparés via des fichiers `.env` distincts
 - En production, le backend est déployé par un workflow GitHub (`deploy-backend.yml`, SSH/rsync, releases et lien `current`) et le frontend par l'intégration Git de Vercel
 - Les seeders de bootstrap (premier compte, créé `admin`, genres) s'exécutent à chaque déploiement
-- Chaque nuit, `update-catalogue.yml` lance `node ace webtoons:sync` en production (règles : `backend/app/services/catalogue_sync.ts`)
+- Chaque nuit, `update-catalogue.yml` lance `node ace webtoons:sync` en production (règles : `backend/app/services/catalogue_sync.ts`) : toutes les fiches, séries terminées comprises ; une fiche sans source est reliée à MangaUpdates si un seul résultat porte exactement son titre, sinon citée dans le bilan Discord. Complète aussi titres alternatifs, auteur « Inconnu », couverture absente, état de la série et, le lundi, rythme de parution
 
 ---
 

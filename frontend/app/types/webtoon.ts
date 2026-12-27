@@ -154,6 +154,8 @@ export interface LookupDetails extends WebtoonDetails {
   author: string | null
   coverUrl: string | null
   publicationStatus: PublicationStatus
+  chaptersTotal: number | null
+  alternativeTitles: { title: string; language: TitleLanguage }[]
   genres: Genre[]
   duplicates: PossibleDuplicate[]
 }

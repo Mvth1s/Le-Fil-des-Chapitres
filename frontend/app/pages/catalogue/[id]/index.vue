@@ -24,6 +24,9 @@ const {
 if (error.value?.status === 404) throw createError({ status: 404, fatal: true })
 
 // Informations connues seulement : une ligne vide n'apprend rien.
+const alternativeTitles = computed(() =>
+  webtoon.value ? splitAlternativeTitles(webtoon.value) : { main: [], more: [] }
+)
 const facts = computed(() => {
   const value = webtoon.value
   if (!value) return []
@@ -356,14 +359,22 @@ async function handleAddToList() {
         >
           <h2 id="alt-titles-title" class="detail__alt-titles-title">{{ t('Autres titres') }}</h2>
           <ul class="detail__alt-titles-list">
-            <li v-for="alternative in webtoon.alternativeTitles" :key="alternative.id">
-              <!-- lang : prononciation correcte par les lecteurs d'ecran. -->
-              <span :lang="alternative.language === 'other' ? undefined : alternative.language">{{
-                alternative.title
-              }}</span>
-              <span class="text-secondary"> ({{ t(TITLE_LANGUAGE_LABELS[alternative.language]) }})</span>
-            </li>
+            <AlternativeTitleItem
+              v-for="alternative in alternativeTitles.main"
+              :key="alternative.id"
+              :alternative="alternative"
+            />
           </ul>
+          <details v-if="alternativeTitles.more.length > 0" class="detail__alt-titles-more">
+            <summary>{{ t('Voir plus ({0})', [alternativeTitles.more.length]) }}</summary>
+            <ul class="detail__alt-titles-list">
+              <AlternativeTitleItem
+                v-for="alternative in alternativeTitles.more"
+                :key="alternative.id"
+                :alternative="alternative"
+              />
+            </ul>
+          </details>
         </section>
 
         <ReadingHistory
@@ -455,6 +466,20 @@ async function handleAddToList() {
 .detail__alt-titles-list {
   margin: 0;
   padding-left: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+/* 44px de haut au toucher, comme les boutons. */
+.detail__alt-titles-more summary {
+  padding: var(--space-3) 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.detail__alt-titles-more summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 .detail__meta {

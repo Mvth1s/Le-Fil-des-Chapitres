@@ -8,7 +8,7 @@ import { HTTP_URL, personalLinkSchema } from '#validators/url_options'
 import { coverUrlSchema } from '#validators/cover_url_rule'
 import { webtoonDetailsRules } from '#validators/webtoon_details_rules'
 import { ratingSchema } from '#validators/rating_rule'
-import { MAX_ALTERNATIVE_TITLES } from '#validators/webtoon_title_rules'
+import { MAX_ALTERNATIVE_TITLES } from '#services/catalogue_enrich'
 
 /*
 | Format d'echange de l'import / export (roadmap etape 20), version 1.
