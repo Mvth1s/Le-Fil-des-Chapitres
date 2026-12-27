@@ -6,11 +6,13 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-27
+
 ### Ajouté
 
 - Titres alternatifs remplis seuls, au relevé de nuit et à l'ajout, dans toutes les langues de MangaUpdates et MangaDex : la recherche du catalogue les trouve. La fiche montre le français, l'anglais et la langue d'origine, le reste derrière « Voir plus ».
 - Relevé de nuit : une fiche sans source est reliée à MangaUpdates si un seul résultat porte exactement son titre. Les autres sont listées sur Discord.
-- Relevé de nuit : état de la série (si les sources s'accordent, jamais de réouverture d'une série terminée), auteur « Inconnu » et couverture manquante complétés. Le lundi, jour et fréquence de parution déduits des dates de sortie, s'ils manquent.
+- Relevé de nuit : état de la série (si les sources s'accordent, jamais de réouverture d'une série terminée), auteur « Inconnu » et couverture manquante complétés, « - » compté comme un champ vide. Le lundi, jour et fréquence de parution déduits des dates de sortie, s'ils manquent.
 
 ### Modifié
 
@@ -397,7 +399,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.0...v0.12.1
