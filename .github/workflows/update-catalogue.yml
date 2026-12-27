@@ -14,6 +14,15 @@ on:
     # 04:17 UTC : heure creuse, minute decalee (GitHub est charge a l'heure pile).
     - cron: '17 4 * * *'
   workflow_dispatch:
+    inputs:
+      mode:
+        # verifier : liste ce que l'actualisation changerait, sans rien ecrire.
+        # actualiser : remplace couvertures, resumes, auteurs et artistes par
+        # ceux des sources (backend/app/services/catalogue_refresh.ts).
+        description: Relevé, ou actualisation des fiches
+        type: choice
+        options: [releve, verifier, actualiser]
+        default: releve
 
 permissions:
   contents: read
@@ -71,7 +80,13 @@ jobs:
           DB_NAME: ${{ secrets.DB_NAME }}
           DB_OWNER_USER: ${{ secrets.DB_OWNER_USER }}
           DB_OWNER_PASSWORD: ${{ secrets.DB_OWNER_PASSWORD }}
+          MODE: ${{ inputs.mode || 'releve' }}
         run: |
+          case "$MODE" in
+            verifier) command=(webtoons:refresh --dry-run) ;;
+            actualiser) command=(webtoons:refresh) ;;
+            *) command=(webtoons:sync) ;;
+          esac
           throwaway_app_key=$(openssl rand -hex 16)
           throwaway_api_key=$(openssl rand -hex 32)
           echo "::add-mask::$throwaway_app_key"
@@ -94,11 +109,12 @@ jobs:
               DB_PASSWORD "$DB_OWNER_PASSWORD" \
               COVERS_DIR "$APP_DIR/shared/covers"
             printf 'app_dir=%q\n' "$APP_DIR"
+            printf 'command=(%s)\n' "${command[*]}"
             cat <<'REMOTE'
           main() {
             set -euo pipefail
             cd "$app_dir/current"
-            node ace webtoons:sync
+            node ace "${command[@]}"
           }
           main </dev/null
           REMOTE

@@ -328,6 +328,7 @@ node ace user:invite [--email=...] [--base-url=...] [--json]     # lien /inscrip
 node ace user:reset-password <email|pseudo> [--base-url=...]      # lien /reinitialisation?token=...
 node ace user:role <pseudo> <admin|user>                          # refuse de retrograder le dernier admin
 node ace webtoons:sync [--dry-run]                                # releve du catalogue (chaque nuit en production)
+node ace webtoons:refresh [--dry-run]                             # remplace couvertures, resumes et credits par ceux des sources
 node ace make:controller Webtoons
 node ace make:validator webtoon
 node ace make:model Webtoon -m

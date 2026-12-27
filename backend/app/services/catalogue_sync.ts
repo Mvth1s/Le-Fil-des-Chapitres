@@ -307,7 +307,9 @@ const MAX_SUMMARY = 10_000
  */
 export async function readSources(
   ids: Pick<Row, 'mangaupdates_id' | 'mangadex_id'>,
-  get: FetchJson
+  get: FetchJson,
+  /** chapters: false evite deux requetes quand seule la fiche compte. */
+  { chapters = true } = {}
 ) {
   let muId = ids.mangaupdates_id
   const mdId = ids.mangadex_id
@@ -335,7 +337,7 @@ export async function readSources(
   }
 
   const latest = async (language: string) => {
-    if (!manga) return null
+    if (!manga || !chapters) return null
     const url = `https://api.mangadex.org/manga/${manga.id}/aggregate?translatedLanguage[]=${language}`
     return latestFromAggregate(await get(url))
   }
@@ -354,17 +356,49 @@ export async function readSources(
   }
 }
 
+/** Adresse du flux RSS d'une serie WEBTOON, null pour toute autre adresse. */
+export function webtoonFeedUrl(url: string) {
+  const match = url.match(WEBTOON)
+  if (!match) return null
+  const [, language, genre, slug, titleNo] = match
+  return `https://www.webtoons.com/${language}/${genre}/${slug}/rss?title_no=${titleNo}`
+}
+
+/** Attend entre deux requetes, selon le site. */
+export function politely(get: FetchJson, noDelay = false): FetchJson {
+  return async (url, body) => {
+    if (!noDelay) {
+      const isMangaDex = url.startsWith('https://api.mangadex.org/')
+      await sleep(isMangaDex ? MANGADEX_DELAY_MS : MANGAUPDATES_DELAY_MS)
+    }
+    return get(url, body)
+  }
+}
+
+/** Genres ajoutes a une fiche, jamais retires. */
+export async function addGenres(
+  client: { rawQuery: (sql: string, bindings: any[]) => PromiseLike<unknown> },
+  id: string,
+  slugs: string[]
+) {
+  if (slugs.length === 0) return
+  await client.rawQuery(
+    `INSERT INTO webtoon_genres (webtoon_id, genre_id)
+     SELECT ?, id FROM genres WHERE slug = ANY(?::text[])
+     ON CONFLICT DO NOTHING`,
+    [id, slugs]
+  )
+}
+
 /** Derniers episodes WEBTOON. Un flux en panne n'empeche pas de lire le reste. */
 async function readWebtoon(row: Row, get: FetchJson, onError: (message: string) => void) {
   const latest: Record<string, number | null> = { fr: null, en: null }
   for (const url of row.webtoon_urls) {
-    const match = url.match(WEBTOON)
-    if (!match) continue
-    const [, language, genre, slug, titleNo] = match
+    const feed = webtoonFeedUrl(url)
+    const language = url.match(WEBTOON)?.[1]
+    if (!feed || !language) continue
     try {
-      const xml = await get(
-        `https://www.webtoons.com/${language}/${genre}/${slug}/rss?title_no=${titleNo}`
-      )
+      const xml = await get(feed)
       latest[language] = highest([latest[language], latestFromWebtoonRss(String(xml))])
     } catch (error) {
       onError(`flux WEBTOON illisible (${errorMessage(error)})`)
@@ -474,13 +508,7 @@ export async function syncCatalogue(options: {
     get = fetchSource,
     log = () => {},
   } = options
-  const politeGet: FetchJson = async (url, body) => {
-    if (!noDelay) {
-      const isMangaDex = url.startsWith('https://api.mangadex.org/')
-      await sleep(isMangaDex ? MANGADEX_DELAY_MS : MANGAUPDATES_DELAY_MS)
-    }
-    return get(url, body)
-  }
+  const politeGet = politely(get, noDelay)
 
   if (!dryRun) await clearPlaceholders()
   const rows: Row[] = await db
@@ -716,13 +744,6 @@ async function save(
         .onConflict(['webtoon_id', 'normalized_title'])
         .ignore()
     }
-    if (details && details.genreSlugs.length > 0) {
-      await trx.rawQuery(
-        `INSERT INTO webtoon_genres (webtoon_id, genre_id)
-         SELECT ?, id FROM genres WHERE slug = ANY(?::text[])
-         ON CONFLICT DO NOTHING`,
-        [id, details.genreSlugs]
-      )
-    }
+    await addGenres(trx, id, details?.genreSlugs ?? [])
   })
 }
