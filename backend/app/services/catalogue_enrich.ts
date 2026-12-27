@@ -171,6 +171,46 @@ export function agreedStatus(series: any, manga: any): PublicationStatus | null 
   return new Set(statuses).size === 1 ? statuses[0] : null
 }
 
+/**
+ * Chapitres des saisons precedentes, quand le compteur repart de 1 a chaque
+ * saison ("S1: 78 Chapters, S2: 337 Chapters, S3: 235 Chapters", dernier
+ * chapitre 235). 0 dans le doute : il faut que la derniere saison corresponde
+ * au dernier chapitre, et qu'aucune plage "(58-100)" ne montre une
+ * numerotation continue.
+ */
+export function previousSeasons(series: any): number {
+  const latest = Number(series?.latest_chapter)
+  const seasons = String(series?.status ?? '')
+    .split('\n')
+    .flatMap((line) => {
+      const season = line.match(/^[\s*]*S(?:eason\s*)?(\d+)[\s*]*:[\s*]*(\d+)\s+Chapters?\b(.*)$/i)
+      return season ? [{ chapters: Number(season[2]), range: /\d\s*\\?[-~]/.test(season[3]) }] : []
+    })
+  const last = seasons.at(-1)
+  if (!last || seasons.length < 2 || seasons.some(({ range }) => range)) return 0
+  // Quelques chapitres d'ecart : la traduction suit la version originale.
+  if (latest > last.chapters + 1 || latest < last.chapters - 3) return 0
+  return seasons.slice(0, -1).reduce((sum, { chapters }) => sum + chapters, 0)
+}
+
+/** Series WEBTOON francaise et anglaise citees par les sources. */
+export function officialWebtoonLinks(series: any, manga: any) {
+  const text = `${series?.description ?? ''} ${manga?.attributes?.links?.engtl ?? ''}`
+  const found = new Map<'fr' | 'en', string>()
+  const pattern =
+    /https?:\/\/www\.webtoons\.com\/(fr|en)\/([\w-]+)\/([\w-]+)\/list\?title_no=(\d+)/gi
+  for (const [, language, genre, slug, titleNo] of text.matchAll(pattern)) {
+    const key = language.toLowerCase() as 'fr' | 'en'
+    if (!found.has(key)) {
+      found.set(
+        key,
+        `https://www.webtoons.com/${key}/${genre}/${slug}/list?title_no=${titleNo}`.toLowerCase()
+      )
+    }
+  }
+  return found
+}
+
 const DAY_MS = 24 * 3600 * 1000
 /** Fenetre observee, et nombre de sorties sans lequel rien n'est deduit. */
 const RHYTHM_WINDOW_DAYS = 120

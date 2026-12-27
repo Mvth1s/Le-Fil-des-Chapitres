@@ -797,6 +797,11 @@ Mesure sur une autre machine qu'alwaysdata : les écarts comptent, pas les valeu
 Lancé chaque nuit par `update-catalogue.yml`, ou à la main : Actions > Update catalogue > Run
 workflow, branche `main`. Règles détaillées : `backend/app/services/catalogue_sync.ts`.
 
+GitHub lance les tâches planifiées avec plusieurs heures de retard (près de 7 h fin décembre 2026).
+Le workflow a donc quatre horaires, de 20 h 17 à 4 h 17 UTC : le premier qui démarre fait le relevé,
+les suivants s'arrêtent sans message Discord si un relevé a moins de 15 heures. Un lancement à la main
+n'est jamais sauté.
+
 ---
 
 ## Notifications Discord (facultatif)

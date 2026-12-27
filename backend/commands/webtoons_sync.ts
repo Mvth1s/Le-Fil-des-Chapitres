@@ -1,6 +1,6 @@
 import { BaseCommand, flags } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
-import { syncCatalogue } from '#services/catalogue_sync'
+import { syncCatalogue, wasRecentlySynced } from '#services/catalogue_sync'
 import { purgeExpiredSignups } from '#services/signup_requests'
 import { readingAlert } from '#services/reading_alert'
 import { syncSummary } from '#services/sync_summary'
@@ -13,8 +13,11 @@ const SUMMARY_MARKER = '=== BILAN ==='
  */
 const READING_MARKER = '=== LECTURES ==='
 
+/** Releve deja fait cette nuit : le workflow n'envoie rien. */
+const SKIPPED_MARKER = '=== DEJA FAIT ==='
+
 /**
- * node ace webtoons:sync [--dry-run]
+ * node ace webtoons:sync [--dry-run] [--if-due]
  *
  * Complete les fiches et releve les derniers chapitres (regles detaillees
  * dans services/catalogue_sync.ts). Code de sortie 1 si toutes les fiches
@@ -28,7 +31,14 @@ export default class WebtoonsSyncCommand extends BaseCommand {
   @flags.boolean({ description: 'Show what would change without writing anything' })
   declare dryRun: boolean
 
+  @flags.boolean({ description: 'Do nothing if a sync ran in the last 15 hours' })
+  declare ifDue: boolean
+
   async run() {
+    if (this.ifDue && (await wasRecentlySynced())) {
+      this.logger.log(SKIPPED_MARKER)
+      return
+    }
     const start = Date.now()
     // Le releve passe chaque nuit : il efface aussi les demandes d'inscription
     // restees sans reponse (30 jours).

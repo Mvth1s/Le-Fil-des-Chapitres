@@ -813,6 +813,7 @@ Dancing Script et Playfair Display (romain et italique) sont servies en woff2 va
 | `/conditions` | Conditions d'utilisation | Règles du catalogue, compte, modération. Publique |
 | `/connexion` | Connexion | Pseudo ou e-mail et mot de passe. `?redirect=` : page de retour (chemin interne uniquement, sinon `/`). `?reinitialise=1` : message après réinitialisation. Publique |
 | `/inscription` | Inscription | Demande de compte, ou inscription directe avec `?token=` (invitation). Publique |
+| `/a-verifier` | Fiches à vérifier | Fiches sans source, couverture, résumé français ou auteur connu. Administrateur seulement |
 | `/demandes` | Demandes d'inscription | Accepter ou refuser les comptes en attente. Administrateur seulement |
 | `/reinitialisation` | Nouveau mot de passe | Lit `?token=` (lien de réinitialisation). Publique |
 
@@ -839,6 +840,7 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 | `DELETE` | `/api/user/sessions` | Fermer les sessions des autres appareils, `200` `{ closed }` |
 | `DELETE` | `/api/user/account` | Supprimer son compte (`currentPassword`), `204` ; `409` pour un administrateur |
 | `POST` | `/api/auth/reset-password` | Nouveau mot de passe (`token`, `password`), `204`. Publique |
+| `GET` | `/api/catalogue-issues` | Admin : fiches incomplètes et ce qui leur manque (`source`, `cover`, `summary`, `author`) |
 | `GET` | `/api/signup-requests` | Admin : demandes d'inscription en attente |
 | `POST` | `/api/signup-requests/:id/approve` | Admin : accepter une demande, `204` ; `404` si elle est déjà traitée ou expirée |
 | `DELETE` | `/api/signup-requests/:id` | Admin : refuser une demande (compte supprimé), `204` ; `404` de même |
@@ -861,7 +863,7 @@ Règles de contrat de l'authentification :
 
 | Méthode | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/catalogue` | Une page de fiches : `{ data, entries, options, meta }`. Paramètres facultatifs : `page`, `perPage` (48, 100 au plus), `q`, `author`, `genre`, `theme`, `audience` (slugs), `country`, `status` (compte connecté, `none` = hors de ma liste), `sort` (`title`, `recent`, `chapters`). `entries` : entrées du compte connecté sur ces fiches, `[]` pour un visiteur |
+| `GET` | `/api/catalogue` | Une page de fiches : `{ data, entries, options, meta }`. Paramètres facultatifs : `page`, `perPage` (48, 100 au plus), `q`, `author`, `genre`, `theme`, `audience` (slugs), `country`, `status` (compte connecté, `none` = hors de ma liste), `sort` (`title`, `recent`, `chapters`). `meta.approximate` : aucun titre exact pour `q`, les fiches renvoyées sont les plus proches. `entries` : entrées du compte connecté sur ces fiches, `[]` pour un visiteur |
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/catalogue-lookup?title=` | Chercher un titre sur MangaUpdates, 8 résultats au plus ; 40 recherches par quart d'heure et par compte |
 | `GET` | `/api/catalogue-lookup/:sourceId` | Champs du formulaire d'ajout, complétés par MangaDex ; `502` si un site ne répond pas |

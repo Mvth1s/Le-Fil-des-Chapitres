@@ -1,6 +1,6 @@
 {
   "name": "frontend",
-  "version": "0.16.2",
+  "version": "0.17.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -33,6 +33,18 @@
   },
   "overrides": {
     "cross-spawn": "7.1.2",
-    "tar": "^8.1.9"
+    "tar": "^8.1.9",
+    "editorconfig": {
+      "minimatch": "11.0.18"
+    },
+    "readdir-glob": {
+      "minimatch": "11.0.18"
+    },
+    "js-beautify": {
+      "glob": "14.0.9"
+    },
+    "eslint-plugin-import-x": {
+      "minimatch": "11.0.18"
+    }
   }
 }
