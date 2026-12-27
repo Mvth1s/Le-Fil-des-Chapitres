@@ -115,9 +115,11 @@ export async function refreshCatalogue(options: {
       if (!row.cover_url || !isTrustedCover(row.cover_url)) replace('cover_url', coverFrom(series))
       const summary = official ?? details?.descriptionFr
       replace('description_fr', summary?.slice(0, 10_000))
-      const author = authorsFrom(series, manga)
+      // MangaDex seul cite parfois la plateforme ("Weibo Comic") comme auteur :
+      // il ne remplace pas un nom deja saisi.
+      const author = series ? authorsFrom(series, manga) : null
       if (author && !sameNames(row.author, author)) replace('author', author)
-      const artist = details?.artist
+      const artist = series || !row.artist ? details?.artist : null
       if (artist && !sameNames(row.artist, artist)) replace('artist', artist)
       replace('origin_country', details?.country)
       if (!row.description_en) replace('description_en', details?.descriptionEn)
