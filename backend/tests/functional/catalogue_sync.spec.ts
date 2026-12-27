@@ -3,7 +3,12 @@ import testUtils from '@adonisjs/core/services/test_utils'
 import Webtoon from '#models/webtoon'
 import WebtoonLink from '#models/webtoon_link'
 import { rhythmFrom } from '#services/catalogue_enrich'
-import { latestFromWebtoonRss, syncCatalogue, type FetchJson } from '#services/catalogue_sync'
+import {
+  latestFromWebtoonRss,
+  syncCatalogue,
+  wasRecentlySynced,
+  type FetchJson,
+} from '#services/catalogue_sync'
 
 const MANGADEX_ID = '11111111-2222-4333-8444-555555555555'
 const SOURCE = { mangaupdatesId: 'abc1234' }
@@ -122,6 +127,56 @@ test.group('Synchronisation du catalogue', (group) => {
     assert.lengthOf(webtoon.genres, 0)
     assert.equal(webtoon.latestChapterFr, 12)
     assert.equal(webtoon.latestChapterEn, 45)
+  })
+
+  test('ajoute les liens WEBTOON officiels, verifies par leur flux', async ({ assert }) => {
+    const webtoon = await Webtoon.create({ title: 'Sync liens', author: 'Auteur', ...SOURCE })
+    await webtoon
+      .related('links')
+      .create({ url: 'https://tapas.io/series/titre', language: 'en', position: 0 })
+    const description = `A hunter.
+      [FR](https://www.webtoons.com/fr/ACTION/titre/list?title_no=12)
+      [EN](https://www.webtoons.com/en/action/retiree/list?title_no=99)`
+    const sync = (latest: number) =>
+      syncCatalogue({
+        noDelay: true,
+        rhythm: false,
+        get: fakeGet({ fr: [], en: [] }, { series: { description, latest_chapter: latest } }),
+      })
+    const urls = async () => {
+      const links = await webtoon.related('links').query().orderBy('position')
+      return links.map(({ url }) => url)
+    }
+
+    // Le flux s'arrete a 96 : un extrait pour une serie de 900 chapitres.
+    await sync(900)
+    assert.deepEqual(await urls(), ['https://tapas.io/series/titre'])
+
+    await webtoon.merge({ latestChapterEn: null }).save()
+    const report = await sync(100)
+    const expected = [
+      'https://tapas.io/series/titre',
+      'https://www.webtoons.com/fr/action/titre/list?title_no=12',
+    ]
+    assert.deepEqual(await urls(), expected)
+    assert.equal(report.changes[0].links, 1)
+    await webtoon.refresh()
+    assert.equal(webtoon.latestChapterFr, 96)
+
+    const again = await sync(100)
+    assert.deepEqual(await urls(), expected)
+    assert.lengthOf(again.changes, 0)
+  })
+
+  test('releve deja fait cette nuit', async ({ assert }) => {
+    const webtoon = await Webtoon.create({ title: 'Sync garde', author: 'Auteur', ...SOURCE })
+    assert.isFalse(await wasRecentlySynced())
+    await run([], [])
+    assert.isTrue(await wasRecentlySynced())
+    await Webtoon.query()
+      .where('id', webtoon.id)
+      .update({ synced_at: new Date(Date.now() - 20 * 3600 * 1000) })
+    assert.isFalse(await wasRecentlySynced())
   })
 
   test('ne remplace pas les champs deja remplis', async ({ assert }) => {

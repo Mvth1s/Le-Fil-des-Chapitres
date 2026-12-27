@@ -9,10 +9,13 @@ import {
   coverFrom,
   exactMatch,
   newTitles,
+  officialWebtoonLinks,
+  previousSeasons,
   rhythmFrom,
   titlesFrom,
   type FoundTitle,
 } from '#services/catalogue_enrich'
+import { MAX_LINKS } from '#validators/webtoon_details_rules'
 import { normalizeTitle } from '#services/title_normalizer'
 import { cleanSummary } from '#services/webtoon_description'
 
@@ -36,7 +39,8 @@ import { cleanSummary } from '#services/webtoon_description'
 |   une saisie manuelle plus recente ne fait pas reculer le compteur.
 |   Le total de la fiche suit le plus grand des deux, sans jamais baisser.
 | - A chaque passage aussi : titres alternatifs (ajoutes, jamais retires),
-|   auteur et couverture s'ils manquent, etat de la serie quand les sources
+|   liens WEBTOON officiels cites par les sources, auteur et couverture
+|   s'ils manquent, etat de la serie quand les sources
 |   s'accordent (une serie terminee n'est jamais rouverte).
 | - Une fois par semaine : jour et frequence de parution, s'ils manquent.
 */
@@ -352,7 +356,11 @@ export async function readSources(
     // null : aucune de ces deux sources, rien pour completer la fiche.
     details: details.length > 0 ? mergeDetails(details) : null,
     fr: await latest('fr'),
-    en: highest([toChapter(series?.latest_chapter), await latest('en')]),
+    en: highest([
+      // Numerotation qui repart de 1 a chaque saison : on compte depuis le debut.
+      toChapter(Number(series?.latest_chapter) + previousSeasons(series)),
+      await latest('en'),
+    ]),
   }
 }
 
@@ -405,6 +413,45 @@ async function readWebtoon(row: Row, get: FetchJson, onError: (message: string) 
     }
   }
   return latest
+}
+
+/** Sous cette part des chapitres connus, un flux ne montre qu'un extrait. */
+const MIN_FEED_SHARE = 0.2
+
+/**
+ * Liens WEBTOON cites par les sources, pour les langues ou la fiche n'en a
+ * pas. Chacun est verifie par son flux : une serie retiree, ou dont seuls les
+ * premiers episodes sont publics, n'est pas ajoutee.
+ */
+async function findOfficialLinks(
+  row: Row,
+  sources: Awaited<ReturnType<typeof readSources>>,
+  get: FetchJson
+) {
+  const known = Math.max(
+    sources.fr ?? 0,
+    sources.en ?? 0,
+    row.latest_chapter_fr ?? 0,
+    row.latest_chapter_en ?? 0
+  )
+  const links: { language: 'fr' | 'en'; url: string; latest: number }[] = []
+  const official = officialWebtoonLinks(sources.series, sources.manga)
+  // Le francais d'abord : il devient le lien principal d'une fiche sans lien.
+  for (const language of ['fr', 'en'] as const) {
+    const url = official.get(language)
+    if (!url) continue
+    if (row.webtoon_urls.some((existing) => existing.includes(`webtoons.com/${language}/`))) {
+      continue
+    }
+    const feed = webtoonFeedUrl(url)
+    if (!feed) continue
+    const latest = await get(feed).then(
+      (xml) => latestFromWebtoonRss(String(xml)),
+      () => null
+    )
+    if (latest !== null && latest >= known * MIN_FEED_SHARE) links.push({ language, url, latest })
+  }
+  return links
 }
 
 function errorMessage(error: unknown) {
@@ -481,6 +528,8 @@ export interface SyncReport {
     status?: PublicationStatus
     /** Nombre de titres alternatifs ajoutes. */
     titles?: number
+    /** Nombre de liens WEBTOON officiels ajoutes. */
+    links?: number
   }[]
   /** Fiches sans source qu'aucun titre identique ne permet de relier. */
   unlinked: { title: string; reason: string }[]
@@ -550,8 +599,11 @@ export async function syncCatalogue(options: {
       }
       const sources = await readSources(row, politeGet)
       const webtoon = await readWebtoon(row, politeGet, (message) => addError(row, message))
-      const fr = highest([sources.fr, webtoon.fr])
-      const en = highest([sources.en, webtoon.en])
+      const links = await findOfficialLinks(row, sources, politeGet)
+      const feed = (language: 'fr' | 'en') =>
+        links.find((link) => link.language === language)?.latest ?? null
+      const fr = highest([sources.fr, webtoon.fr, feed('fr')])
+      const en = highest([sources.en, webtoon.en, feed('en')])
       const { details, series, manga } = sources
       const first = row.synced_at === null && details !== null
       const change = (known: number | null, found: number | null): ChapterChange =>
@@ -581,11 +633,12 @@ export async function syncCatalogue(options: {
           status,
           titles,
           rhythm: releases,
+          links,
         })
       report.checked++
       if (first) report.completed++
       if (newer) report.newChapters++
-      if (first || newer || linked || status || titles.length > 0) {
+      if (first || newer || linked || status || titles.length > 0 || links.length > 0) {
         report.changes.push({
           id: row.id,
           title: row.title,
@@ -594,6 +647,7 @@ export async function syncCatalogue(options: {
           ...(linked && { linked }),
           ...(status && { status }),
           ...(titles.length > 0 && { titles: titles.length }),
+          ...(links.length > 0 && { links: links.length }),
         })
         log(`${row.title} : FR ${fr ?? '-'}, EN ${en ?? '-'}${first ? ', fiche completee' : ''}`)
       }
@@ -605,6 +659,22 @@ export async function syncCatalogue(options: {
   }
   if (!dryRun) await raiseTotals()
   return report
+}
+
+/** Evite deux releves la meme nuit : le workflow a plusieurs horaires. */
+export async function wasRecentlySynced(hours = 15) {
+  const [{ recent, tracked }] = await db
+    .from('webtoons')
+    .whereNull('deleted_at')
+    .select(
+      db.raw(
+        `count(*) FILTER (WHERE synced_at > now() - make_interval(hours => ?)) AS recent,
+         count(*) FILTER (WHERE mangaupdates_id IS NOT NULL OR mangadex_id IS NOT NULL) AS tracked`,
+        [hours]
+      )
+    )
+  // La moitie au moins : un releve interrompu tot est refait.
+  return Number(recent) > 0 && Number(recent) * 2 >= Number(tracked)
 }
 
 /**
@@ -667,6 +737,7 @@ async function save(
     status: PublicationStatus | null
     titles: FoundTitle[]
     rhythm: ReturnType<typeof rhythmFrom>
+    links: { language: string; url: string }[]
   }
 ) {
   const { details, descriptionFr, synced, fr, en, titles } = values
@@ -713,6 +784,16 @@ async function save(
         id,
       ] as any[]
     )
+    // Apres les liens deja presents : le lien principal ne change pas.
+    for (const { language, url } of values.links) {
+      await trx.rawQuery(
+        `INSERT INTO webtoon_links (id, webtoon_id, url, language, position)
+         SELECT ?::uuid, ?::uuid, ?, ?, COALESCE(MAX(position) + 1, 0)
+         FROM webtoon_links WHERE webtoon_id = ?::uuid HAVING count(*) < ?
+         ON CONFLICT (webtoon_id, url) DO NOTHING`,
+        [randomUUID(), id, url, language, id, MAX_LINKS]
+      )
+    }
     // Les deux ensemble, et seulement si rien n'a ete saisi.
     if (values.rhythm) {
       await trx

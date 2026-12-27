@@ -40,6 +40,7 @@ const fetched = vi.hoisted(() => ({
   list: [] as UserWebtoon[],
   total: undefined as number | undefined,
   lastPage: 1,
+  approximate: false,
 }))
 
 // useFetch remplace : le serveur filtre et pagine, la page affiche ce qu'il
@@ -59,7 +60,7 @@ mockNuxtImport('useFetch', () => (_url: string, options: { query: { value: Recor
         ],
         countries: ['KR'],
       },
-      meta: { total: fetched.total ?? fetched.catalogue.length, page: 1, perPage: 48, lastPage: fetched.lastPage },
+      meta: { total: fetched.total ?? fetched.catalogue.length, page: 1, perPage: 48, lastPage: fetched.lastPage, approximate: fetched.approximate },
     }),
     status: ref('success'),
     error: ref(null),
@@ -76,6 +77,7 @@ beforeEach(() => {
   fetched.list = []
   fetched.total = undefined
   fetched.lastPage = 1
+  fetched.approximate = false
   fetchMock.mockReset()
 })
 
@@ -96,6 +98,14 @@ describe('page catalogue : recherche et ?q=', () => {
     expect(wrapper.get('label[for="catalogue-search"]').text()).toBe(
       'Rechercher par titre, titre alternatif, auteur ou artiste'
     )
+  })
+
+  it('annonce les titres proches quand aucun titre exact ne correspond', async () => {
+    const exact = await mountSuspended(CataloguePage, { route: '/catalogue?q=solo' })
+    expect(exact.find('.approximate').exists()).toBe(false)
+    fetched.approximate = true
+    const close = await mountSuspended(CataloguePage, { route: '/catalogue?q=sollo' })
+    expect(close.get('.approximate').text()).toContain('« sollo »')
   })
 
   it('?q=x pre-remplit le champ de recherche', async () => {

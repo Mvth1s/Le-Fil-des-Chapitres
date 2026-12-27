@@ -174,6 +174,7 @@ PUT    /api/user/password
 DELETE /api/user/sessions
 DELETE /api/user/account
 POST   /api/auth/reset-password    (public)
+GET    /api/catalogue-issues
 GET    /api/signup-requests
 POST   /api/signup-requests/:id/approve
 DELETE /api/signup-requests/:id
@@ -221,7 +222,7 @@ GET    /api/stats/activity
 
 Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
 `POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
-`DELETE /api/trash/:id`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+`DELETE /api/trash/:id`, `/api/catalogue-issues`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
 pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.
@@ -327,7 +328,7 @@ node ace db:seed                                   # dev : affiche le mot de pas
 node ace user:invite [--email=...] [--base-url=...] [--json]     # lien /inscription?token=...
 node ace user:reset-password <email|pseudo> [--base-url=...]      # lien /reinitialisation?token=...
 node ace user:role <pseudo> <admin|user>                          # refuse de retrograder le dernier admin
-node ace webtoons:sync [--dry-run]                                # releve du catalogue (chaque nuit en production)
+node ace webtoons:sync [--dry-run] [--if-due]                              # releve du catalogue (chaque nuit en production)
 node ace webtoons:refresh [--dry-run]                             # remplace couvertures, resumes et credits par ceux des sources
 node ace make:controller Webtoons
 node ace make:validator webtoon

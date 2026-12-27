@@ -23,6 +23,7 @@ const CoversController = () => import('#controllers/covers_controller')
 const CatalogueLookupController = () => import('#controllers/catalogue_lookup_controller')
 const ReadingSitesController = () => import('#controllers/reading_sites_controller')
 const AccountController = () => import('#controllers/account_controller')
+const CatalogueIssuesController = () => import('#controllers/catalogue_issues_controller')
 const SignupRequestsController = () => import('#controllers/signup_requests_controller')
 const AuthController = () => import('#controllers/auth_controller')
 
@@ -121,6 +122,9 @@ router
     // Corbeille (roadmap etape 19), reservee a l'admin (etape 25).
     router.get('/trash', [TrashController, 'index']).use(middleware.admin())
     router.delete('/trash/:id', [TrashController, 'destroy']).use(middleware.admin())
+
+    // Fiches a completer, page /a-verifier.
+    router.get('/catalogue-issues', [CatalogueIssuesController, 'index']).use(middleware.admin())
 
     // Demandes d'inscription, reservees a l'admin.
     router.get('/signup-requests', [SignupRequestsController, 'index']).use(middleware.admin())

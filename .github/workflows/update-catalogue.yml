@@ -11,7 +11,12 @@ name: Update catalogue
 
 on:
   schedule:
-    # 04:17 UTC : heure creuse, minute decalee (GitHub est charge a l'heure pile).
+    # GitHub lance ces taches en retard : pres de 7 h les 25, 26 et 27/12/2026.
+    # Plusieurs horaires, donc ; le premier qui passe fait le releve, les
+    # autres s'arretent aussitot (--if-due, backend/commands/webtoons_sync.ts).
+    - cron: '17 20 * * *'
+    - cron: '17 22 * * *'
+    - cron: '17 1 * * *'
     - cron: '17 4 * * *'
   workflow_dispatch:
     inputs:
@@ -80,11 +85,12 @@ jobs:
           DB_NAME: ${{ secrets.DB_NAME }}
           DB_OWNER_USER: ${{ secrets.DB_OWNER_USER }}
           DB_OWNER_PASSWORD: ${{ secrets.DB_OWNER_PASSWORD }}
-          MODE: ${{ inputs.mode || 'releve' }}
+          MODE: ${{ inputs.mode || 'planifie' }}
         run: |
           case "$MODE" in
             verifier) command=(webtoons:refresh --dry-run) ;;
             actualiser) command=(webtoons:refresh) ;;
+            planifie) command=(webtoons:sync --if-due) ;;
             *) command=(webtoons:sync) ;;
           esac
           throwaway_app_key=$(openssl rand -hex 16)
@@ -132,6 +138,7 @@ jobs:
           STATUS: ${{ job.status }}
         run: |
           log="$RUNNER_TEMP/sync.log"
+          if grep -qsx '=== DEJA FAIT ===' "$log"; then exit 0; fi
           summary=$([ -f "$log" ] && sed -e '1,/^=== BILAN ===$/d' -e '/^=== LECTURES ===$/,$d' "$log" || true)
           if [ "$STATUS" != success ]; then
             export TITLE="Relevé du catalogue en échec" COLOR=13147045

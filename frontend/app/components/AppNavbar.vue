@@ -188,6 +188,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         {{ t("Demandes d'inscription") }}
         <span v-if="pendingSignups" class="nav__count">{{ pendingSignups }}</span>
       </NuxtLink>
+      <NuxtLink v-if="isAdmin" to="/a-verifier" class="menu-item">{{ t('Fiches à vérifier') }}</NuxtLink>
       <div class="nav__account-theme">
         <span aria-hidden="true">{{ t('Thème') }}</span>
         <ThemeSwitcher />

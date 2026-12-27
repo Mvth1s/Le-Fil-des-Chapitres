@@ -2,6 +2,7 @@ import db from '@adonisjs/lucid/services/db'
 import type { Infer } from '@vinejs/vine/types'
 import type { GenreKind } from '#models/genre'
 import type { OriginCountry } from '#models/webtoon'
+import { closestWebtoons } from '#services/title_matcher'
 import { listWebtoons } from '#services/catalogue_list'
 import type { searchCatalogueValidator } from '#validators/search_catalogue'
 
@@ -30,11 +31,25 @@ function likePattern(text: string) {
   return `%${fold.replace(/[\\%_]/g, '\\$&')}%`
 }
 
-/** userId : compte connecte, pour le filtre de statut. null = visiteur. */
+/**
+ * userId : compte connecte, pour le filtre de statut. null = visiteur.
+ * Aucun resultat : seconde recherche parmi les titres proches (faute de
+ * frappe), signalee par meta.approximate.
+ */
 export async function searchCatalogue(criteria: CatalogueCriteria, userId: string | null) {
+  const exact = await searchPage(criteria, userId)
+  if (!criteria.q || exact.meta.total > 0) return exact
+  const close = await closestWebtoons(criteria.q)
+  return close.length > 0 ? searchPage(criteria, userId, close) : exact
+}
+
+/** close : fiches retenues a la place de la recherche, dans cet ordre. */
+async function searchPage(criteria: CatalogueCriteria, userId: string | null, close?: string[]) {
   const query = db.from('webtoons').whereNull('webtoons.deleted_at')
 
-  if (criteria.q) {
+  if (close) {
+    query.whereIn('webtoons.id', close)
+  } else if (criteria.q) {
     const pattern = likePattern(criteria.q)
     query.where((search) => {
       for (const column of ['webtoons.title', 'webtoons.author', 'webtoons.artist']) {
@@ -73,6 +88,7 @@ export async function searchCatalogue(criteria: CatalogueCriteria, userId: strin
   // Page trop grande (lien ancien) : la derniere, plutot qu'une page vide.
   const page = Math.min(criteria.page ?? 1, lastPage)
 
+  if (close) query.orderByRaw('array_position(?::uuid[], webtoons.id)', [close])
   if (criteria.sort === 'recent') query.orderBy('webtoons.created_at', 'desc')
   if (criteria.sort === 'chapters') query.orderByRaw('webtoons.chapters_total DESC NULLS LAST')
   const rows: { id: string }[] = await query
@@ -91,7 +107,7 @@ export async function searchCatalogue(criteria: CatalogueCriteria, userId: strin
   )
   return {
     data: ids.flatMap((id) => byId.get(id) ?? []),
-    meta: { total, page, perPage, lastPage },
+    meta: { total, page, perPage, lastPage, approximate: close !== undefined && total > 0 },
   }
 }
 
