@@ -224,9 +224,30 @@ async function handleAddToList() {
           </template>
         </AppPageHeader>
 
-        <div v-if="webtoon.genres.length > 0" class="detail__genres">
-          <AppGenreTag v-for="genre in webtoon.genres" :key="genre.id" :name="genre.name" />
-        </div>
+        <section
+          v-if="webtoon.alternativeTitles?.length"
+          class="detail__alt-titles"
+          aria-labelledby="alt-titles-title"
+        >
+          <h2 id="alt-titles-title" class="detail__alt-titles-title">{{ t('Autres titres') }}</h2>
+          <ul class="detail__alt-titles-list">
+            <AlternativeTitleItem
+              v-for="alternative in alternativeTitles.main"
+              :key="alternative.id"
+              :alternative="alternative"
+            />
+          </ul>
+          <details v-if="alternativeTitles.more.length > 0" class="detail__alt-titles-more">
+            <summary>{{ t('Voir plus ({0})', [alternativeTitles.more.length]) }}</summary>
+            <ul class="detail__alt-titles-list">
+              <AlternativeTitleItem
+                v-for="alternative in alternativeTitles.more"
+                :key="alternative.id"
+                :alternative="alternative"
+              />
+            </ul>
+          </details>
+        </section>
 
         <div class="detail__meta">
           <!-- Rythme de parution (roadmap etape 17). -->
@@ -246,7 +267,44 @@ async function handleAddToList() {
           </p>
         </div>
 
+        <dl v-if="facts.length > 0" class="detail__facts">
+          <div v-for="fact in facts" :key="fact.label">
+            <dt>{{ fact.label }}</dt>
+            <dd v-if="fact.label === t('Pays') && webtoon.originCountry">
+              <CountryFlag :country="webtoon.originCountry" />
+            </dd>
+            <dd v-else>{{ fact.value }}</dd>
+          </div>
+        </dl>
+
+        <div v-if="webtoon.genres.length > 0" class="detail__genres">
+          <AppGenreTag v-for="genre in webtoon.genres" :key="genre.id" :name="genre.name" />
+        </div>
+
         <WebtoonSummary :webtoon="webtoon" />
+
+        <section v-if="webtoon.links?.length || listEntry" class="detail__read" aria-labelledby="links-title">
+          <h2 id="links-title">{{ t('Lire ce webtoon') }}</h2>
+          <ul v-if="webtoon.links?.length || listEntry?.personalLink" class="detail__links">
+            <li v-if="listEntry?.personalLink">
+              <AppButton :href="listEntry.personalLink" variant="outline" size="sm">
+                {{ t('{0} (ton lien)', [linkSite(listEntry.personalLink)]) }}
+              </AppButton>
+            </li>
+            <li v-for="link in webtoon.links" :key="link.url">
+              <AppButton :href="link.url" variant="outline" size="sm">
+                {{ linkSite(link.url) }} ({{ t(LINK_LANGUAGE_LABELS[link.language]) }})
+              </AppButton>
+            </li>
+          </ul>
+          <PersonalLink
+            v-if="listEntry"
+            :link="listEntry.personalLink"
+            :saving="saving"
+            :error="editErrors.personalLink"
+            :save="savePersonalLink"
+          />
+        </section>
 
         <section class="my-list" aria-labelledby="my-list-title">
           <h2 id="my-list-title" ref="listTitle" tabindex="-1" class="my-list__title">{{ t('Ma liste') }}</h2>
@@ -317,64 +375,6 @@ async function handleAddToList() {
               {{ adding ? t('Ajout...') : t('Ajouter à ma liste') }}
             </AppButton>
           </form>
-        </section>
-
-        <section v-if="webtoon.links?.length || listEntry" class="detail__read" aria-labelledby="links-title">
-          <h2 id="links-title">{{ t('Lire ce webtoon') }}</h2>
-          <ul v-if="webtoon.links?.length || listEntry?.personalLink" class="detail__links">
-            <li v-if="listEntry?.personalLink">
-              <AppButton :href="listEntry.personalLink" variant="outline" size="sm">
-                {{ t('{0} (ton lien)', [linkSite(listEntry.personalLink)]) }}
-              </AppButton>
-            </li>
-            <li v-for="link in webtoon.links" :key="link.url">
-              <AppButton :href="link.url" variant="outline" size="sm">
-                {{ linkSite(link.url) }} ({{ t(LINK_LANGUAGE_LABELS[link.language]) }})
-              </AppButton>
-            </li>
-          </ul>
-          <PersonalLink
-            v-if="listEntry"
-            :link="listEntry.personalLink"
-            :saving="saving"
-            :error="editErrors.personalLink"
-            :save="savePersonalLink"
-          />
-        </section>
-
-        <dl v-if="facts.length > 0" class="detail__facts">
-          <div v-for="fact in facts" :key="fact.label">
-            <dt>{{ fact.label }}</dt>
-            <dd v-if="fact.label === t('Pays') && webtoon.originCountry">
-              <CountryFlag :country="webtoon.originCountry" />
-            </dd>
-            <dd v-else>{{ fact.value }}</dd>
-          </div>
-        </dl>
-
-        <section
-          v-if="webtoon.alternativeTitles?.length"
-          class="detail__alt-titles"
-          aria-labelledby="alt-titles-title"
-        >
-          <h2 id="alt-titles-title" class="detail__alt-titles-title">{{ t('Autres titres') }}</h2>
-          <ul class="detail__alt-titles-list">
-            <AlternativeTitleItem
-              v-for="alternative in alternativeTitles.main"
-              :key="alternative.id"
-              :alternative="alternative"
-            />
-          </ul>
-          <details v-if="alternativeTitles.more.length > 0" class="detail__alt-titles-more">
-            <summary>{{ t('Voir plus ({0})', [alternativeTitles.more.length]) }}</summary>
-            <ul class="detail__alt-titles-list">
-              <AlternativeTitleItem
-                v-for="alternative in alternativeTitles.more"
-                :key="alternative.id"
-                :alternative="alternative"
-              />
-            </ul>
-          </details>
         </section>
 
         <ReadingHistory
@@ -464,9 +464,18 @@ async function handleAddToList() {
 }
 
 .detail__alt-titles-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
   margin: 0;
-  padding-left: var(--space-5);
+  padding: 0;
+  list-style: none;
   overflow-wrap: anywhere;
+}
+
+/* Titres a la suite, pour garder l'essentiel de la fiche en haut de l'ecran. */
+.detail__alt-titles-list li:not(:last-child)::after {
+  content: ' \00b7';
 }
 
 /* 44px de haut au toucher, comme les boutons. */
