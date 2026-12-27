@@ -4,7 +4,7 @@
 | seul proprietaire). Sous-domaines compris. Ajouter un site ici suffit.
 | Verifies le 25/12/2026 : webtoons.com, ono.live, lezhin.fr, allskreen.com,
 | tapas.io, tappytoon.com, manta.net, lezhin et toomics (guides et fiches de
-| l'editeur). Les autres sont connus mais n'ont pas ete relus un a un.
+| l'editeur) ; le 27/12/2026 : mangatoon.mobi, webcomicsapp.com, ac.qq.com. Les autres sont connus mais n'ont pas ete relus un a un.
 */
 export const OFFICIAL_SITES = [
   'webtoons.com',
@@ -27,6 +27,9 @@ export const OFFICIAL_SITES = [
   'comic.naver.com',
   'webtoon.kakao.com',
   'page.kakao.com',
+  'mangatoon.mobi',
+  'webcomicsapp.com',
+  'ac.qq.com',
 ] as const
 
 export function isOfficialLink(url: string): boolean {

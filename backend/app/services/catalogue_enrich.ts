@@ -227,13 +227,15 @@ export function rhythmFrom(
 /**
  * Serie MangaUpdates d'une fiche sans source : un titre identique, et un seul
  * resultat qui le porte. Plusieurs series du meme nom : a relier a la main.
+ * Un manga japonais aussi : ce catalogue suit des webtoons, l'homonyme est
+ * presque toujours une autre oeuvre ("Doctor & Daughter", 27/12/2026).
  */
 export function exactMatch(
   results: any[],
   titles: string[]
 ): { sourceId: string } | { reason: string } {
   const wanted = new Set(titles.map(normalizeTitle).filter(Boolean))
-  const ids = new Set(
+  const matches = new Map<string, string>(
     results
       .filter(({ record }) => COMIC_TYPES.includes(record.type))
       .filter((result) =>
@@ -241,9 +243,10 @@ export function exactMatch(
           (title) => title && wanted.has(normalizeTitle(decodeEntities(String(title))))
         )
       )
-      .map(({ record }) => toSourceId(record.series_id))
+      .map(({ record }) => [toSourceId(record.series_id), record.type])
   )
-  if (ids.size === 0) return { reason: 'aucun titre identique' }
-  if (ids.size > 1) return { reason: `${ids.size} séries du même nom` }
-  return { sourceId: [...ids][0] }
+  if (matches.size === 0) return { reason: 'aucun titre identique' }
+  if (matches.size > 1) return { reason: `${matches.size} séries du même nom` }
+  const [[sourceId, type]] = matches
+  return type === 'Manga' ? { reason: 'un manga japonais porte ce nom' } : { sourceId }
 }

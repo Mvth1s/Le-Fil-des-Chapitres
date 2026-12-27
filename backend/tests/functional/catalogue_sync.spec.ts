@@ -306,6 +306,11 @@ test.group('Synchronisation du catalogue', (group) => {
     const twice = await runWith({ results: [...results, record('xxx1234', 'Sync lien')] })
     assert.deepEqual(twice.unlinked, [{ title: 'Sync lien', reason: '2 séries du même nom' }])
 
+    const homonym = await runWith({ results: [record('abc1234', 'Sync lien', 'Manga')] })
+    assert.deepEqual(homonym.unlinked, [
+      { title: 'Sync lien', reason: 'un manga japonais porte ce nom' },
+    ])
+
     const report = await runWith({
       results,
       series: { image: { url: { original: 'https://cdn.example.test/a.jpg' } } },

@@ -6,6 +6,17 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-27
+
+### Ajouté
+
+- MangaToon, WebComics et Tencent (ac.qq.com) acceptés comme sites officiels.
+
+### Corrigé
+
+- Relevé de nuit : une fiche n'est plus reliée seule à un manga japonais du même nom, elle est listée sur Discord.
+- Sources et liens officiels de quatre fiches, dont « Doctor Daughter », reliée à tort à un manga de 2008.
+
 ## [0.15.0] - 2026-12-27
 
 ### Ajouté
@@ -399,7 +410,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.12.1...v0.13.0
