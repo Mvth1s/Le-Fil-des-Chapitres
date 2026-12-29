@@ -168,26 +168,6 @@ test.group('User list API - lecture et creation', (group) => {
     response.assertStatus(404)
   })
 
-  test('POST /api/user/list refuse chaptersRead au-dela de chaptersTotal d une serie terminee (422)', async ({
-    client,
-    assert,
-  }) => {
-    const webtoon = await Webtoon.create({
-      title: 'Liste POST depassement',
-      author: 'Test',
-      chaptersTotal: 10,
-      publicationStatus: 'finished',
-    })
-
-    const response = await client
-      .post('/api/user/list')
-      .loginAs(await testUser())
-      .json({ webtoonId: webtoon.id, status: 'reading', chaptersRead: 11 })
-
-    response.assertStatus(422)
-    assert.isNull(await UserWebtoon.findBy('webtoonId', webtoon.id))
-  })
-
   const invalidPayloads: Array<[string, Record<string, unknown>]> = [
     ['statut invalide', { status: 'finished' }],
     ['statut absent', { status: undefined }],
@@ -428,28 +408,6 @@ test.group('User list API - mise a jour (PUT)', (group) => {
     assert.equal(response.body().chaptersRead, 0)
     await entry.refresh()
     assert.equal(entry.chaptersRead, 0)
-  })
-
-  test('PUT /api/user/list/:id refuse chaptersRead au-dela de chaptersTotal d une serie terminee (422)', async ({
-    client,
-    assert,
-  }) => {
-    const webtoon = await Webtoon.create({
-      title: 'Liste PUT depassement',
-      author: 'Test',
-      chaptersTotal: 30,
-      publicationStatus: 'finished',
-    })
-    const entry = await createEntry(webtoon, 'reading', 10)
-
-    const response = await client
-      .put(`/api/user/list/${entry.id}`)
-      .loginAs(await testUser())
-      .json({ chaptersRead: 31 })
-
-    response.assertStatus(422)
-    await entry.refresh()
-    assert.equal(entry.chaptersRead, 10)
   })
 
   const invalidPayloads: Array<[string, Record<string, unknown>]> = [
@@ -694,29 +652,6 @@ test.group('User list API - progression (PATCH) et suppression', (group) => {
     await entry.refresh()
     assert.equal(entry.status, 'completed')
     assert.equal(entry.finishedAt?.toISODate(), today())
-  })
-
-  test('PATCH /api/user/list/:id/progress refuse le depassement de chaptersTotal d une serie terminee (422)', async ({
-    client,
-    assert,
-  }) => {
-    const webtoon = await Webtoon.create({
-      title: 'Liste PATCH depassement',
-      author: 'Test',
-      chaptersTotal: 50,
-      publicationStatus: 'finished',
-    })
-    const entry = await createEntry(webtoon, 'reading', 49)
-
-    const response = await client
-      .patch(`/api/user/list/${entry.id}/progress`)
-      .loginAs(await testUser())
-      .json({ chaptersRead: 51 })
-
-    response.assertStatus(422)
-    await entry.refresh()
-    assert.equal(entry.chaptersRead, 49)
-    assert.equal(entry.status, 'reading')
   })
 
   test('PATCH /api/user/list/:id/progress n impose aucune borne si chaptersTotal est NULL', async ({

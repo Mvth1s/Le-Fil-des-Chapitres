@@ -211,7 +211,9 @@ La recherche du catalogue mène aussi à cet ajout : sous les résultats, un mem
 - Bouton `+1 chapitre` directement sur la carte (sans ouvrir un formulaire)
 - Champ de saisie directe du numéro de chapitre actuel
 - Mise à jour automatique du statut si `chapitres lus = chapitres totaux` et que la série est terminée (statut de publication `finished`) → passe à `Terminé`. Une série en cours, en pause ou annulée reste `En cours` : être à jour n'est pas avoir fini.
-- Série non terminée : le nombre de chapitres du catalogue = chapitres parus connus, informatif. Le `+1 chapitre` reste proposé une fois ce nombre atteint et peut le dépasser (affiché `Ch. 12 (10 parus)`, barre de progression plafonnée à 100 %), sans modifier le catalogue. Série terminée : pas de `+1` au-delà du total.
+- Série non terminée : le nombre de chapitres du catalogue = chapitres parus connus, informatif. Le `+1 chapitre` reste proposé une fois ce nombre atteint et peut le dépasser (affiché `Ch. 12 (10 parus)`, barre de progression plafonnée à 100 %), sans modifier le catalogue. Série terminée : pas de `+1` au-delà du total, mais une valeur saisie peut le dépasser.
+- Langue de lecture, français ou anglais, modifiable à tout moment sur la fiche et dans la liste. Une seule progression ; les chapitres à lire sont comptés dans cette langue, ou dans l'autre si son dernier chapitre est inconnu.
+- Chapitre lu au-delà du dernier connu dans cette langue : signalé à l'administrateur, sans pseudo, page « Fiches à vérifier ». Confirmer met la fiche à jour pour tous ; refuser ne vaut que pour ce nombre.
 
 ---
 
@@ -243,6 +245,7 @@ La recherche du catalogue mène aussi à cet ajout : sous les résultats, un mem
 - Recherche en temps réel (au fur et à mesure de la saisie)
 - Recherche insensible à la casse et aux accents
 - Recherche du catalogue étendue aux titres alternatifs (étape 16 de la roadmap)
+- Aperçu dans le header dès la première lettre : six fiches au plus avec couverture, titre et auteur, progression et `+1 chapitre` si le titre est dans ma liste. Un titre absent peut être ajouté depuis l'aperçu
 
 ---
 
@@ -584,6 +587,8 @@ Le projet repose sur une séparation claire entre :
 | `rating` | DECIMAL(3,1) | NULLABLE | Note de 0.0 à 10.0 |
 | `comment` | TEXT | NULLABLE | Avis ou commentaire personnel |
 | `personal_link` | VARCHAR(500) | NULLABLE | Lien de lecture noté par le membre, renvoyé à lui seul |
+| `reading_language` | VARCHAR(2) | NOT NULL, DEFAULT `fr` | Langue de lecture : `fr` ou `en` |
+| `dismissed_chapter` | INTEGER | NULLABLE | Nombre de chapitres lus refusé par l'administrateur, jamais renvoyé. Effacé si la langue change |
 | `started_at` | DATE | NULLABLE | Date de début de lecture |
 | `finished_at` | DATE | NULLABLE | Date de fin de lecture |
 | `created_at` | TIMESTAMP | NOT NULL | Date d'ajout à la liste |
@@ -841,13 +846,16 @@ Fichiers de l'application installable (étape 23, servis depuis `frontend/public
 | `DELETE` | `/api/user/account` | Supprimer son compte (`currentPassword`), `204` ; `409` pour un administrateur |
 | `POST` | `/api/auth/reset-password` | Nouveau mot de passe (`token`, `password`), `204`. Publique |
 | `GET` | `/api/catalogue-issues` | Admin : fiches incomplètes et ce qui leur manque (`source`, `cover`, `summary`, `author`) |
+| `GET` | `/api/chapter-reports` | Admin : chapitres lus au-delà du dernier connu, un par fiche et par langue, sans pseudo : `[{ webtoonId, title, language, chapter, known, chaptersTotal }]` |
+| `POST` | `/api/chapter-reports/approve` | Admin : `{ reports: [{ webtoonId, language, chapter }] }`, 1 000 au plus. Monte le dernier chapitre de la langue et le total, jamais en baisse, `204` |
+| `POST` | `/api/chapter-reports/dismiss` | Admin : même corps. Ce nombre n'est plus signalé, `204` |
 | `GET` | `/api/signup-requests` | Admin : demandes d'inscription en attente |
 | `POST` | `/api/signup-requests/:id/approve` | Admin : accepter une demande, `204` ; `404` si elle est déjà traitée ou expirée |
 | `DELETE` | `/api/signup-requests/:id` | Admin : refuser une demande (compte supprimé), `204` ; `404` de même |
 
 Règles de contrat de l'authentification :
 
-- Lecture publique, sans session : `GET /api/catalogue`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
+- Lecture publique, sans session : `GET /api/catalogue`, `/api/catalogue/preview`, `/api/webtoons/:id`, `/api/webtoons/:id/similar`, `/api/genres`, `/api/covers/:file`. Le champ `links` est alors absent de la réponse.
 - Essais limités par adresse IP : 5 échecs de connexion par identifiant et 20 au total, 30 requêtes d'inscription et 30 de réinitialisation. Au-delà, `429` `{ "message": "Trop de tentatives..." }` et `Retry-After` pendant 15 minutes.
 - Toute autre route `/api/**` renvoie `401` `{ "message": "Unauthorized" }` sans session valide (session absente, expirée, ou compte supprimé). `GET /health` reste public. En production, `X-Api-Key` est vérifié avant la session.
 - Connexion refusée : `400` `{ "message": "Identifiants invalides" }`, identique que le compte existe ou non ; si le compte n'existe pas, le mot de passe est quand même vérifié contre un hash factice (temps de réponse comparable). `400` et non `401` : pour le frontend, `401` signifie « pas de session ».
@@ -864,6 +872,7 @@ Règles de contrat de l'authentification :
 | Méthode | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/catalogue` | Une page de fiches : `{ data, entries, options, meta }`. Paramètres facultatifs : `page`, `perPage` (48, 100 au plus), `q`, `author`, `genre`, `theme`, `audience` (slugs), `country`, `status` (compte connecté, `none` = hors de ma liste), `sort` (`title`, `recent`, `chapters`). `meta.approximate` : aucun titre exact pour `q`, les fiches renvoyées sont les plus proches. `entries` : entrées du compte connecté sur ces fiches, `[]` pour un visiteur |
+| `GET` | `/api/catalogue/preview?q=` | Aperçu pendant la saisie : `{ data, entries, meta }`, 6 fiches au plus, celles dont le titre commence par `q` d'abord. `q` : une lettre au moins, sinon `422` |
 | `GET` | `/api/webtoons/check-duplicate` | Webtoons dont un titre est égal ou proche de `title` (`excludeId` facultatif), 5 au plus |
 | `GET` | `/api/catalogue-lookup?title=` | Chercher un titre sur MangaUpdates, 8 résultats au plus ; 40 recherches par quart d'heure et par compte |
 | `GET` | `/api/catalogue-lookup/:sourceId` | Champs du formulaire d'ajout, complétés par MangaDex ; `502` si un site ne répond pas |
@@ -942,7 +951,8 @@ Règles de contrat de la liste de lecture :
 
 - `PUT` : un champ absent n'est pas modifié. `rating`, `comment`, `startedAt` et `finishedAt` acceptent `null` pour effacer la valeur.
 - `rating` (`POST` et `PUT`) : entre 0 et 10, par pas de 0,5.
-- `chaptersRead` (`POST`, `PUT` et `PATCH .../progress`) : entier positif ou nul. Pour un webtoon `finished`, jamais supérieur à `chapters_total` quand il est défini (`422`, code `E_CHAPTERS_EXCEED_TOTAL`). Pour un webtoon `ongoing`, `hiatus` ou `cancelled`, `chapters_total` est informatif (chapitres parus connus) et peut être dépassé. La progression ne modifie jamais `chapters_total`. La borne n'est vérifiée que si `chaptersRead` change : une entrée déjà au-delà du total (série passée à `finished` après coup) reste modifiable (note, commentaire, dates).
+- `chaptersRead` (`POST`, `PUT` et `PATCH .../progress`) : entier positif ou nul, qui peut dépasser `chapters_total`. Seul `{ "increment": true }` s'arrête au total d'un webtoon `finished` (`422`, code `E_CHAPTERS_EXCEED_TOTAL`). La progression ne modifie jamais le catalogue : un dépassement est signalé à l'administrateur (`/api/chapter-reports`).
+- `readingLanguage` (`POST` et `PUT`) : `fr` (défaut) ou `en`.
 - `PATCH .../progress` accepte soit `{ "increment": true }` (bouton `+1 chapitre` : le serveur ajoute 1 à la valeur en base, même si l'écran n'est pas à jour), soit `{ "chaptersRead": N }` (valeur exacte). Si `increment` est présent, `chaptersRead` est ignoré.
 - Passage automatique en `completed` : quand `chaptersRead` atteint `chapters_total` et que le webtoon est `finished` uniquement. Une série `ongoing`, `hiatus` ou `cancelled` garde le statut envoyé ou existant. La règle n'est évaluée que quand `chaptersRead` change : un webtoon qui passe ensuite à `finished` ne termine pas rétroactivement les lecteurs déjà à jour.
 - `finished_at` est renseigné automatiquement au passage au statut `completed` (y compris par atteinte de `chapters_total` d'une série terminée), s'il n'est pas déjà fourni.

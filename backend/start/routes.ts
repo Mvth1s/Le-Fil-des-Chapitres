@@ -24,6 +24,7 @@ const CatalogueLookupController = () => import('#controllers/catalogue_lookup_co
 const ReadingSitesController = () => import('#controllers/reading_sites_controller')
 const AccountController = () => import('#controllers/account_controller')
 const CatalogueIssuesController = () => import('#controllers/catalogue_issues_controller')
+const ChapterReportsController = () => import('#controllers/chapter_reports_controller')
 const SignupRequestsController = () => import('#controllers/signup_requests_controller')
 const AuthController = () => import('#controllers/auth_controller')
 
@@ -69,6 +70,7 @@ router
 router
   .group(() => {
     router.get('/catalogue', [CatalogueController, 'index'])
+    router.get('/catalogue/preview', [CatalogueController, 'preview'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
     router.get('/webtoons/:id/similar', [WebtoonsController, 'similar'])
     router.get('/genres', [GenresController, 'index'])
@@ -125,6 +127,15 @@ router
 
     // Fiches a completer, page /a-verifier.
     router.get('/catalogue-issues', [CatalogueIssuesController, 'index']).use(middleware.admin())
+
+    // Chapitres lus au-dela des chapitres connus, page /a-verifier.
+    router.get('/chapter-reports', [ChapterReportsController, 'index']).use(middleware.admin())
+    router
+      .post('/chapter-reports/approve', [ChapterReportsController, 'approve'])
+      .use(middleware.admin())
+    router
+      .post('/chapter-reports/dismiss', [ChapterReportsController, 'dismiss'])
+      .use(middleware.admin())
 
     // Demandes d'inscription, reservees a l'admin.
     router.get('/signup-requests', [SignupRequestsController, 'index']).use(middleware.admin())

@@ -24,14 +24,20 @@ const loginTarget = computed(() =>
   signedOut.value && !isAuthPage(route.path) ? loginLocation(route.fullPath) : null
 )
 const pendingSignups = computed(() => user.value?.pendingSignups ?? 0)
+const pendingReports = computed(() => user.value?.pendingChapterReports ?? 0)
+const pendingTotal = computed(() => pendingSignups.value + pendingReports.value)
 const accountLabel = computed(() => {
   const label = t('Menu du compte de {0}, {1}', [
     user.value?.username ?? '',
     initials(user.value?.username ?? ''),
   ])
-  return pendingSignups.value
-    ? `${label}, ${countLabel(pendingSignups.value, 'demande', 'demandes')} ${t("d'inscription à traiter")}`
-    : label
+  const pending = [
+    pendingSignups.value > 0 &&
+      `${countLabel(pendingSignups.value, 'demande', 'demandes')} ${t("d'inscription à traiter")}`,
+    pendingReports.value > 0 &&
+      countLabel(pendingReports.value, 'chapitre à confirmer', 'chapitres à confirmer'),
+  ]
+  return [label, ...pending].filter(Boolean).join(', ')
 })
 const loggingOut = ref(false)
 async function handleLogout() {
@@ -52,15 +58,6 @@ function ariaCurrent(to: string): 'page' | 'true' | undefined {
   if (route.path === to) return 'page'
   if (to !== '/' && route.path.startsWith(`${to}/`)) return 'true'
   return undefined
-}
-
-// Recherche globale (decision V8) : la page catalogue lit ?q= et applique
-// sa propre recherche.
-const query = ref('')
-const searchId = useId()
-function submitSearch() {
-  const q = query.value.trim()
-  void navigateTo({ path: '/catalogue', query: q ? { q } : {} })
 }
 
 // Menu replie (< 1024px). Le panneau suit le bouton dans le DOM : Tab y entre
@@ -123,23 +120,7 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         </ul>
       </nav>
 
-      <form role="search" :aria-label="t('Recherche du site')" action="/catalogue" class="nav__search" @submit.prevent="submitSearch">
-        <label :for="searchId" class="sr-only">{{ t('Rechercher un titre dans le catalogue') }}</label>
-        <svg
-width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
-        <input
-          :id="searchId"
-          v-model="query"
-          type="search"
-          name="q"
-          :placeholder="t('Rechercher...')"
-          autocomplete="off"
-        >
-      </form>
+      <HeaderSearch class="nav__search" />
 
       <div class="nav__setting">
         <span class="nav__setting-name" aria-hidden="true">{{ t('Langue') }}</span>
@@ -176,7 +157,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         <span class="nav__avatar" aria-hidden="true">
           {{ initials(user.username) }}
           <!-- Nombre en CSS : le nom du bouton le dit deja. -->
-          <span v-if="pendingSignups" class="nav__badge" :data-count="pendingSignups" />
+          <span v-if="pendingTotal" class="nav__badge" :data-count="pendingTotal" />
         </span>
       </template>
       <div class="nav__identity">
@@ -188,7 +169,10 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         {{ t("Demandes d'inscription") }}
         <span v-if="pendingSignups" class="nav__count">{{ pendingSignups }}</span>
       </NuxtLink>
-      <NuxtLink v-if="isAdmin" to="/a-verifier" class="menu-item">{{ t('Fiches à vérifier') }}</NuxtLink>
+      <NuxtLink v-if="isAdmin" to="/a-verifier" class="menu-item">
+        {{ t('Fiches à vérifier') }}
+        <span v-if="pendingReports" class="nav__count">{{ pendingReports }}</span>
+      </NuxtLink>
       <div class="nav__account-theme">
         <span aria-hidden="true">{{ t('Thème') }}</span>
         <ThemeSwitcher />
@@ -292,45 +276,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 }
 
 .nav__search {
-  display: flex;
   flex: 0 1 210px;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  height: 44px;
-  padding: 0 14px;
-  color: var(--color-text-soft);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-field-border);
-  border-radius: var(--radius-pill);
-}
-
-.nav__search svg {
-  flex-shrink: 0;
-}
-
-/* Contour porte par la pilule entiere ; un champ texte affiche de toute
-   facon son focus a la souris comme au clavier. */
-.nav__search:focus-within {
-  border-color: var(--color-focus);
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.nav__search input {
-  flex: 1;
-  align-self: stretch;
-  min-height: 42px;
-  min-width: 0;
-  border: 0;
-  background: none;
-  font-family: var(--font-body);
-  font-size: 1rem;
-  color: var(--color-text);
-}
-
-.nav__search input:focus-visible {
-  outline: none;
 }
 
 .nav__setting-name,

@@ -1,9 +1,9 @@
 import type { HttpContext } from '@adonisjs/core/http'
-import { catalogueOptions, searchCatalogue } from '#services/catalogue_search'
+import { catalogueOptions, previewCatalogue, searchCatalogue } from '#services/catalogue_search'
 import { getCurrentUser } from '#services/current_user'
 import { entriesOnWebtoons } from '#services/list_entries'
 import { hasValidSession } from '#services/user_session'
-import { searchCatalogueValidator } from '#validators/search_catalogue'
+import { previewCatalogueValidator, searchCatalogueValidator } from '#validators/search_catalogue'
 
 export default class CatalogueController {
   /**
@@ -19,6 +19,21 @@ export default class CatalogueController {
       data,
       entries: user ? await entriesOnWebtoons(user.id, data) : [],
       options: await catalogueOptions(),
+      meta,
+    })
+  }
+
+  /**
+   * GET /api/catalogue/preview?q= : les premieres fiches { data, entries, meta }
+   * pendant la saisie dans le header. Publique, memes regles que index.
+   */
+  async preview(ctx: HttpContext) {
+    const { q } = await ctx.request.validateUsing(previewCatalogueValidator)
+    const user = (await hasValidSession(ctx)) ? await getCurrentUser(ctx) : null
+    const { data, meta } = await previewCatalogue(q, user?.id ?? null)
+    return ctx.response.ok({
+      data,
+      entries: user ? await entriesOnWebtoons(user.id, data) : [],
       meta,
     })
   }

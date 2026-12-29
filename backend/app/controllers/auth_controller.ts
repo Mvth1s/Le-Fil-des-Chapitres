@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import hash from '@adonisjs/core/services/hash'
 import db from '@adonisjs/lucid/services/db'
+import { countPendingChapterReports } from '#services/chapter_reports'
 import { DateTime } from 'luxon'
 import User from '#models/user'
 import PasswordReset from '#models/password_reset'
@@ -50,12 +51,15 @@ const invalidTokenErrors = (message: string) => ({
 /**
  * Seuls champs du compte renvoyes au navigateur (jamais le hash). role
  * (roadmap etape 25) sert au frontend a masquer les actions reservees a
- * l'admin ; la securite reste au backend. pendingSignups, pour l'admin
- * seulement : nombre de demandes d'inscription a traiter.
+ * l'admin ; la securite reste au backend. pendingSignups et
+ * pendingChapterReports, pour l'admin seulement : ce qu'il a a traiter.
  */
 async function serializeUser(user: User) {
   return {
-    ...(user.isAdmin && { pendingSignups: await countPendingSignups() }),
+    ...(user.isAdmin && {
+      pendingSignups: await countPendingSignups(),
+      pendingChapterReports: await countPendingChapterReports(),
+    }),
     id: user.id,
     username: user.username,
     email: user.email,

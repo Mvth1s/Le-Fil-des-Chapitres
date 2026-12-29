@@ -89,12 +89,12 @@ describe('WebtoonCard', () => {
   it('entree de liste : chip de statut et "Ch. x / y"', () => {
     const wrapper = mountCard(makeEntry())
     expect(wrapper.find('.app-status-chip').text()).toBe('En cours')
-    expect(wrapper.find('.wt-card__chapters').text()).toBe('Ch. 12 / 50')
+    expect(wrapper.find('.wt-card__chapters').text()).toBe('Ch. 12 / 50, lu en FR')
   })
 
   it('total inconnu : "Ch. x" et pas de barre de progression', () => {
     const wrapper = mountCard(makeEntry({}, makeWebtoon({ chaptersTotal: null })))
-    expect(wrapper.find('.wt-card__chapters').text()).toBe('Ch. 12')
+    expect(wrapper.find('.wt-card__chapters').text()).toBe('Ch. 12, lu en FR')
     expect(wrapper.find('.wt-card__progress').exists()).toBe(false)
     // Total inconnu : rien ne borne la progression, le +1 reste propose.
     expect(wrapper.find(PLUS).exists()).toBe(true)
@@ -132,7 +132,7 @@ describe('WebtoonCard', () => {
   it('serie en cours au-dela des chapitres parus : +1, "(N parus)", barre a 100 %', () => {
     const wrapper = mountCard(makeEntry({ chaptersRead: 52 }))
     expect(wrapper.find(PLUS).exists()).toBe(true)
-    expect(wrapper.find('.wt-card__chapters').text()).toBe('Ch. 52 (50 parus)')
+    expect(wrapper.find('.wt-card__chapters').text()).toBe('Ch. 52 (50 parus), lu en FR')
     expect(wrapper.find('.wt-card__progress-bar').attributes('style')).toContain('width: 100%')
   })
 

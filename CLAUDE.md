@@ -57,7 +57,7 @@ Pas de React, pas de Prisma, pas de NestJS. Ces choix ont été arbitrés et son
    `sessions` ; `@adonisjs/auth`, guard `web`), pas de JWT. Toute route `/api/**` exige une
    session (middleware nommé `auth`, `401` JSON), sauf `POST /api/auth/login`, `/register`
    et `/reset-password` (essais limités par adresse, `services/auth_throttle.ts`) et la
-   lecture du catalogue (`GET /api/catalogue`, `/webtoons/:id`, `/genres`, `/covers/:file`).
+   lecture du catalogue (`GET /api/catalogue`, `/catalogue/preview`, `/webtoons/:id`, `/genres`, `/covers/:file`).
    Sans session, les liens de lecture ne sont ni chargés ni renvoyés (`WebtoonsController`) ; `GET /health` reste public. L'utilisateur de la requête se lit
    uniquement par `getCurrentUser(ctx)` (`backend/app/services/current_user.ts`).
    Inscription ouverte mais validée par l'administrateur (`users.pending_since`, page `/demandes`), ou sur invitation (`node ace user:invite`), réinitialisation par lien
@@ -103,7 +103,7 @@ texte pour `sessions`), colonnes en `snake_case`.
 | `genres` | Référentiel | Référentiel inséré par seeder. `kind` : `genre`, `public` ou `theme`. `name` et `slug` UNIQUE. |
 | `webtoon_genres` | Jonction many-to-many | PK composite (`webtoon_id`, `genre_id`). |
 | `archived_webtoon_links` | Anciens liens non officiels | Jamais lue par l'API. À supprimer plus tard. |
-| `user_webtoons` | Liste de lecture | `personal_link` : lien noté par le membre, renvoyé à lui seul. UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
+| `user_webtoons` | Liste de lecture | `personal_link` : lien noté par le membre, renvoyé à lui seul. `reading_language` (`fr` ou `en`, défaut `fr`). `dismissed_chapter` : nombre de chapitres refusé par l'admin, jamais renvoyé. UNIQUE (`user_id`, `webtoon_id`). Cascade depuis `webtoons`. |
 | `tags` | Tags personnels | `user_id` FK vers `users` en cascade, `name` (40 car. max), `color` (`primary`, `blue`, `rose`, `beige`, `accent` : clés de la charte, jamais d'hex). Index unique (`user_id`, `lower(name)`). 50 tags max par utilisateur. Donnée de l'utilisateur, pas du catalogue. |
 | `user_webtoon_tags` | Jonction tags / liste | PK composite (`user_webtoon_id`, `tag_id`), cascade des deux côtés. Rattachée à `user_webtoons`, jamais à `webtoons`. |
 | `reading_logs` | Historique de progression | Une ligne par changement de `chapters_read` (`chapters_before`, `chapters_after`, `created_at`). FK vers `user_webtoons` en cascade, jamais vers `webtoons`. |
@@ -120,10 +120,14 @@ ou `cancelled`, être à jour ne change pas le statut. La règle ne joue que qua
 `chapters_read` change (pas de complétion rétroactive quand un webtoon passe à `finished`).
 Pour une série non terminée, `chapters_total` = chapitres parus connus (purement
 informatif) ou NULL. Le relevé de nuit monte `chapters_total` au plus grand de
-`latest_chapter_fr` et `latest_chapter_en`, série terminée comprise, sans jamais le baisser. Seule une série `finished` borne la progression :
-`chapters_read` ne dépasse jamais `chapters_total` (422 au-delà). Une série `ongoing`,
-`hiatus` ou `cancelled` peut être dépassée. La progression (+1 compris) n'écrit jamais dans
-le catalogue.
+`latest_chapter_fr` et `latest_chapter_en`, série terminée comprise, sans jamais le baisser. Une valeur saisie peut toujours
+dépasser `chapters_total` ; seul le +1 s'arrête au total d'une série `finished` (422). La
+progression n'écrit jamais dans le catalogue.
+
+Chapitres à confirmer (`backend/app/services/chapter_reports.ts`) : entrées dont
+`chapters_read` dépasse le dernier chapitre connu dans leur `reading_language`. Liste déduite,
+jamais enregistrée, sans pseudo. L'admin confirme (la fiche monte) ou refuse (`dismissed_chapter`)
+sur `/a-verifier`.
 
 "Nouveau chapitre probable" (`newChapterLikely`, calculé par
 `backend/app/services/new_chapter_likely.ts`) : entrée `reading`, série `ongoing`, lecteur à
@@ -175,11 +179,15 @@ DELETE /api/user/sessions
 DELETE /api/user/account
 POST   /api/auth/reset-password    (public)
 GET    /api/catalogue-issues
+GET    /api/chapter-reports
+POST   /api/chapter-reports/approve
+POST   /api/chapter-reports/dismiss
 GET    /api/signup-requests
 POST   /api/signup-requests/:id/approve
 DELETE /api/signup-requests/:id
 
 GET    /api/catalogue              (public : page, filtres et tri ; entrées du compte connecté)
+GET    /api/catalogue/preview      (public : aperçu de la recherche du header)
 GET    /api/webtoons/check-duplicate
 GET    /api/webtoons/:id           (public, sans `links`)
 GET    /api/webtoons/:id/similar   (public, sans `links`)
@@ -222,7 +230,7 @@ GET    /api/stats/activity
 
 Réservés à l'admin (étape 25, 403 sinon) : `PUT` et `DELETE /api/webtoons/:id`,
 `POST /api/webtoons/:id/restore`, `DELETE /api/webtoons/:id/cover`, `GET /api/trash`,
-`DELETE /api/trash/:id`, `/api/catalogue-issues`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
+`DELETE /api/trash/:id`, `/api/catalogue-issues`, `/api/chapter-reports`, `/api/signup-requests`. `POST /api/webtoons/:id/cover` : admin ou créateur de la fiche
 pendant 15 minutes. `GET /api/auth/me` renvoie `role`.
 
 Toute modification de cette liste doit être répercutée dans `CAHIER_DES_CHARGES.md` section 10.

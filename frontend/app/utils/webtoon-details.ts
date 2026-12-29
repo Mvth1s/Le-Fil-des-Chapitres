@@ -7,7 +7,7 @@ import type {
   WebtoonFormPayload,
   WebtoonLink,
 } from '~/types/webtoon'
-import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
+import type { ReadingLanguage, UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 
 // Libelles des informations de la fiche (formulaire, fiche, filtres).
 export const LINK_LANGUAGE_LABELS: Record<LinkLanguage, string> = {
@@ -67,14 +67,15 @@ export function linkSite(url: string): string {
 }
 
 // Lien ouvert par le bouton "Lire" : celui que le membre a note pour lui,
-// sinon le premier lien officiel en francais, sinon le premier.
+// sinon le premier lien officiel dans sa langue de lecture, sinon le premier.
 export function readingLink(
   webtoon: Pick<Webtoon, 'links'>,
-  personalLink?: string | null
+  personalLink?: string | null,
+  language: ReadingLanguage = 'fr'
 ): { url: string; language: WebtoonLink['language'] | null } | null {
   if (personalLink) return { url: personalLink, language: null }
   const links = webtoon.links ?? []
-  return links.find((link) => link.language === 'fr') ?? links[0] ?? null
+  return links.find((link) => link.language === language) ?? links[0] ?? null
 }
 
 const COVER_SOURCES: Record<string, string> = {
@@ -92,40 +93,32 @@ export function coverSource(url: string | null): string | null {
   return known ? (COVER_SOURCES[known] ?? site) : site
 }
 
-export interface RemainingChapters {
-  language: 'fr' | 'en'
-  count: number
+/** Langue de lecture d'une entree, francais par defaut. */
+export function readingLanguageOf(entry: Pick<UserWebtoon, 'readingLanguage'>): ReadingLanguage {
+  return entry.readingLanguage ?? 'fr'
 }
+
+type ReadingState = Pick<UserWebtoon, 'status' | 'chaptersRead' | 'readingLanguage'>
+type LatestChapters = Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
 
 /*
- * Chapitres parus au-dela de la progression, par langue. La progression est
- * unique : le chapitre 50 est le meme en francais et en anglais, seule la
- * traduction disponible change.
+ * Chapitres parus au-dela de la progression, dans la langue de lecture. Si son
+ * dernier chapitre est inconnu, l'autre langue est indiquee a la place : le
+ * francais est souvent absent des sources du releve.
+ * Seulement pour une lecture commencee : ailleurs, tout serait "a lire".
  */
-export function remainingChapters(
-  chaptersRead: number,
-  webtoon: Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
-): RemainingChapters[] {
+function unreadChapters(entry: ReadingState, webtoon: LatestChapters) {
+  if (entry.status !== 'reading' && entry.status !== 'on_hold') return null
   const latest = { fr: webtoon.latestChapterFr, en: webtoon.latestChapterEn }
-  return (['fr', 'en'] as const)
-    .map((language) => ({ language, count: (latest[language] ?? 0) - chaptersRead }))
-    .filter(({ count }) => count > 0)
+  const wanted = readingLanguageOf(entry)
+  const language = latest[wanted] ? wanted : wanted === 'fr' ? 'en' : 'fr'
+  const count = (latest[language] ?? 0) - entry.chaptersRead
+  return count > 0 ? { language, count } : null
 }
 
-// Seulement pour une lecture commencee : ailleurs, tout serait "a lire".
-function unreadChapters(
-  entry: Pick<UserWebtoon, 'status' | 'chaptersRead'>,
-  webtoon: Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
-): RemainingChapters[] {
-  const started = entry.status === 'reading' || entry.status === 'on_hold'
-  return started ? remainingChapters(entry.chaptersRead, webtoon) : []
-}
-
-// Chapitres a lire dans la langue la plus avancee, null si aucun (tri de la
-// liste) : meme regle que le badge.
+// Nombre du badge, null si rien a lire (tri de la liste).
 export function unreadCount(entry: UserWebtoon): number | null {
-  const counts = unreadChapters(entry, entry.webtoon).map(({ count }) => count)
-  return counts.length > 0 ? Math.max(...counts) : null
+  return unreadChapters(entry, entry.webtoon)?.count ?? null
 }
 
 // Accueil : lectures en cours avec des chapitres non lus. Le plus petit retard
@@ -136,17 +129,21 @@ export function withNewChapters(entries: UserWebtoon[]): UserWebtoon[] {
     .sort((a, b) => (unreadCount(a) ?? 0) - (unreadCount(b) ?? 0))
 }
 
-// "12 à lire en FR, 20 en EN", null si rien de plus n'est connu.
-export function remainingChaptersLabel(
-  entry: Pick<UserWebtoon, 'status' | 'chaptersRead'>,
-  webtoon: Pick<Webtoon, 'latestChapterFr' | 'latestChapterEn'>
-): string | null {
-  const [first, second] = unreadChapters(entry, webtoon)
-  if (!first) return null
-  const label = t('{0} à lire en {1}', [first.count, first.language.toUpperCase()])
-  return second
-    ? t('{0}, {1} en {2}', [label, second.count, second.language.toUpperCase()])
-    : label
+// "12 à lire en FR", null si rien de plus n'est connu.
+export function remainingChaptersLabel(entry: ReadingState, webtoon: LatestChapters): string | null {
+  const unread = unreadChapters(entry, webtoon)
+  return unread && t('{0} à lire en {1}', [unread.count, unread.language.toUpperCase()])
+}
+
+// "Ch. 12 / 50, lu en FR". Rien de lu : pas de langue.
+export function readingProgressLabel(
+  entry: Pick<UserWebtoon, 'chaptersRead' | 'readingLanguage'>,
+  chaptersTotal: number | null
+): string {
+  const progress = chapterProgressLabel(entry.chaptersRead, chaptersTotal)
+  return entry.chaptersRead === 0
+    ? t('Ch. {0}', [progress])
+    : t('Ch. {0}, lu en {1}', [progress, readingLanguageOf(entry).toUpperCase()])
 }
 
 const SOURCES = {

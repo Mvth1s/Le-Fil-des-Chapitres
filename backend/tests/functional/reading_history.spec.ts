@@ -139,12 +139,12 @@ test.group('Historique de lecture - ecriture du journal', (group) => {
       chaptersTotal: 10,
       publicationStatus: 'finished',
     })
-    const entry = await createEntry(webtoon, 5)
+    const entry = await createEntry(webtoon, 10)
 
     const response = await client
       .patch(`/api/user/list/${entry.id}/progress`)
       .loginAs(await testUser())
-      .json({ chaptersRead: 11 })
+      .json({ increment: true })
 
     response.assertStatus(422)
     assert.deepEqual(await logsOf(entry.id), [])

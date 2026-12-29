@@ -1,4 +1,4 @@
-import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
+import type { ReadingLanguage, UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 
 // Valeurs brutes du formulaire d'edition : les champs numeriques valent
 // string | number (voir AppInput.vue, type="number"), les dates sont au
@@ -6,6 +6,7 @@ import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 export interface ReadingEntryFormValues {
   status: UserWebtoonStatus
   chaptersRead: string | number
+  readingLanguage: ReadingLanguage
   rating: string | number
   comment: string
   personalLink: string
@@ -23,6 +24,7 @@ export interface ReadingEntryFormValues {
 export interface ReadingEntryPayload {
   status: UserWebtoonStatus
   chaptersRead: number
+  readingLanguage: ReadingLanguage
   rating: number | null
   comment: string | null
   personalLink: string | null
@@ -35,6 +37,7 @@ export function readingEntryValues(entry: UserWebtoon): ReadingEntryFormValues {
   return {
     status: entry.status,
     chaptersRead: entry.chaptersRead,
+    readingLanguage: readingLanguageOf(entry),
     rating: entry.rating ?? '',
     comment: entry.comment ?? '',
     personalLink: entry.personalLink ?? '',
@@ -68,30 +71,22 @@ function isBlank(value: string | number) {
 }
 
 // Message d'erreur ('' si valide) pour un nombre de chapitres lus saisi.
-// Partage entre la saisie directe de la carte et le formulaire d'edition.
-// chaptersTotal : la borne, soit chaptersLimit(webtoon) (null pour une serie
-// non terminee, qui peut depasser ses chapitres parus connus).
-export function validateChaptersRead(value: string | number, chaptersTotal: number | null): string {
+// Pas de maximum : le total d'une fiche peut etre en retard sur la lecture.
+export function validateChaptersRead(value: string | number): string {
   if (isBlank(value)) return t('Indique le nombre de chapitres lus.')
   const chapters = Number(value)
   if (!Number.isInteger(chapters) || chapters < 0) {
     return t('Le nombre de chapitres doit être un entier positif ou nul.')
-  }
-  if (chaptersTotal !== null && chapters > chaptersTotal) {
-    return t('Ce webtoon compte {0} chapitres au maximum.', [chaptersTotal])
   }
   return ''
 }
 
 // Erreurs par champ, avec les memes cles que les erreurs VineJS du serveur
 // (voir extractValidationErrors) pour les afficher au meme endroit.
-export function validateReadingEntry(
-  values: ReadingEntryFormValues,
-  chaptersTotal: number | null
-): Record<string, string> {
+export function validateReadingEntry(values: ReadingEntryFormValues): Record<string, string> {
   const errors: Record<string, string> = {}
 
-  const chaptersError = validateChaptersRead(values.chaptersRead, chaptersTotal)
+  const chaptersError = validateChaptersRead(values.chaptersRead)
   if (chaptersError) errors.chaptersRead = chaptersError
 
   if (!isBlank(values.rating)) {
@@ -115,6 +110,7 @@ export function toReadingEntryPayload(values: ReadingEntryFormValues): ReadingEn
   return {
     status: values.status,
     chaptersRead: Number(values.chaptersRead),
+    readingLanguage: values.readingLanguage,
     rating: isBlank(values.rating) ? null : Number(values.rating),
     comment: comment === '' ? null : comment,
     personalLink: values.personalLink.trim() || null,

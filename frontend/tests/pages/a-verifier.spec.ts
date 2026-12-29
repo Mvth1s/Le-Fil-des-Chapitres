@@ -6,10 +6,14 @@ import IssuesPage from '~/pages/a-verifier.vue'
 const state = vi.hoisted(() => ({
   items: [] as { id: string; title: string; issues: string[] }[],
 }))
-mockNuxtImport('useFetch', () => () =>
-  Promise.resolve({ data: ref(state.items), error: ref(null), refresh: vi.fn() })
+mockNuxtImport('useFetch', () => (url: string) =>
+  Promise.resolve({
+    data: ref(url.endsWith('/catalogue-issues') ? state.items : []),
+    error: ref(null),
+    refresh: vi.fn(),
+  })
 )
-mockNuxtImport('useAuth', () => () => ({ user: ref({ username: 'Mvth1s' }), isAdmin: ref(true) }))
+mockNuxtImport('useAuth', () => () => ({ user: ref({ username: 'Mvth1s' }), isAdmin: ref(true), refresh: vi.fn() }))
 
 beforeEach(() => {
   state.items = []

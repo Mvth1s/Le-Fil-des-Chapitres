@@ -28,6 +28,9 @@ export const USER_WEBTOON_STATUSES = [
 
 export type UserWebtoonStatus = (typeof USER_WEBTOON_STATUSES)[number]
 
+export const READING_LANGUAGES = ['fr', 'en'] as const
+export type ReadingLanguage = (typeof READING_LANGUAGES)[number]
+
 /**
  * Ligne de progression de lecture d'un utilisateur pour un webtoon donne.
  * Toute donnee de suivi (statut, chapitres lus, note, dates) vit ici et
@@ -67,6 +70,14 @@ export default class UserWebtoon extends BaseModel {
   @column()
   declare personalLink: string | null
 
+  // Langue de lecture : la progression reste unique. Francais par defaut.
+  @column()
+  declare readingLanguage: ReadingLanguage
+
+  // Nombre de chapitres lus refuse par l'administrateur (services/chapter_reports.ts).
+  @column({ serializeAs: null })
+  declare dismissedChapter: number | null
+
   @column.date()
   declare startedAt: DateTime | null
 
@@ -82,6 +93,7 @@ export default class UserWebtoon extends BaseModel {
   @beforeCreate()
   static assignUuid(userWebtoon: UserWebtoon) {
     userWebtoon.id = randomUUID()
+    userWebtoon.readingLanguage ??= 'fr'
   }
 
   /**
@@ -103,6 +115,9 @@ export default class UserWebtoon extends BaseModel {
    */
   @beforeSave()
   static async applyProgressRules(userWebtoon: UserWebtoon) {
+    // Un refus porte sur une langue : il ne vaut plus dans l'autre.
+    if (userWebtoon.$dirty.readingLanguage !== undefined) userWebtoon.dismissedChapter = null
+
     if (userWebtoon.$dirty.chaptersRead !== undefined) {
       const webtoon = await Webtoon.find(userWebtoon.webtoonId)
       if (

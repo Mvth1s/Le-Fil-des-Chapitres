@@ -33,6 +33,15 @@ describe('WebtoonLookup', () => {
     expect(wrapper.find('a[href="/catalogue/new?manuel=1"]').exists()).toBe(true)
   })
 
+  it('?titre= : champ rempli et recherche lancee', async () => {
+    fetchMock.mockResolvedValueOnce(RESULTS)
+    const wrapper = await mountSuspended(WebtoonLookup, { route: '/catalogue/new?titre=Nouveau' })
+    await flushPromises()
+    expect(wrapper.get('input').element.value).toBe('Nouveau')
+    expect(fetchMock).toHaveBeenCalledWith('/api/catalogue-lookup', { query: { title: 'Nouveau' } })
+    expect(wrapper.find('a[href="/catalogue/new?source=abc1234"]').exists()).toBe(true)
+  })
+
   it('site en panne : message du backend', async () => {
     fetchMock.mockRejectedValue(
       Object.assign(new Error('502'), { statusCode: 502, data: { message: 'Ne répond pas.' } })

@@ -66,7 +66,7 @@ export default class UserListController {
 
     // Un webtoon en corbeille ne peut pas etre ajoute (404, comme un id
     // inconnu) : il faut d'abord le restaurer (roadmap etape 19).
-    const webtoon = await Webtoon.query()
+    await Webtoon.query()
       .apply((scopes) => scopes.active())
       .where('id', payload.webtoonId)
       .firstOrFail()
@@ -79,15 +79,13 @@ export default class UserListController {
       throw new WebtoonAlreadyInListException()
     }
 
-    const chaptersRead = payload.chaptersRead ?? 0
-    assertChaptersWithinTotal(chaptersRead, webtoon)
-
     const entry = await createWithReadingLog(
       {
         userId: user.id,
         webtoonId: payload.webtoonId,
         status: payload.status,
-        chaptersRead,
+        chaptersRead: payload.chaptersRead ?? 0,
+        readingLanguage: payload.readingLanguage ?? 'fr',
         rating: payload.rating ?? null,
         comment: payload.comment ?? null,
         personalLink: payload.personalLink ?? null,
@@ -106,15 +104,6 @@ export default class UserListController {
     const entry = await findOwnEntryOrFail(ctx, params.id)
     const payload = await request.validateUsing(updateUserWebtoonValidator)
 
-    // Borne verifiee seulement si chaptersRead change reellement : une
-    // entree deja au-dela du total (serie passee a "finished" apres coup)
-    // reste modifiable (note, commentaire...) meme si le formulaire renvoie
-    // la valeur inchangee.
-    if (payload.chaptersRead !== undefined && payload.chaptersRead !== entry.chaptersRead) {
-      const webtoon = await Webtoon.findOrFail(entry.webtoonId)
-      assertChaptersWithinTotal(payload.chaptersRead, webtoon)
-    }
-
     // Tous les champs sont optionnels dans le validator : seuls ceux
     // reellement envoyes sont appliques (voir la meme regle dans
     // webtoons_controller.ts#update). null est une valeur envoyee : elle
@@ -124,6 +113,9 @@ export default class UserListController {
       {
         ...(payload.status !== undefined && { status: payload.status }),
         ...(payload.chaptersRead !== undefined && { chaptersRead: payload.chaptersRead }),
+        ...(payload.readingLanguage !== undefined && {
+          readingLanguage: payload.readingLanguage,
+        }),
         ...(payload.rating !== undefined && { rating: payload.rating }),
         ...(payload.comment !== undefined && { comment: payload.comment }),
         ...(payload.personalLink !== undefined && { personalLink: payload.personalLink }),
@@ -142,14 +134,14 @@ export default class UserListController {
     const entry = await findOwnEntryOrFail(ctx, params.id)
     const payload = await request.validateUsing(updateProgressValidator)
 
-    // Meme regle que update : valeur inchangee = pas de verification.
-    // +1 : calcule et verifie sur la valeur lue sous verrou, jamais sur
-    // celle affichee par le client ni sur celle lue plus haut (#117).
+    // Une valeur exacte peut depasser le total (services/chapter_reports.ts).
+    // +1 : calcule et verifie sur la valeur lue sous verrou, jamais sur celle
+    // affichee par le client ni sur celle lue plus haut (#117).
     const webtoon = await Webtoon.findOrFail(entry.webtoonId)
     const updated = await updateWithReadingLog(entry.id, (locked) => {
-      const chaptersRead = 'increment' in payload ? locked.chaptersRead + 1 : payload.chaptersRead
-      if (chaptersRead !== locked.chaptersRead) assertChaptersWithinTotal(chaptersRead, webtoon)
-      return { chaptersRead }
+      if (!('increment' in payload)) return { chaptersRead: payload.chaptersRead }
+      assertChaptersWithinTotal(locked.chaptersRead + 1, webtoon)
+      return { chaptersRead: locked.chaptersRead + 1 }
     })
 
     await loadForResponse(updated)
@@ -337,14 +329,11 @@ async function updateWithReadingLog(
 }
 
 /**
- * Borne chapters_read <= chapters_total, pour une serie terminee seulement
- * (decision de l'etape 17). Pour une serie ongoing, hiatus ou cancelled,
- * chapters_total = chapitres parus connus, purement informatif : le lecteur
- * peut le depasser (+1 sur un chapitre sorti avant la mise a jour du
- * catalogue). Le +1 n'ecrit jamais dans le catalogue (Phase 3 : le
- * catalogue est partage, la progression est personnelle).
- * Une serie qui passe ensuite a "finished" ne corrige pas les entrees deja
- * au-dela : leur prochaine modification de chapitres sera bornee.
+ * Le +1 s'arrete au total d'une serie terminee : un clic de trop ne compte pas
+ * un chapitre qui n'existe pas. Une valeur saisie, elle, peut le depasser : le
+ * total de la fiche est parfois en retard, et l'administrateur est prevenu
+ * (services/chapter_reports.ts). Serie ongoing, hiatus ou cancelled : pas de
+ * borne. La progression n'ecrit jamais dans le catalogue partage.
  */
 function assertChaptersWithinTotal(
   chaptersRead: number,

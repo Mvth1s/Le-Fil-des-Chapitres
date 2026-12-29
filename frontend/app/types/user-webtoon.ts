@@ -13,12 +13,16 @@ export const USER_WEBTOON_STATUSES = [
 
 export type UserWebtoonStatus = (typeof USER_WEBTOON_STATUSES)[number]
 
+export type ReadingLanguage = 'fr' | 'en'
+
 export interface UserWebtoon {
   id: string
   userId: string
   webtoonId: string
   status: UserWebtoonStatus
   chaptersRead: number
+  // Langue de lecture. Absente si le backend n'est pas encore a jour (readingLanguageOf).
+  readingLanguage?: ReadingLanguage
   rating: number | null
   comment: string | null
   // Lien de lecture note par le membre, visible de lui seul.

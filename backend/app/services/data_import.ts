@@ -3,7 +3,7 @@ import { DateTime } from 'luxon'
 import type { Infer } from '@vinejs/vine/types'
 import db from '@adonisjs/lucid/services/db'
 import type { QueryClientContract, TransactionClientContract } from '@adonisjs/lucid/types/database'
-import type { UserWebtoonStatus } from '#models/user_webtoon'
+import type { ReadingLanguage, UserWebtoonStatus } from '#models/user_webtoon'
 import type { LinkLanguage } from '#models/webtoon_link'
 import { MAX_LINKS } from '#validators/webtoon_details_rules'
 import type { PublicationStatus } from '#models/webtoon'
@@ -205,6 +205,8 @@ type PlannedEntry =
       existing: ExistingEntry
       progress: Progress
       progressChanged: boolean
+      // Suit la progression importee (undefined : absente du fichier).
+      readingLanguage?: ReadingLanguage
       // Lien personnel a poser (null : inchange).
       personalLink: string | null
       tagKeysToAdd: string[]
@@ -438,9 +440,6 @@ export async function planImport(
 
     if (!existing) {
       // 3a. Nouvelle entree.
-      const exceeded = exceedsTotal(entry.chaptersRead, bounds)
-      if (exceeded) return fail(exceeded)
-
       let newWebtoon: { id: string; genreIds: string[] } | null = null
       if (resolution === 'create') {
         const genreIds: string[] = []
@@ -489,8 +488,6 @@ export async function planImport(
 
     let progress: Progress = existing
     if (importWins) {
-      const exceeded = exceedsTotal(imported.chaptersRead, bounds)
-      if (exceeded) return fail(exceeded)
       progress = applyProgressRules(existing, imported, bounds, today)
     }
 
@@ -514,6 +511,7 @@ export async function planImport(
         existing,
         progress,
         progressChanged: importWins,
+        readingLanguage: importWins ? entry.readingLanguage : undefined,
         personalLink: newLink,
         tagKeysToAdd,
       })
@@ -685,6 +683,7 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
       rating: progress.rating,
       comment: progress.comment,
       personal_link: personalLinkOf(entry),
+      reading_language: entry.readingLanguage ?? 'fr',
       started_at: progress.startedAt,
       finished_at: progress.finishedAt,
       created_at: now,
@@ -720,6 +719,7 @@ async function executePlan(trx: TransactionClientContract, userId: string, plan:
           started_at: progress.startedAt,
           finished_at: progress.finishedAt,
         }),
+        ...(planned.readingLanguage && { reading_language: planned.readingLanguage }),
         ...(planned.personalLink && { personal_link: planned.personalLink }),
         // Un lien note n'est pas une lecture : la date ne bouge pas pour lui seul.
         ...((planned.progressChanged ||
@@ -1017,21 +1017,6 @@ function sameProgress(a: Progress, b: Progress) {
     a.startedAt === b.startedAt &&
     a.finishedAt === b.finishedAt
   )
-}
-
-/** Message d'erreur si chaptersRead depasse le total d'une serie terminee. */
-function exceedsTotal(
-  chaptersRead: number,
-  webtoon: Pick<CatalogWebtoon, 'chaptersTotal' | 'publicationStatus'>
-) {
-  if (
-    webtoon.publicationStatus === 'finished' &&
-    webtoon.chaptersTotal !== null &&
-    chaptersRead > webtoon.chaptersTotal
-  ) {
-    return `${chaptersRead} chapitres lus dépassent le total de ${webtoon.chaptersTotal} chapitres de cette série terminée.`
-  }
-  return null
 }
 
 /**

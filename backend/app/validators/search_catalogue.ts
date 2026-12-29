@@ -25,3 +25,8 @@ export const searchCatalogueValidator = vine.compile(
     sort: vine.enum(['title', 'recent', 'chapters'] as const).optional(),
   })
 )
+
+/** Query de GET /api/catalogue/preview : une lettre suffit. */
+export const previewCatalogueValidator = vine.compile(
+  vine.object({ q: vine.string().trim().minLength(1).maxLength(255) })
+)

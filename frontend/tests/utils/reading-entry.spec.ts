@@ -13,6 +13,7 @@ function formValues(overrides: Partial<ReadingEntryFormValues> = {}): ReadingEnt
   return {
     status: 'reading',
     chaptersRead: 12,
+    readingLanguage: 'fr',
     rating: '',
     comment: '',
     personalLink: '',
@@ -30,66 +31,56 @@ function fetchError(statusCode: number, data?: unknown) {
 
 describe('validateChaptersRead', () => {
   it('refuse une valeur vide', () => {
-    expect(validateChaptersRead('', 50)).not.toBe('')
-    expect(validateChaptersRead('   ', 50)).not.toBe('')
+    expect(validateChaptersRead('')).not.toBe('')
+    expect(validateChaptersRead('   ')).not.toBe('')
   })
 
   it('refuse un nombre non entier', () => {
-    expect(validateChaptersRead('3.5', 50)).not.toBe('')
-    expect(validateChaptersRead('abc', 50)).not.toBe('')
+    expect(validateChaptersRead('3.5')).not.toBe('')
+    expect(validateChaptersRead('abc')).not.toBe('')
   })
 
   it('refuse un nombre negatif', () => {
-    expect(validateChaptersRead(-1, 50)).not.toBe('')
+    expect(validateChaptersRead(-1)).not.toBe('')
   })
 
-  it('refuse un nombre superieur au total et cite le total', () => {
-    expect(validateChaptersRead(51, 50)).toContain('50')
-  })
-
-  it('accepte le total exact et zero', () => {
-    expect(validateChaptersRead(50, 50)).toBe('')
-    expect(validateChaptersRead(0, 50)).toBe('')
-  })
-
-  it('ne borne pas quand le total est inconnu (null)', () => {
-    expect(validateChaptersRead(9999, null)).toBe('')
+  it('accepte zero et une valeur elevee', () => {
+    expect(validateChaptersRead(50)).toBe('')
+    expect(validateChaptersRead(0)).toBe('')
   })
 
   it('accepte une valeur valide saisie en chaine', () => {
-    expect(validateChaptersRead('12', 50)).toBe('')
+    expect(validateChaptersRead('12')).toBe('')
   })
 })
 
 describe('validateReadingEntry', () => {
   it('ne renvoie aucune erreur pour des valeurs valides sans note', () => {
-    expect(validateReadingEntry(formValues(), 50)).toEqual({})
+    expect(validateReadingEntry(formValues())).toEqual({})
   })
 
   it.each([7.5, '7.5', 0, 10])('accepte la note %s', (rating) => {
-    expect(validateReadingEntry(formValues({ rating }), 50)).toEqual({})
+    expect(validateReadingEntry(formValues({ rating }))).toEqual({})
   })
 
   it.each([7.3, 10.5, -1, 'abc'])('refuse la note %s', (rating) => {
-    expect(validateReadingEntry(formValues({ rating }), 50)).toHaveProperty('rating')
+    expect(validateReadingEntry(formValues({ rating }))).toHaveProperty('rating')
   })
 
   it('remonte l\'erreur de chapitres sous la cle chaptersRead', () => {
-    const errors = validateReadingEntry(formValues({ chaptersRead: 51 }), 50)
+    const errors = validateReadingEntry(formValues({ chaptersRead: -1 }))
     expect(Object.keys(errors)).toEqual(['chaptersRead'])
   })
 
   it('refuse une date de fin anterieure a la date de debut', () => {
     const errors = validateReadingEntry(
-      formValues({ startedAt: '2026-03-04', finishedAt: '2026-03-03' }),
-      50
-    )
+      formValues({ startedAt: '2026-03-04', finishedAt: '2026-03-03' }))
     expect(Object.keys(errors)).toEqual(['finishedAt'])
   })
 
   it('accepte des dates egales ou une seule date renseignee', () => {
-    expect(validateReadingEntry(formValues({ startedAt: '2026-03-04', finishedAt: '2026-03-04' }), 50)).toEqual({})
-    expect(validateReadingEntry(formValues({ finishedAt: '2026-03-04' }), 50)).toEqual({})
+    expect(validateReadingEntry(formValues({ startedAt: '2026-03-04', finishedAt: '2026-03-04' }))).toEqual({})
+    expect(validateReadingEntry(formValues({ finishedAt: '2026-03-04' }))).toEqual({})
   })
 })
 
@@ -99,6 +90,7 @@ describe('toReadingEntryPayload', () => {
     expect(payload).toEqual({
       status: 'reading',
       chaptersRead: 12,
+      readingLanguage: 'fr',
       rating: null,
       comment: null,
       personalLink: null,
@@ -123,6 +115,7 @@ describe('toReadingEntryPayload', () => {
     expect(payload).toEqual({
       status: 'completed',
       chaptersRead: 50,
+      readingLanguage: 'fr',
       rating: 8.5,
       comment: 'Super',
       personalLink: null,
