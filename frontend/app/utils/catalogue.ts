@@ -57,7 +57,9 @@ export function isCataloguePageKey(key: string): boolean {
 }
 
 /** Entrees de liste avec leur fiche, forme attendue par les cartes et le +1. */
-export function catalogueEntries(page: CataloguePage | null | undefined): UserWebtoon[] {
+export function catalogueEntries(
+  page: Pick<CataloguePage, 'data' | 'entries'> | null | undefined
+): UserWebtoon[] {
   if (!page) return []
   const byId = new Map(page.data.map((webtoon) => [webtoon.id, webtoon]))
   return page.entries.flatMap((entry) => {

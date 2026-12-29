@@ -6,6 +6,10 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+### Ajouté
+
+- Aperçu de la recherche du header dès la première lettre : couverture, titre, auteur, progression, `+1 chapitre`, et ajout d'un titre absent du catalogue.
+
 ## [0.17.0] - 2026-12-27
 
 ### Ajouté

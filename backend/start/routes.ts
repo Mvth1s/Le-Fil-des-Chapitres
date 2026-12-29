@@ -69,6 +69,7 @@ router
 router
   .group(() => {
     router.get('/catalogue', [CatalogueController, 'index'])
+    router.get('/catalogue/preview', [CatalogueController, 'preview'])
     router.get('/webtoons/:id', [WebtoonsController, 'show'])
     router.get('/webtoons/:id/similar', [WebtoonsController, 'similar'])
     router.get('/genres', [GenresController, 'index'])

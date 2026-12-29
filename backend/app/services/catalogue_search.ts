@@ -12,7 +12,13 @@ import type { searchCatalogueValidator } from '#validators/search_catalogue'
 */
 export const CATALOGUE_PER_PAGE = 48
 
-export type CatalogueCriteria = Infer<typeof searchCatalogueValidator>
+/** Apercu de la recherche du header. */
+const PREVIEW_SIZE = 6
+
+/** relevance : tri interne de l'apercu, jamais accepte dans l'adresse. */
+export type CatalogueCriteria = Omit<Infer<typeof searchCatalogueValidator>, 'sort'> & {
+  sort?: 'title' | 'recent' | 'chapters' | 'relevance'
+}
 
 export interface CatalogueOptions {
   genres: { slug: string; name: string; kind: GenreKind }[]
@@ -23,12 +29,19 @@ export interface CatalogueOptions {
 const folded = (column: string) =>
   `regexp_replace(normalize(lower(${column}), NFD), '[\\u0300-\\u036f]', '', 'g')`
 
-function likePattern(text: string) {
+function foldedText(text: string) {
   const fold = text
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-  return `%${fold.replace(/[\\%_]/g, '\\$&')}%`
+  return fold.replace(/[\\%_]/g, '\\$&')
+}
+
+const likePattern = (text: string) => `%${foldedText(text)}%`
+
+/** Quelques fiches pendant la saisie, celles qui commencent par le texte d'abord. */
+export function previewCatalogue(q: string, userId: string | null) {
+  return searchCatalogue({ q, perPage: PREVIEW_SIZE, sort: 'relevance' }, userId)
 }
 
 /**
@@ -89,6 +102,18 @@ async function searchPage(criteria: CatalogueCriteria, userId: string | null, cl
   const page = Math.min(criteria.page ?? 1, lastPage)
 
   if (close) query.orderByRaw('array_position(?::uuid[], webtoons.id)', [close])
+  if (!close && criteria.sort === 'relevance' && criteria.q) {
+    // Titre qui commence par la saisie, puis un de ses mots ou un autre titre.
+    const start = `${foldedText(criteria.q)}%`
+    query.orderByRaw(
+      `CASE WHEN ${folded('webtoons.title')} LIKE ? THEN 0
+            WHEN ${folded('webtoons.title')} LIKE ? OR EXISTS (
+              SELECT 1 FROM webtoon_titles alt
+              WHERE alt.webtoon_id = webtoons.id AND ${folded('alt.title')} LIKE ?) THEN 1
+            ELSE 2 END`,
+      [start, `% ${start}`, start]
+    )
+  }
   if (criteria.sort === 'recent') query.orderBy('webtoons.created_at', 'desc')
   if (criteria.sort === 'chapters') query.orderByRaw('webtoons.chapters_total DESC NULLS LAST')
   const rows: { id: string }[] = await query
