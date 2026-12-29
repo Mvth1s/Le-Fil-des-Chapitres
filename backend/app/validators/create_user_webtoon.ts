@@ -1,5 +1,5 @@
 import vine from '@vinejs/vine'
-import { USER_WEBTOON_STATUSES } from '#models/user_webtoon'
+import { READING_LANGUAGES, USER_WEBTOON_STATUSES } from '#models/user_webtoon'
 import { IMPORT_MAX_CHAPTERS, IMPORT_MAX_TEXT } from '#validators/import_data'
 import { readingDateSchema } from '#validators/reading_date_rule'
 import { ratingSchema } from '#validators/rating_rule'
@@ -16,6 +16,7 @@ export const createUserWebtoonValidator = vine.compile(
     webtoonId: vine.string().uuid(),
     status: vine.enum(USER_WEBTOON_STATUSES),
     chaptersRead: vine.number().withoutDecimals().min(0).max(IMPORT_MAX_CHAPTERS).optional(),
+    readingLanguage: vine.enum(READING_LANGUAGES).optional(),
     rating: ratingSchema().optional(),
     comment: vine.string().trim().maxLength(IMPORT_MAX_TEXT).optional(),
     personalLink: personalLinkSchema().optional(),

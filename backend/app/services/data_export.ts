@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
-import type { UserWebtoonStatus } from '#models/user_webtoon'
+import type { ReadingLanguage, UserWebtoonStatus } from '#models/user_webtoon'
 import type { PublicationStatus, ReleaseFrequency, OriginCountry } from '#models/webtoon'
 import type { LinkLanguage } from '#models/webtoon_link'
 import type { WebtoonTitleLanguage } from '#models/webtoon_title'
@@ -50,6 +50,7 @@ export interface ExportedEntry {
   }
   status: UserWebtoonStatus
   chaptersRead: number
+  readingLanguage: ReadingLanguage
   rating: number | null
   comment: string | null
   personalLink: string | null
@@ -89,6 +90,7 @@ interface EntryRow {
   webtoon_id: string
   status: UserWebtoonStatus
   chapters_read: number
+  reading_language: ReadingLanguage
   // DECIMAL renvoye en string par le driver pg (voir models/user_webtoon.ts).
   rating: string | null
   comment: string | null
@@ -139,6 +141,7 @@ export async function buildExport(
       'user_webtoons.webtoon_id',
       'user_webtoons.status',
       'user_webtoons.chapters_read',
+      'user_webtoons.reading_language',
       'user_webtoons.rating',
       'user_webtoons.comment',
       'user_webtoons.personal_link',
@@ -261,6 +264,7 @@ export async function buildExport(
     },
     status: entry.status,
     chaptersRead: entry.chapters_read,
+    readingLanguage: entry.reading_language,
     rating: entry.rating === null ? null : Number(entry.rating),
     comment: entry.comment,
     personalLink: entry.personal_link,

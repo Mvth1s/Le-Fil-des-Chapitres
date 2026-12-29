@@ -67,6 +67,7 @@ tags par nom.
 | `webtoon` | objet | oui | Voir 2.3. |
 | `status` | chaîne | oui | `reading`, `completed`, `on_hold`, `dropped` ou `plan_to_read`. |
 | `chaptersRead` | entier | oui | De 0 à 1 000 000. |
+| `readingLanguage` | chaîne | non | Langue de lecture, `fr` ou `en`. Absente : `fr` pour une nouvelle entrée, inchangée sinon. Appliquée avec la progression importée. |
 | `rating` | nombre ou `null` | non | De 0 à 10, par pas de 0,5. |
 | `comment` | chaîne ou `null` | non | 10 000 caractères au plus. |
 | `personalLink` | chaîne ou `null` | non | Lien de lecture personnel, `http(s)://`, 500 caractères au plus. Ne remplace jamais un lien déjà noté. |
@@ -147,6 +148,7 @@ Indenté ici pour la lecture.
       },
       "status": "reading",
       "chaptersRead": 75,
+      "readingLanguage": "fr",
       "rating": 8,
       "comment": null,
       "personalLink": null,
@@ -250,10 +252,8 @@ est listée dans `conflicts` avec la version gardée.
 
 ### 4.3 Règles métier
 
-- **Borne** : pour une série `finished` avec un total connu, `chaptersRead` ne peut pas
-  dépasser `chaptersTotal`. Une entrée qui le dépasserait est en erreur dans l'aperçu, et
-  l'application est refusée tant qu'il reste une erreur. Les séries `ongoing`, `hiatus` et
-  `cancelled` peuvent être dépassées.
+- **Pas de borne** : `chaptersRead` peut dépasser `chaptersTotal`, série terminée comprise.
+  L'administrateur confirme ou refuse ensuite ce nombre pour la fiche.
 - **Passage en `completed`** : seulement quand l'import **change** `chaptersRead` d'une
   entrée existante et atteint le total d'une série `finished` (date de fin du jour si
   absente). Une entrée créée par l'import est restaurée telle qu'exportée : sa création

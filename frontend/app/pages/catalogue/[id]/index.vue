@@ -168,7 +168,7 @@ async function handleAddToList() {
   try {
     await $fetch(`${apiBase}/user/list`, {
       method: 'POST',
-      body: { webtoonId, status: newStatus.value },
+      body: { webtoonId, status: newStatus.value, readingLanguage: currentLocale() },
     })
     toast.success(t('Webtoon ajouté à ta liste de lecture.'))
     await refreshAndFocus()
@@ -333,7 +333,7 @@ async function handleAddToList() {
             <div class="my-list__summary" aria-live="polite">
               <AppStatusChip :status="listEntry.status" />
               <span class="my-list__chapters">
-                {{ t('Ch. {0}', [chapterProgressLabel(listEntry.chaptersRead, webtoon.chaptersTotal)]) }}
+                {{ readingProgressLabel(listEntry, webtoon.chaptersTotal) }}
               </span>
             </div>
             <p v-if="remainingChaptersLabel(listEntry, webtoon)" class="my-list__remaining">

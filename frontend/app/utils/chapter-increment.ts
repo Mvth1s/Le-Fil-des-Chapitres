@@ -13,8 +13,8 @@ export const CATALOGUE_INCREMENT_STATUSES: readonly UserWebtoonStatus[] = [
   'reading',
 ]
 
-// Total qui borne la progression : seule une serie terminee en a un (etape
-// 17). Pour une serie en cours, en pause ou annulee, chapters_total =
+// Total ou s'arrete le +1 : seule une serie terminee en a un (etape 17). Une
+// valeur saisie peut le depasser. Pour une serie en cours, en pause ou annulee, chapters_total =
 // chapitres parus connus, informatif : le lecteur peut le depasser.
 export function chaptersLimit(
   webtoon: Pick<Webtoon, 'chaptersTotal' | 'publicationStatus'>

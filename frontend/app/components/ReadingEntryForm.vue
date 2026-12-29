@@ -36,6 +36,11 @@ const statusOptions = USER_WEBTOON_STATUSES.map((value) => ({
   label: t(STATUS_LABELS[value]),
 }))
 
+const languageOptions = (['fr', 'en'] as const).map((value) => ({
+  value,
+  label: t(LINK_LANGUAGE_LABELS[value]),
+}))
+
 const values = reactive(readingEntryValues(props.entry))
 // Entree changee ailleurs (+1 de la fiche, valeurs ajustees par le serveur) :
 // seuls les champs non modifies suivent, une saisie en cours est gardee.
@@ -50,20 +55,12 @@ const shownErrors = computed(() => ({ ...props.errors, ...clientErrors.value }))
 const commentId = useId()
 const tagsLegendId = useId()
 const chaptersTotal = props.entry.webtoon.chaptersTotal
-// Borne seulement pour une serie terminee (etape 17) : sinon le total est
-// le nombre de chapitres parus connus, que le lecteur peut depasser.
-const chaptersMax = chaptersLimit(props.entry.webtoon)
-// Une entree deja au-dela de la borne (serie passee a "finished" apres
-// coup) reste modifiable : la borne ne s'applique qu'a une valeur changee,
-// comme cote backend. Pas d'attribut max dans ce cas.
-const alreadyOverMax = chaptersMax !== null && props.entry.chaptersRead > chaptersMax
-const inputMax = alreadyOverMax ? undefined : (chaptersMax ?? undefined)
 const chaptersLabel =
   chaptersTotal === null
     ? t('Chapitres lus')
-    : chaptersMax === null
-      ? t('Chapitres lus ({0} parus)', [chaptersTotal])
-      : t('Chapitres lus (sur {0})', [chaptersTotal])
+    : props.entry.webtoon.publicationStatus === 'finished'
+      ? t('Chapitres lus (sur {0})', [chaptersTotal])
+      : t('Chapitres lus ({0} parus)', [chaptersTotal])
 
 // Champs replies dans la fiche ; ouverts d'office s'il y a un commentaire ou
 // une erreur a montrer.
@@ -78,8 +75,7 @@ async function handleSubmit() {
   // Garde contre le double envoi : les boutons utilisent aria-disabled
   // (et non disabled) pour garder le focus pendant la requete.
   if (props.submitting) return
-  const unchanged = String(values.chaptersRead).trim() === String(props.entry.chaptersRead)
-  clientErrors.value = validateReadingEntry(values, unchanged ? null : chaptersMax)
+  clientErrors.value = validateReadingEntry(values)
   if (Object.keys(clientErrors.value).length > 0) {
     // Premier champ en erreur dans l'ordre du formulaire (aria-invalid est
     // pose par AppInput et la textarea).
@@ -105,9 +101,14 @@ async function handleSubmit() {
         :label="chaptersLabel"
         type="number"
         :min="0"
-        :max="inputMax"
         :step="1"
         :error="shownErrors.chaptersRead"
+      />
+
+      <AppSelect
+        v-model="values.readingLanguage"
+        :label="t('Langue de lecture')"
+        :options="languageOptions"
       />
 
       <AppInput

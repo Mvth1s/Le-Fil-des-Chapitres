@@ -445,18 +445,16 @@ test.group('User data - import', (group) => {
     assert.isNotNull(updated.finishedAt)
   })
 
-  test('depasser le total d une serie terminee : erreur en apercu, apply refuse sans rien ecrire', async ({
+  test('titre en double : erreur en apercu, apply refuse sans rien ecrire', async ({
     client,
     assert,
   }) => {
     await createListedWebtoon('Vorlune Borne', { finished: true })
     const body = payload([
       importEntry('Brascal Valide', { tags: ['Neuf'] }),
+      // Au-dela du total d'une serie terminee : accepte.
       importEntry('Vorlune Borne', { chaptersRead: 41 }),
-      importEntry('Brascal Neuf Borne', {
-        webtoon: { chaptersTotal: 10, publicationStatus: 'finished' },
-        chaptersRead: 11,
-      }),
+      importEntry('Vorlune Borne', { chaptersRead: 42 }),
     ])
     const before = await counts()
 
@@ -468,9 +466,9 @@ test.group('User data - import', (group) => {
     const report = preview.body() as ImportReport
     assert.deepEqual(
       report.errors.map((error) => error.index),
-      [1, 2]
+      [2]
     )
-    assert.include(report.errors[0].message, 'dépassent le total de 40')
+    assert.include(report.errors[0].message, 'apparaît déjà')
 
     const applied = await client
       .post('/api/user/import')
@@ -492,6 +490,32 @@ test.group('User data - import', (group) => {
 
     response.assertStatus(200)
     assert.lengthOf((response.body() as ImportReport).errors, 0)
+  })
+
+  test('langue de lecture : exportee, puis importee avec la progression', async ({
+    client,
+    assert,
+  }) => {
+    const { entry } = await createListedWebtoon('Vorlune Langue')
+    const send = async (fields: Record<string, unknown>) => {
+      const response = await client
+        .post('/api/user/import')
+        .loginAs(await testUser())
+        .qs({ mode: 'apply' })
+        .json(payload([importEntry('Vorlune Langue', fields)]))
+      response.assertStatus(200)
+      await entry.refresh()
+    }
+    await send({ chaptersRead: 1, readingLanguage: 'en' })
+    assert.equal(entry.readingLanguage, 'fr')
+    await send({ chaptersRead: 20, readingLanguage: 'en' })
+    assert.equal(entry.readingLanguage, 'en')
+    // Ancien export, sans langue : celle en place est gardee.
+    await send({ chaptersRead: 21 })
+    assert.equal(entry.readingLanguage, 'en')
+    const { entries } = await exportJson(client)
+    const exported = entries.find(({ webtoon }) => webtoon.title === 'Vorlune Langue')
+    assert.equal(exported?.readingLanguage, 'en')
   })
 
   test('lien personnel : exporte, puis importe sans remplacer un lien deja note', async ({

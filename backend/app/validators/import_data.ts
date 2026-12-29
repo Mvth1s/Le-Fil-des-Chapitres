@@ -1,6 +1,6 @@
 import vine from '@vinejs/vine'
 import { DateTime } from 'luxon'
-import { USER_WEBTOON_STATUSES } from '#models/user_webtoon'
+import { READING_LANGUAGES, USER_WEBTOON_STATUSES } from '#models/user_webtoon'
 import { PUBLICATION_STATUSES, RELEASE_FREQUENCIES } from '#models/webtoon'
 import { WEBTOON_TITLE_LANGUAGES } from '#models/webtoon_title'
 import { TAG_NAME_MAX_LENGTH, TAGS_PER_USER_LIMIT } from '#models/tag'
@@ -128,6 +128,7 @@ const entrySchema = vine.object({
   webtoon: webtoonSchema,
   status: vine.enum(USER_WEBTOON_STATUSES),
   chaptersRead: chaptersSchema(),
+  readingLanguage: vine.enum(READING_LANGUAGES).optional(),
   rating: ratingSchema().nullable().optional(),
   comment: vine.string().trim().maxLength(IMPORT_MAX_TEXT).nullable().optional(),
   personalLink: personalLinkSchema().nullable().optional(),

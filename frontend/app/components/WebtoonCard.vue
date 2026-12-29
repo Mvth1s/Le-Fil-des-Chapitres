@@ -4,7 +4,6 @@ import type { UserWebtoon, UserWebtoonStatus } from '~/types/user-webtoon'
 import {
   DEFAULT_INCREMENT_STATUSES,
   canIncrementEntry,
-  chapterProgressLabel,
   progressPercent,
 } from '~/utils/chapter-increment'
 
@@ -36,7 +35,9 @@ const entry = computed(() => ('webtoon' in props.item ? props.item : null))
 const webtoon = computed(() => ('webtoon' in props.item ? props.item.webtoon : props.item))
 
 // Absent sans session : le backend ne renvoie alors aucun lien.
-const link = computed(() => readingLink(webtoon.value, entry.value?.personalLink))
+const link = computed(() =>
+  readingLink(webtoon.value, entry.value?.personalLink, entry.value?.readingLanguage)
+)
 
 const total = computed(() => webtoon.value.chaptersTotal)
 // Un compte exact, quand il est connu, remplace "nouveau chapitre probable".
@@ -127,7 +128,7 @@ const canIncrement = computed(
 
       <div class="wt-card__foot">
         <span v-if="entry" class="wt-card__chapters" aria-live="polite">
-          {{ t('Ch. {0}', [chapterProgressLabel(entry.chaptersRead, total)]) }}
+          {{ readingProgressLabel(entry, total) }}
         </span>
         <span v-else-if="total" class="wt-card__chapters">{{ t('{0} chapitres', [total]) }}</span>
         <div v-if="link || canIncrement" class="wt-card__buttons">

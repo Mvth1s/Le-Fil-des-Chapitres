@@ -30,8 +30,10 @@ const {
     <AppPageHeader
       :eyebrow="t('Le site')"
       :title="t('Fiches à vérifier')"
-      :subtitle="t('Ce que le relevé de nuit n\'a pas pu compléter seul. Une fiche sans source ne reçoit pas les nouveaux chapitres.')"
+      :subtitle="t('Ce que le relevé de nuit n\'a pas pu compléter seul, et les chapitres lus au-delà de ceux qu\'il connaît.')"
     />
+    <ChapterReports />
+    <h2>{{ t('Fiches à compléter') }}</h2>
     <div v-if="error" class="error-box" role="alert">
       <p>{{ t('Impossible de charger les fiches pour le moment.') }}</p>
       <AppButton variant="outline" size="sm" @click="refresh()">{{ t('Réessayer') }}</AppButton>

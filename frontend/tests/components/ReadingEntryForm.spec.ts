@@ -74,28 +74,21 @@ describe('ReadingEntryForm', () => {
     expect(wrapper.text()).toContain('Chapitres lus (sur 50)')
   })
 
-  it('n\'emet pas submit et affiche le message si chaptersRead depasse le total', async () => {
+  it('serie terminee : une valeur au-dela du total est acceptee', async () => {
     const wrapper = mountForm()
+    expect(wrapper.text()).toContain('Chapitres lus (sur 50)')
     await at(wrapper.findAll('input'), CHAPTERS).setValue('51')
     await wrapper.find('form').trigger('submit')
-
-    expect(wrapper.emitted('submit')).toBeUndefined()
-    expect(wrapper.text()).toContain('50 chapitres au maximum')
-    expect(at(wrapper.findAll('input'), CHAPTERS).attributes('aria-invalid')).toBe('true')
+    expect(wrapper.emitted('submit')).toMatchObject([[{ chaptersRead: 51 }]])
   })
 
-  it('entree deja au-dela du total d une serie terminee : valeur inchangee acceptee', async () => {
-    const wrapper = mountForm({}, makeEntry({ chaptersRead: 55 }))
-    const chapters = at(wrapper.findAll('input'), CHAPTERS)
-    expect(chapters.attributes('max')).toBeUndefined()
+  it('langue de lecture : francais par defaut, modifiable', async () => {
+    const wrapper = mountForm()
+    const language = at(wrapper.findAll('select'), 1)
+    expect(language.element.value).toBe('fr')
+    await language.setValue('en')
     await wrapper.find('form').trigger('submit')
-    await flushPromises()
-    expect(wrapper.emitted('submit')).toMatchObject([[{ chaptersRead: 55 }]])
-
-    // Valeur changee : la borne s'applique de nouveau.
-    await chapters.setValue('56')
-    await wrapper.find('form').trigger('submit')
-    expect(wrapper.text()).toContain('50 chapitres au maximum')
+    expect(wrapper.emitted('submit')).toMatchObject([[{ readingLanguage: 'en' }]])
   })
 
   it('serie en cours : libelle "parus", depassement accepte', async () => {
@@ -132,6 +125,7 @@ describe('ReadingEntryForm', () => {
         {
           status: 'completed',
           chaptersRead: 50,
+          readingLanguage: 'fr',
           rating: 7.5,
           comment: 'Top',
           personalLink: null,
@@ -160,6 +154,7 @@ describe('ReadingEntryForm', () => {
         {
           status: 'reading',
           chaptersRead: 12,
+          readingLanguage: 'fr',
           rating: null,
           comment: null,
           personalLink: null,

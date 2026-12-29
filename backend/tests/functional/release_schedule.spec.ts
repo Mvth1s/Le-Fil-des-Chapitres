@@ -358,7 +358,9 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
     })
   }
 
-  test('serie finished : depassement refuse sur POST, PUT et PATCH (422)', async ({ client }) => {
+  test('serie finished : une valeur saisie peut depasser le total, pas le +1', async ({
+    client,
+  }) => {
     const webtoon = await Webtoon.create({
       title: 'Depassement finished',
       author: 'Test',
@@ -369,19 +371,24 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
       .post('/api/user/list')
       .loginAs(await testUser())
       .json({ webtoonId: webtoon.id, status: 'reading', chaptersRead: 11 })
-    created.assertStatus(422)
-
-    const entry = await createEntry(webtoon, 'reading', 5)
+    created.assertStatus(201)
+    const entry = created.body()
     const put = await client
       .put(`/api/user/list/${entry.id}`)
       .loginAs(await testUser())
-      .json({ chaptersRead: 11 })
-    put.assertStatus(422)
+      .json({ chaptersRead: 12 })
+    put.assertStatus(200)
+    put.assertBodyContains({ chaptersRead: 12, status: 'completed' })
     const patch = await client
       .patch(`/api/user/list/${entry.id}/progress`)
       .loginAs(await testUser())
       .json({ chaptersRead: 11 })
-    patch.assertStatus(422)
+    patch.assertStatus(200)
+    const plus = await client
+      .patch(`/api/user/list/${entry.id}/progress`)
+      .loginAs(await testUser())
+      .json({ increment: true })
+    plus.assertStatus(422)
   })
 
   test('serie passee a finished, lecteur au-dela du total : modifier la note reste possible', async ({
@@ -411,13 +418,6 @@ test.group('Rythme de parution - depassement de chapters_total', (group) => {
       .loginAs(await testUser())
       .json({ chaptersRead: 12 })
     same.assertStatus(200)
-
-    // Une valeur changee au-dela du total est refusee.
-    const more = await client
-      .put(`/api/user/list/${entry.id}`)
-      .loginAs(await testUser())
-      .json({ chaptersRead: 13 })
-    more.assertStatus(422)
   })
 
   test('nouveau chapitre probable puis +1 au-dela du total : le signal disparait', async ({

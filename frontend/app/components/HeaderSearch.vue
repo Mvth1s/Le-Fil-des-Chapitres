@@ -209,7 +209,7 @@ watch(
             <span class="search__author">{{ webtoon.author }}</span>
             <span v-if="entry" class="search__entry" aria-live="polite">
               <AppStatusChip :status="entry.status" />
-              {{ t('Ch. {0}', [chapterProgressLabel(entry.chaptersRead, webtoon.chaptersTotal)]) }}
+              {{ readingProgressLabel(entry, webtoon.chaptersTotal) }}
             </span>
           </div>
           <ChapterIncrementButton
