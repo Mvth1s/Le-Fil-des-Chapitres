@@ -1,7 +1,12 @@
 <script setup lang="ts">
 // Premiere etape de l'ajout : chercher le titre. Rien n'est enregistre ici.
-const query = ref('')
+// ?titre= : titre absent du catalogue, venu de la recherche du header.
+const wanted = queryValue(useRoute().query, 'titre')
+const query = ref(wanted)
 const { results, searching, status, failure, search } = useCatalogueLookup()
+onMounted(() => {
+  if (wanted) void search(wanted)
+})
 </script>
 
 <template>

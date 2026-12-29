@@ -54,15 +54,6 @@ function ariaCurrent(to: string): 'page' | 'true' | undefined {
   return undefined
 }
 
-// Recherche globale (decision V8) : la page catalogue lit ?q= et applique
-// sa propre recherche.
-const query = ref('')
-const searchId = useId()
-function submitSearch() {
-  const q = query.value.trim()
-  void navigateTo({ path: '/catalogue', query: q ? { q } : {} })
-}
-
 // Menu replie (< 1024px). Le panneau suit le bouton dans le DOM : Tab y entre
 // naturellement, sans deplacer le focus de force ni le pieger.
 const menuOpen = ref(false)
@@ -123,23 +114,7 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         </ul>
       </nav>
 
-      <form role="search" :aria-label="t('Recherche du site')" action="/catalogue" class="nav__search" @submit.prevent="submitSearch">
-        <label :for="searchId" class="sr-only">{{ t('Rechercher un titre dans le catalogue') }}</label>
-        <svg
-width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
-        <input
-          :id="searchId"
-          v-model="query"
-          type="search"
-          name="q"
-          :placeholder="t('Rechercher...')"
-          autocomplete="off"
-        >
-      </form>
+      <HeaderSearch class="nav__search" />
 
       <div class="nav__setting">
         <span class="nav__setting-name" aria-hidden="true">{{ t('Langue') }}</span>
@@ -292,45 +267,7 @@ width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 }
 
 .nav__search {
-  display: flex;
   flex: 0 1 210px;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  height: 44px;
-  padding: 0 14px;
-  color: var(--color-text-soft);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-field-border);
-  border-radius: var(--radius-pill);
-}
-
-.nav__search svg {
-  flex-shrink: 0;
-}
-
-/* Contour porte par la pilule entiere ; un champ texte affiche de toute
-   facon son focus a la souris comme au clavier. */
-.nav__search:focus-within {
-  border-color: var(--color-focus);
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.nav__search input {
-  flex: 1;
-  align-self: stretch;
-  min-height: 42px;
-  min-width: 0;
-  border: 0;
-  background: none;
-  font-family: var(--font-body);
-  font-size: 1rem;
-  color: var(--color-text);
-}
-
-.nav__search input:focus-visible {
-  outline: none;
 }
 
 .nav__setting-name,
