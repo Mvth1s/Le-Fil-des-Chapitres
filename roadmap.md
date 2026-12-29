@@ -139,7 +139,7 @@ moindre page.
 | Sites de scans | Aucune lecture automatique, aucun contournement de protection | Ci-dessous |
 | Catalogue | Recherche à la demande chez MangaUpdates et MangaDex, pas d'import en masse | US-01 |
 | Résumés français | Celui de MangaDex d'abord. Sinon, un texte rédigé pour le site, avec une mention | US-01 |
-| Suivi FR et EN | Une seule progression ; seul le dernier chapitre paru est séparé par langue | `CLAUDE.md` section 5 |
+| Suivi FR et EN | Une langue de lecture par titre et une seule progression ; le dernier chapitre paru est séparé par langue. Un chapitre lu au-delà est confirmé par l'administrateur (29/12/2026) | `CLAUDE.md` section 5 |
 | Comptes | Session par cookie, pas de JWT. Inscription validée par l'administrateur, pas d'e-mail envoyé | `docs/SECURITE.md` 2.6 |
 | Catalogue partagé | Tout membre ajoute, seul l'administrateur modifie et supprime | US-19 |
 | Historique | Une ligne par changement de progression, rien de rétroactif | `CLAUDE.md` section 5 |

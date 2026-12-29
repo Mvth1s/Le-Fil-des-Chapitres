@@ -24,14 +24,20 @@ const loginTarget = computed(() =>
   signedOut.value && !isAuthPage(route.path) ? loginLocation(route.fullPath) : null
 )
 const pendingSignups = computed(() => user.value?.pendingSignups ?? 0)
+const pendingReports = computed(() => user.value?.pendingChapterReports ?? 0)
+const pendingTotal = computed(() => pendingSignups.value + pendingReports.value)
 const accountLabel = computed(() => {
   const label = t('Menu du compte de {0}, {1}', [
     user.value?.username ?? '',
     initials(user.value?.username ?? ''),
   ])
-  return pendingSignups.value
-    ? `${label}, ${countLabel(pendingSignups.value, 'demande', 'demandes')} ${t("d'inscription à traiter")}`
-    : label
+  const pending = [
+    pendingSignups.value > 0 &&
+      `${countLabel(pendingSignups.value, 'demande', 'demandes')} ${t("d'inscription à traiter")}`,
+    pendingReports.value > 0 &&
+      countLabel(pendingReports.value, 'chapitre à confirmer', 'chapitres à confirmer'),
+  ]
+  return [label, ...pending].filter(Boolean).join(', ')
 })
 const loggingOut = ref(false)
 async function handleLogout() {
@@ -151,7 +157,7 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         <span class="nav__avatar" aria-hidden="true">
           {{ initials(user.username) }}
           <!-- Nombre en CSS : le nom du bouton le dit deja. -->
-          <span v-if="pendingSignups" class="nav__badge" :data-count="pendingSignups" />
+          <span v-if="pendingTotal" class="nav__badge" :data-count="pendingTotal" />
         </span>
       </template>
       <div class="nav__identity">
@@ -163,7 +169,10 @@ width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         {{ t("Demandes d'inscription") }}
         <span v-if="pendingSignups" class="nav__count">{{ pendingSignups }}</span>
       </NuxtLink>
-      <NuxtLink v-if="isAdmin" to="/a-verifier" class="menu-item">{{ t('Fiches à vérifier') }}</NuxtLink>
+      <NuxtLink v-if="isAdmin" to="/a-verifier" class="menu-item">
+        {{ t('Fiches à vérifier') }}
+        <span v-if="pendingReports" class="nav__count">{{ pendingReports }}</span>
+      </NuxtLink>
       <div class="nav__account-theme">
         <span aria-hidden="true">{{ t('Thème') }}</span>
         <ThemeSwitcher />

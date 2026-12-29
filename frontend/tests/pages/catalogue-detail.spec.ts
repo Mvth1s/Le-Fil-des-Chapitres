@@ -126,7 +126,7 @@ describe('page detail : bouton +1 chapitre', () => {
     state.list = [makeEntry('reading', 12)]
     const wrapper = await mountPage()
     expect(plusButton(wrapper).exists()).toBe(true)
-    expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 12 (10 parus)')
+    expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 12 (10 parus), lu en FR')
   })
 
   it('clic : PATCH /api/user/list/:id/progress avec chaptersRead + 1', async () => {
@@ -140,7 +140,7 @@ describe('page detail : bouton +1 chapitre', () => {
       method: 'PATCH',
       body: { increment: true },
     })
-    expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 6 / 10')
+    expect(wrapper.get('.my-list__chapters').text()).toBe('Ch. 6 / 10, lu en FR')
   })
 
   it('passage a completed : le bouton disparait, focus sur le titre du bloc', async () => {

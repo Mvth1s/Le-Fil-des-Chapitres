@@ -266,7 +266,7 @@ describe('filterAndSortReadingList : chapitres a lire', () => {
       latest(entry({ title: 'A lire', status: 'plan_to_read' }), 90, 90),
       latest(entry({ title: 'A jour', chaptersRead: 20 }), 20, null),
       latest(entry({ title: 'Peu', chaptersRead: 10 }), 12, null),
-      latest(entry({ title: 'Beaucoup', chaptersRead: 10, status: 'on_hold' }), 11, 40),
+      latest(entry({ title: 'Beaucoup', chaptersRead: 10, status: 'on_hold' }), 40, 11),
     ]
     expect(titles(filterAndSortReadingList(list, criteria({ sort: 'unread' })))).toEqual([
       'Beaucoup',

@@ -11,6 +11,8 @@ export interface AuthUser {
   createdAt?: string
   /** Administrateur seulement : demandes d'inscription a traiter. */
   pendingSignups?: number
+  /** Administrateur seulement : chapitres lus au-dela des chapitres connus. */
+  pendingChapterReports?: number
 }
 
 /** Demande d'inscription en attente (GET /api/signup-requests). */

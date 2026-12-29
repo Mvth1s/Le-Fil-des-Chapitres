@@ -9,6 +9,12 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 ### Ajouté
 
 - Aperçu de la recherche du header dès la première lettre : couverture, titre, auteur, progression, `+1 chapitre`, et ajout d'un titre absent du catalogue.
+- Langue de lecture par titre, français ou anglais. Les chapitres à lire et le lien « Lire » suivent cette langue.
+- Chapitres lus au-delà de ceux de la fiche : signalés à l'administrateur sans pseudo, qui les confirme ou les refuse sur « Fiches à vérifier ».
+
+### Modifié
+
+- Série terminée : le nombre de chapitres saisi peut dépasser le total de la fiche, import compris. Le `+1` s'arrête toujours au total.
 
 ## [0.17.0] - 2026-12-27
 

@@ -199,6 +199,23 @@ describe('AppNavbar - compte (etape 24)', () => {
     expect(wrapper.find('a[href="/demandes"]').text()).toContain('2')
   })
 
+  it('administrateur : chapitres a confirmer, ajoutes au compteur', async () => {
+    useState('auth-user').value = {
+      id: '1',
+      username: 'lou.martin',
+      role: 'admin',
+      pendingSignups: 1,
+      pendingChapterReports: 3,
+    }
+    const wrapper = await mountSuspended(AppNavbar, { route: '/' })
+    expect(wrapper.find('.nav__account button').attributes('aria-label')).toBe(
+      "Menu du compte de lou.martin, LM, 1 demande d'inscription à traiter, 3 chapitres à confirmer"
+    )
+    expect(wrapper.find('.nav__badge').attributes('data-count')).toBe('4')
+    await openAccount(wrapper)
+    expect(wrapper.find('a[href="/a-verifier"]').text()).toContain('3')
+  })
+
   it('membre : pas de lien vers les demandes', async () => {
     useState('auth-user').value = { id: '2', username: 'lectrice', role: 'user' }
     const wrapper = await mountSuspended(AppNavbar, { route: '/' })

@@ -122,6 +122,7 @@ async function addToList(webtoonId: string) {
       body: {
         webtoonId,
         status: choice.value.status,
+        readingLanguage: currentLocale(),
         personalLink: choice.value.link.trim() || undefined,
       },
     })

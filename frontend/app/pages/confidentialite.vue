@@ -58,6 +58,7 @@ const cookies = [
         <li>
           <strong>Mvth1s</strong>{{ t(' : ') }}{{ t('responsable du site.') }}
           <a :href="`mailto:${CONTACT_EMAIL}`">{{ CONTACT_EMAIL }}</a>
+          {{ t('Si tu lis plus loin que le dernier chapitre connu, le site lui signale ce numéro de chapitre, sans ton pseudo.') }}
         </li>
         <li><strong>alwaysdata</strong>{{ t(' : ') }}{{ t('société française, garde la base de données et les couvertures en région parisienne.') }}</li>
         <li>
