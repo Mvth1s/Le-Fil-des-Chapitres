@@ -12,6 +12,10 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 - Balise de validation Google Search Console dans le `<head>`. Le site reste non référencé (`noindex`).
 
+### Sécurité
+
+- `js-yaml` (outil de développement du frontend) mis à jour en 4.3.3 : plus d'alerte haute.
+
 ## [0.18.0] - 2026-12-29
 
 ### Ajouté
