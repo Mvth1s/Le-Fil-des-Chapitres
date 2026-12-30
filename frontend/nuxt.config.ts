@@ -76,7 +76,15 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'fr' },
       // Catalogue public mais non reference (voir aussi public/robots.txt), tant
       // que le site n'a pas son propre domaine (choix de Mvth1s, 24/12/2026).
-      meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+      meta: [
+        { name: 'robots', content: 'noindex, nofollow' },
+        // Preuve de propriete pour Google Search Console (valeur publique, pas
+        // un secret). A garder : Google la reverifie regulierement.
+        {
+          name: 'google-site-verification',
+          content: '5zhJNn15A8d8qpvTlUSImbWVRzqMpYwF38jF4oJMpL0',
+        },
+      ],
       // Theme (roadmap etape 22) : script bloquant, place en tete du head
       // (tagPriority critical), qui pose data-theme et la meta theme-color
       // avant le premier rendu du body : pas de flash au chargement. La meta
