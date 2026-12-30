@@ -39,7 +39,8 @@ async function createEntry(
   })
 }
 
-const today = () => DateTime.now().toISODate()
+// Jour de Paris, comme l'application : en UTC (CI), le test echouait entre minuit et 1 h.
+const today = () => DateTime.now().setZone('Europe/Paris').toISODate()
 
 test.group('User list API - lecture et creation', (group) => {
   isolateEachTest(group)
