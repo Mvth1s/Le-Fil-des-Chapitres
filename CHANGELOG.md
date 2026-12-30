@@ -6,6 +6,12 @@ Versionnage : [SemVer](https://semver.org/lang/fr/).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-30
+
+### Ajouté
+
+- Balise de validation Google Search Console dans le `<head>`. Le site reste non référencé (`noindex`).
+
 ## [0.18.0] - 2026-12-29
 
 ### Ajouté
@@ -466,7 +472,8 @@ Première version (Phase 1, MVP). Les PR #1 et #2 portent les ressources du proj
 - Socle de sécurité : secrets hors dépôt, trois rôles PostgreSQL (`_owner`, `_app`, `_ro`) (#18).
 - Proxy Nitro avec `X-Api-Key`, HTTP Basic Auth sur le frontend, `GET /health` public (#25).
 
-[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.18.1...HEAD
+[0.18.1]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.16.2...v0.17.0
 [0.16.2]: https://github.com/Mvth1s/Le-Fil-des-Chapitres/compare/v0.16.1...v0.16.2
